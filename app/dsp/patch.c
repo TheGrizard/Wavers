@@ -17,8 +17,11 @@ const Scale SCALES[NUM_SCALES] = {
 
 /* the screen's colours, outside in: REC deals another each time (0: the owner's sketch). Each four apart in hue and
  * bright enough on black */
-const uint8_t ECHO_STEPS[NUM_ETIMES] = { 1, 2, 3, 4, 6 };
-const char *const ECHO_NAME[NUM_ETIMES] = { "1/16", "1/8", "1/8 DOT", "1/4", "1/4 DOT" };
+/* the echo's times in sixteenths (v0.8, the owner's "more echo times, 3/16 etc"): saved patches' 0-4 as they were */
+const float ECHO_STEPS[NUM_ETIMES] = { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 4.0f / 3.0f, 8.0f / 3.0f, 5.0f, 8.0f };
+const uint8_t ETIME_ORDER[NUM_ETIMES] = { 0, 5, 1, 6, 2, 3, 7, 4, 8 };
+const char *const RVT_NAME[4] = { "ROOM", "HALL", "SHIMMER", "DARK" }, *const ECT_NAME[4] = { "TAPE", "PING-PONG", "DUB", "REVERSE" };
+const char *const ECHO_NAME[NUM_ETIMES] = { "1/16", "1/8", "3/16", "1/4", "3/8", "1/8 T", "1/4 T", "5/16", "1/2" };
 const uint8_t SEND_DEF[2][4] = { { 15, 45, 40, 0 }, { 0, 10, 45, 0 } };   /* (kick or drone, pad, melody, bass) */
 
 const uint8_t WV_PALETTES[WV_NPAL][4][3] = {   /* (v0.4, the owner's "more obvious, not all greens": four clear, far-apart
@@ -169,9 +172,9 @@ void patch_roll_fx(Patch *p, uint32_t seed)
 {
     Rng g; rng_seed(&g, seed ^ 0xF00Du);
     for (int t = 0; t < NTRK; t++) patch_send_deal(p, t, rng_u32(&g));
-    patch_char_set(p, EXT_REVERB, 15 + rng_int(&g, 35));
+    patch_char_set(p, EXT_RVTYPE, rng_int(&g, 4));
     patch_char_set(p, EXT_SIZE, 20 + rng_int(&g, 71));
-    patch_char_set(p, EXT_ECHO, 10 + rng_int(&g, 51));
+    patch_char_set(p, EXT_ECTYPE, rng_int(&g, 4));
     patch_char_set(p, EXT_ETIME, 1 + rng_int(&g, NUM_ETIMES - 1));
 }
 
@@ -226,9 +229,6 @@ void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s
     patch_roll_phrases(p, rng_u32(&g));
     patch_roll_sounds(p, rng_u32(&g));
     patch_roll_lengths(p, rng_u32(&g));
-    /* the reverb's mix (v0.5, the owner's: dealt, but only under 50: past it the dry fades towards full wet, which is
-     * for you to turn to) */
-    {   Rng h; rng_seed(&h, seed ^ 0xA11Eu); patch_char_set(p, EXT_REVERB, 15 + rng_int(&h, 35)); }
 }
 
 void patch_name(uint32_t seed, char *out)

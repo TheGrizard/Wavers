@@ -286,7 +286,7 @@ static const char *trk_name(int t) { return t == TR_KICK && set.cur.drone ? "DRO
 enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, PG_RVSEND, PG_ECSEND, PG_TUNE, PG_PANS, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "SPACE", "REVERB", "ECHO", "SPEED", "PANS" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO, B_ENV };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
-enum { K_NONE, K_PCT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
+enum { K_NONE, K_PCT, K_RVT, K_ECT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
        K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
@@ -308,7 +308,7 @@ static const Knob PAGES[NPAGES][4] = {
     /* TRACK 3 (EDIT a third time; the owner's legato): the melody's or the bass's notes sliding into each other */
     { { "GLIDE", K_GLIDE, 1, PO(ext) + EXT_GLIDE }, { "", K_NONE, 1, 0 }, { "", K_NONE, 1, 0 }, { "", K_NONE, 1, 0 } },
     /* SPACE (FX a third time; the owner's reverb and delay): the returns, the reverb's size, the echo's time */
-    { { "REVERB", K_CHAR, 0, PO(ext) + EXT_REVERB }, { "SIZE", K_CHAR, 0, PO(ext) + EXT_SIZE }, { "ECHO", K_CHAR, 0, PO(ext) + EXT_ECHO }, { "TIME", K_ETIME, 0, PO(ext) + EXT_ETIME } },
+    { { "REVERB", K_RVT, 0, PO(ext) + EXT_RVTYPE }, { "SIZE", K_CHAR, 0, PO(ext) + EXT_SIZE }, { "ECHO", K_ECT, 0, PO(ext) + EXT_ECTYPE }, { "TIME", K_ETIME, 0, PO(ext) + EXT_ETIME } },   /* (v0.8: the types, not levels: the sends set how much) */
     /* (v0.5, the owner's: FX the sends, a page each, then SPACE's settings) each track's share into the reverb, the echo */
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_RVS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_RVS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_RVS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_RVS } },
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_ECS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_ECS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_ECS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_ECS } },
@@ -451,6 +451,8 @@ static void knob_text(int pg, int k, char *s)
     case K_STYLE: text_cat(s, style_name(ui.sel, set.cur.drone, v)); break;
     case K_CHAR: int_text(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext)), s); break;
     case K_ETIME: text_cat(s, ECHO_NAME[(v ? v - 1 : 2) % NUM_ETIMES]); break;
+    case K_RVT: text_cat(s, RVT_NAME[(v ? v - 1 : RV_HALL) & 3]); break;
+    case K_ECT: text_cat(s, ECT_NAME[(v ? v - 1 : EC_TAPE) & 3]); break;
     case K_GLIDE: if (ui.sel < TR_MELODY) text_cat(s, "MELODY, BASS"); else if (!v) text_cat(s, "OFF"); else { int_text(30 + 4 * v, s); text_cat(s, " MS"); } break;
     case K_DDOES: { int d = v ? v - 1 : 0;      /* (0 lengths, 12 o'clock both, 100 level and pan) */
         text_cat(s, d <= 2 ? "LENGTHS" : d >= 98 ? "LEVEL+PAN" : d >= 46 && d <= 54 ? "BOTH" : d < 50 ? "MOSTLY LEN" : "MOSTLY L+P"); break; }
@@ -495,7 +497,9 @@ static float knob_frac(int pg, int k)
     case K_STYLE: { int n = style_n(ui.sel, set.cur.drone); return (float)(v % n) / (float)(n - 1); }
     case K_SPDQ: return (float)(v % 3) * 0.5f;
     case K_CHAR: return (float)(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext))) / 100.0f;
-    case K_ETIME: return (float)((v ? v - 1 : 2) % NUM_ETIMES) / (float)(NUM_ETIMES - 1);
+    case K_ETIME: { int ix = (v ? v - 1 : 2) % NUM_ETIMES, o = 0; for (int q = 0; q < NUM_ETIMES; q++) if (ETIME_ORDER[q] == ix) o = q; return (float)o / (float)(NUM_ETIMES - 1); }
+    case K_RVT: return (float)((v ? v - 1 : RV_HALL) & 3) / 3.0f;
+    case K_ECT: return (float)((v ? v - 1 : EC_TAPE) & 3) / 3.0f;
     case K_GLIDE: return ui.sel < TR_MELODY ? 0.0f : (float)v / 100.0f;
     case K_DDOES: return (float)(v ? v - 1 : 0) / 100.0f;
     case K_LEN: return (float)(v - 4) / 92.0f;
@@ -708,7 +712,12 @@ static void knob_turn(int k, int d)
     case K_SPEED: hi = NUM_SPEEDS - 1; step = 1; break;
     case K_STYLE: v %= style_n(ui.sel, set.cur.drone); hi = style_n(ui.sel, set.cur.drone) - 1; step = 1; wrap = 1; break;
     case K_CHAR: v = v ? v - 1 : ext_def((int)(p - set.cur.ext)); step = 2; break;
-    case K_ETIME: v = v ? v - 1 : 2; hi = NUM_ETIMES - 1; step = 1; break;
+    case K_ETIME: {                              /* (stepped in length order; stored by the table's index) */
+        int ix = (v ? v - 1 : 2) % NUM_ETIMES, o = 0; for (int q = 0; q < NUM_ETIMES; q++) if (ETIME_ORDER[q] == ix) o = q;
+        o += d > 0 ? 1 : -1; o = o < 0 ? 0 : o >= NUM_ETIMES ? NUM_ETIMES - 1 : o;
+        *p = (uint8_t)(ETIME_ORDER[o] + 1); goto stored; }
+    case K_RVT: v = v ? v - 1 : RV_HALL; hi = 3; step = 1; break;
+    case K_ECT: v = v ? v - 1 : EC_TAPE; hi = 3; step = 1; break;
     case K_GLIDE: if (ui.sel < TR_MELODY) return; step = 2; break;   /* (the melody's and the bass's: one note at a time) */
     case K_SPDQ: v %= 3; hi = 2; step = 1; break;
     case K_DDOES: v = v ? v - 1 : 0; step = 2; break;
@@ -724,14 +733,15 @@ static void knob_turn(int k, int d)
     if (wrap) v = ((v - lo) % (hi - lo + 1) + (hi - lo + 1)) % (hi - lo + 1) + lo;
     else v = v < lo ? lo : v > hi ? hi : v;
     if (kn->kind == K_REC) *p = (uint8_t)((*p & 2u) | (unsigned)v);
-    else if (kn->kind == K_CHAR || kn->kind == K_DDOES || kn->kind == K_ETIME) *p = (uint8_t)(v + 1);   /* (stored + 1: zero is the default) */
+    else if (kn->kind == K_CHAR || kn->kind == K_DDOES || kn->kind == K_RVT || kn->kind == K_ECT) *p = (uint8_t)(v + 1);   /* (stored + 1: zero is the default) */
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
+stored:
     /* what it changes on the tape: a sound's TONE, WEIGHT, ATTACK, RELEASE that track printed again; the key, the scale,
      * the loop, the tempo every track (the loop laid out anew); the rest the play heads take as they go */
     if (ui.page == PG_TRACK && k >= 1) print_soon(1u << ui.sel, 0);   /* (TONE, WEIGHT, ENTROPY) */
-    if (ui.page == PG_TRACK2 && k < 3) print_soon(1u << ui.sel, 0);
-    if (ui.page == PG_TRACK3 && k == 0) print_soon(1u << ui.sel, 0);   /* (GLIDE: printed again) */   /* (ATTACK, RELEASE, PLAYS: that track printed again) */
+    if (ui.page == PG_TRACK2 && k < 3) print_soon(1u << ui.sel, 0);   /* (ATTACK, RELEASE, PLAYS) */
+    if (ui.page == PG_TRACK3 && k == 0) print_soon(1u << ui.sel, 0);   /* (GLIDE: printed again) */
     if (ui.page == PG_SCALE && !(k == 3 && CLK_IN)) print_soon(0xFu, 1);
     if (kn->where == 2) { autosave_at = plat_ms() + AUTOSAVE_MS; settings_apply(); }
     else changed();
@@ -1016,16 +1026,6 @@ static uint16_t dimc(uint16_t c, float k)
  * dots): the rings' edges soften and run into each other like wet ink, ragged where a slow noise pushes them, and from
  * ~70 the worn tape breaks up, soft holes of black spreading through them. Drawn in 2 px cells, each its own blend of
  * the rings it's near (soft enough not to look like squares) */
-static uint8_t wn_tab[32 * 32];
-static float wnoise(float x, float y)            /* value noise, 0..1, smooth (a 32 x 32 lattice, wrapping) */
-{
-    if (!wn_tab[0]) { uint32_t h = 0x9E3779B9u; for (int i = 0; i < 32 * 32; i++) { h ^= h << 13; h ^= h >> 17; h ^= h << 5; wn_tab[i] = (uint8_t)(1u + h % 254u); } }
-    int xi = (int)fm_floorf(x), yi = (int)fm_floorf(y); float fx = x - (float)xi, fy = y - (float)yi;
-    fx = fx * fx * (3.0f - 2.0f * fx); fy = fy * fy * (3.0f - 2.0f * fy);
-    int x0 = xi & 31, x1 = (xi + 1) & 31, y0 = (yi & 31) * 32, y1 = ((yi + 1) & 31) * 32;
-    float a0 = wn_tab[y0 + x0] + (wn_tab[y0 + x1] - wn_tab[y0 + x0]) * fx, a1 = wn_tab[y1 + x0] + (wn_tab[y1 + x1] - wn_tab[y1 + x0]) * fx;
-    return (a0 + (a1 - a0) * fy) * (1.0f / 255.0f);
-}
 static float cheap_ang(float dx, float dy)       /* an angle in turns, near enough for the edges' waver */
 {
     float ax = fm_fabsf(dx), ay = fm_fabsf(dy), q = ax + ay > 1e-4f ? ay / (ax + ay) * 0.25f : 0.0f;
@@ -1046,67 +1046,72 @@ static void draw_rings(int top, int h, int vh)
             if (disc_span(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, fy, &x0, &x1)) cv_rect(x0, y, x1 - x0, 1, C_BLACK);   /* the centre */
         }
     } else {
-        /* (v0.5, the owner's: "too extreme ... it doesn't move, maybe make it blur and look more faded") the rings blur
-         * and fade like an old print: their edges soft, their colours paler and dimmer, worn patches lighter and darker
-         * that travel round with each loop as it plays (the wear is on the tape), no holes */
-        /* (v0.5b, the owner's: "just make it go blurry and blend everything together": no wear, no breakup) */
-        float s = 1.0f + 16.0f * ag * ag, rag = 0.0f, wear = 0.0f;
-        float cr[NTRK][3], rc[NTRK], rs[NTRK];
+        /* (v0.5b, the owner's: "just make it go blurry and blend everything together": the rings' edges softening into
+         * each other, nothing else) */
+        float s = 1.0f + 16.0f * ag * ag, rag = 0.0f;
+        float cr[NTRK][3];
         for (int i = 0; i < NTRK; i++) {
-            rc[i] = sine_c(0.25f - vrings[i].cut); rs[i] = sine_c(-vrings[i].cut);   /* (turning back by the loop's place) */
-            uint16_t c = vrings[i].col; float v[3] = { (float)(c >> 11 & 31u) * 8.22f, (float)(c >> 5 & 63u) * 4.05f, (float)(c & 31u) * 8.22f };
-            float grey = (v[0] + v[1] + v[2]) * (1.0f / 3.0f), sat = 1.0f, dim = 1.0f;
-            for (int k = 0; k < 3; k++) cr[i][k] = (grey + (v[k] - grey) * sat) * dim;   /* (faded: paler and dimmer) */
+            uint16_t c = vrings[i].col;
+            cr[i][0] = (float)(c >> 11 & 31u) * 8.22f; cr[i][1] = (float)(c >> 5 & 63u) * 4.05f; cr[i][2] = (float)(c & 31u) * 8.22f;
         }
-        /* the colour worked out every 2 px (a grid), each pixel eased between its four corners: smooth, never blocks */
         const VRing *g0 = &vrings[ORD[0]];
         float lim = g0->ro * (1.0f + g0->wa) + s + rag + 3.0f;
+        /* (v0.8, the owner's: "laggy when AGE is up") the colour worked out every 4 px, a quarter of the work of 2 px, each
+         * pixel eased between its cell's four corners; an edge's waver (MOVEMENT) only worked out when it wavers */
         static float row[2][121][3];
-        int y0 = (top & ~1) - 2, have = 0;
-        for (int y = y0; y <= top + h && y <= vh; y += 2) {
-            float (*cur)[3] = row[(y >> 1) & 1], (*prv)[3] = row[((y >> 1) + 1) & 1];
+        const int G = s < 6.0f ? 2 : 4, SH = G == 2 ? 1 : 2, NC = 240 / G;   /* (a 2 px grid while the edges are
+                                                    still sharp enough to show its steps, 4 px once they're soft) */
+        const float wg = 1.0f / (float)G;
+        int y0 = (top & ~(G - 1)) - G, have = 0;
+        float sinv = 1.0f / s;
+        for (int y = y0; y <= top + h + G - 1 && y <= vh + G - 1; y += G) {
+            float (*cur)[3] = row[(y >> SH) & 1], (*prv)[3] = row[((y >> SH) + 1) & 1];
             float fy = (float)y, dy0 = fy - g0->cy;
-            int xa = 0, xb = -2;
+            int xa = 0, xb = -G;
             if (dy0 * dy0 < lim * lim) {
                 float half = fm_sqrtf(lim * lim - dy0 * dy0);
-                xa = (int)(g0->cx - half) & ~1; xb = (int)(g0->cx + half) + 2;
+                xa = (int)(g0->cx - half) & ~(G - 1); xb = (int)(g0->cx + half) + G;
                 if (xa < 0) xa = 0;
                 if (xb > 240) xb = 240;
             }
-            for (int x = 0; x <= 240; x += 2) {
+            for (int x = 0; x <= 240; x += G) {
                 float r = 0, gg = 0, b = 0;
                 if (x >= xa && x <= xb) {
                     float fx = (float)x;
                     for (int q = 0; q < NTRK; q++) {   /* outside in: each ring's disc over the ones outside, its edge soft */
                         int i = ORD[q];
                         const VRing *g = &vrings[i];
-                        float dx = fx - g->cx, dy = fy - g->cy, d = fm_sqrtf(dx * dx + dy * dy), an = cheap_ang(dx, dy);
-                        if (d > g->ro * (1.0f + g->wa) + s + rag) continue;
-                        /* the wear, fixed to the tape: the noise turned with the ring's loop point, so it goes round */
-                        float n = wear > 0.0f ? wnoise((dx * rc[i] - dy * rs[i]) * 0.07f + (float)i * 9.0f, (dx * rs[i] + dy * rc[i]) * 0.07f) : 0.5f;
-                        float cov = clamp01((vring_edge(g, g->ro, an, 1) - d - (n - 0.5f) * 2.0f * rag) / s + 0.5f);
+                        float dx = fx - g->cx, dy = fy - g->cy, d = fm_sqrtf(dx * dx + dy * dy);
+                        if (d > g->ro * (1.0f + g->wa) + s) continue;
+                        float e = g->wa > 0.0f ? vring_edge(g, g->ro, cheap_ang(dx, dy), 1) : g->ro;
+                        float cov = clamp01((e - d) * sinv + 0.5f);
                         if (cov <= 0.0f) continue;
-                        float sh = 1.0f - wear * (1.0f - n) * 1.4f;   /* (the worn patches: down to ~50% at the most) */
-                        r += (cr[i][0] * sh - r) * cov; gg += (cr[i][1] * sh - gg) * cov; b += (cr[i][2] * sh - b) * cov;
+                        r += (cr[i][0] - r) * cov; gg += (cr[i][1] - gg) * cov; b += (cr[i][2] - b) * cov;
                     }
                     {   const VRing *g = &vrings[ORD[NTRK - 1]];   /* the centre, black, its edge soft too */
                         float dx = fx - g->cx, dy = fy - g->cy, d = fm_sqrtf(dx * dx + dy * dy);
-                        float cov = clamp01((vring_edge(g, g->ri, cheap_ang(dx, dy), 0) - d) / s + 0.5f);
-                        r *= 1.0f - cov; gg *= 1.0f - cov; b *= 1.0f - cov;
+                        if (d < g->ri * (1.0f + g->wa) + s) {
+                            float e = g->wa > 0.0f ? vring_edge(g, g->ri, cheap_ang(dx, dy), 0) : g->ri;
+                            float cov = clamp01((e - d) * sinv + 0.5f);
+                            r *= 1.0f - cov; gg *= 1.0f - cov; b *= 1.0f - cov;
+                        }
                     }
                 }
-                cur[x >> 1][0] = r; cur[x >> 1][1] = gg; cur[x >> 1][2] = b;
+                cur[x >> SH][0] = r; cur[x >> SH][1] = gg; cur[x >> SH][2] = b;
             }
-            if (have) {                          /* the two rows between the last grid row and this one */
-                for (int c = 0; c < 120; c++) {
+            if (have) {                          /* the rows between the last grid row and this one */
+                for (int c = 0; c < NC; c++) {
                     const float *p00 = prv[c], *p01 = prv[c + 1], *p10 = cur[c], *p11 = cur[c + 1];
                     if (p00[0] + p00[1] + p00[2] + p01[0] + p01[1] + p01[2] + p10[0] + p10[1] + p10[2] + p11[0] + p11[1] + p11[2] < 8.0f) continue;
-                    for (int dy = 0; dy < 2; dy++) for (int dx = 0; dx < 2; dx++) {
-                        int py = y - 2 + dy;
+                    for (int dy = 0; dy < G; dy++) {
+                        int py = y - G + dy;
                         if (py < top || py >= top + h || py >= vh) continue;
-                        float wy = (float)dy * 0.5f, wx = (float)dx * 0.5f, v[3];
-                        for (int k = 0; k < 3; k++) { float u0 = p00[k] + (p01[k] - p00[k]) * wx, u1 = p10[k] + (p11[k] - p10[k]) * wx; v[k] = u0 + (u1 - u0) * wy; }
-                        if (v[0] + v[1] + v[2] >= 3.0f) cv_pset(c * 2 + dx, py, RGB((int)v[0], (int)v[1], (int)v[2]));
+                        float wy = (float)dy * wg, a0[3], d0[3];
+                        for (int k = 0; k < 3; k++) { a0[k] = p00[k] + (p10[k] - p00[k]) * wy; d0[k] = (p01[k] + (p11[k] - p01[k]) * wy - a0[k]) * wg; }
+                        for (int dx = 0; dx < G; dx++) {
+                            if (a0[0] + a0[1] + a0[2] >= 3.0f) cv_pset(c * G + dx, py, RGB((int)a0[0], (int)a0[1], (int)a0[2]));
+                            a0[0] += d0[0]; a0[1] += d0[1]; a0[2] += d0[2];
+                        }
                     }
                 }
             }

@@ -18,12 +18,22 @@ void space_init(Space *s)
     o = 0;
     for (int i = 0; i < 4; i++) { sp_ap_off[i] = o; o += SP_AP_LEN[i]; }
     s->ec_d = 0.3f * HR_RATE; s->ret = s->ret_now = 1.1f;
+    space_types(s, RV_HALL, EC_TAPE);
     {   /* a Butterworth low-pass at 3.8 kHz: what goes into the half-rate reverb and echo kept under their 5.5 kHz */
         float w = 6.2831853f * 3800.0f / HR_RATE, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
         s->aa_c[0] = (1.0f - cs) * 0.5f / a0; s->aa_c[1] = (1.0f - cs) / a0; s->aa_c[2] = s->aa_c[0];
         s->aa_c[3] = -2.0f * cs / a0; s->aa_c[4] = (1.0f - al) / a0;
     }
     space_set(s, 3.0f, 0.5f);
+}
+
+void space_types(Space *s, int rv_type, int ec_type)
+{
+    s->rv_type = rv_type; s->ec_type = ec_type;
+    s->o_k = rv_type == RV_DARK ? 0.3f : 0.7f;   /* (the return's top: DARK's ~1.3 kHz, the rest ~4.5) */
+    /* each echo's repeats: how dark (a one-pole at the half rate), how much they wow, how hard they saturate */
+    static const float LPK[NUM_ECT] = { 0.55f, 0.7f, 0.33f, 0.6f }, WOW[NUM_ECT] = { 3.0f, 2.0f, 9.0f, 0.0f }, DRV[NUM_ECT] = { 1.0f, 1.0f, 1.8f, 1.0f };
+    s->ec_lpk = LPK[ec_type & 3]; s->ec_wow = WOW[ec_type & 3]; s->ec_drive = DRV[ec_type & 3];
 }
 
 void space_set(Space *s, float rt60, float damp)
@@ -59,6 +69,29 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     s->rv_half = 0;
     float in[2] = { s->rv_in[0] * 0.5f, s->rv_in[1] * 0.5f };
     s->rv_in[0] = s->rv_in[1] = 0;
+    if (s->rv_type == RV_SHIMMER) {              /* SHIMMER (After Images'): the reverb's last output an octave up (and a
+                                                  * little an octave down), fed back in: the tail climbs as it rings */
+        const float W = 512.0f;                  /* (each head's sweep: 46 ms) */
+        s->sh[s->sh_pos] = sp_to16(s->sh_fb);
+        float o[2] = { 0, 0 };
+        for (int k = 0; k < 2; k++) {
+            s->sh_ph[k] += (k ? 0.5f : -1.0f) / W;
+            if (s->sh_ph[k] >= 1.0f) s->sh_ph[k] -= 1.0f;
+            if (s->sh_ph[k] < 0.0f) s->sh_ph[k] += 1.0f;
+            for (int h = 0; h < 2; h++) {
+                float ph = s->sh_ph[k] + 0.5f * (float)h; if (ph >= 1.0f) ph -= 1.0f;
+                float p = (float)s->sh_pos - (4.0f + ph * W); while (p < 0) p += (float)SP_SHIM;
+                int a = (int)p; float f = p - (float)a; int b = (a + 1) & (SP_SHIM - 1);
+                o[k] += ((float)s->sh[a] + ((float)s->sh[b] - (float)s->sh[a]) * f) * (1.0f / 16384.0f) * (0.5f - 0.5f * sine_c(ph + 0.25f));
+            }
+        }
+        s->sh_pos = (s->sh_pos + 1) & (SP_SHIM - 1);
+        float a = fm_fabsf(s->sh_fb);
+        s->sh_env += (a - s->sh_env) * (a > s->sh_env ? 0.02f : 0.0005f);
+        float lim = 1.0f / (1.0f + 80.0f * fm_maxf(0.0f, s->sh_env - 0.02f));   /* (never running away) */
+        float x = (0.75f * o[0] + 0.25f * o[1]) * 0.3f * lim;
+        in[0] += x; in[1] += x;
+    }
     for (int a = 0; a < 4; a++) {                /* diffusion: each channel through its own all-pass of the four */
         int p = s->ap_pos[a];
         for (int c = 0; c < 2; c++) {
@@ -86,6 +119,7 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     *ln[2] = sp_to16((b2 + b6) * q - il); *ln[6] = sp_to16((b2 - b6) * q - il);
     *ln[3] = sp_to16((b3 + b7) * q - ir); *ln[7] = sp_to16((b3 - b7) * q - ir);
     for (int k = 0; k < SP_LINES; k++) s->rv_pos[k] = s->rv_pos[k] + 1 >= SP_RV_LEN[k] ? 0 : s->rv_pos[k] + 1;
+    s->sh_fb = 0.5f * (s->rv_out[0] + s->rv_out[1]);
     s->rv_prev[0] = s->rv_out[0]; s->rv_prev[1] = s->rv_out[1];
     s->rv_out[0] = o[0] - o[2] + o[4] - o[6]; s->rv_out[1] = o[1] - o[3] + o[5] - o[7];
     wl = s->rv_out[0]; wr = s->rv_out[1];
@@ -95,23 +129,34 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
      * goes round again darker, thinner and softly saturated, as on a tape echo */
     s->ec_d += (echo_d - s->ec_d) * 0.00008f;    /* (~0.6 s: a new time bends the pitch on its way) */
     s->ec_ph += 0.55f / HR_RATE; if (s->ec_ph >= 1.0f) s->ec_ph -= 1.0f;
-    float d = s->ec_d * 0.5f + 3.0f * sine_c(s->ec_ph);   /* (in half-rate samples, a little wow) */
-    float d2 = fm_minf(d * 1.5f, (float)(SP_ECHO - 4));
-    if (d > (float)(SP_ECHO - 4)) d = (float)(SP_ECHO - 4);
-    if (d < 2.0f) d = 2.0f;
-    float wpos = (float)s->ec_w + (s->ec_half ? 0.5f : 0.0f), el, er;
-    {
-        float p = wpos - d; if (p < 0) p += (float)SP_ECHO;
-        int a = (int)p; float f = p - (float)a; int b = a + 1 >= SP_ECHO ? 0 : a + 1;
-        el = ((float)s->ec[a] + ((float)s->ec[b] - (float)s->ec[a]) * f) * (1.0f / 16384.0f);
-        p = wpos - d2; if (p < 0) p += (float)SP_ECHO;
-        a = (int)p; f = p - (float)a; b = a + 1 >= SP_ECHO ? 0 : a + 1;
-        er = ((float)s->ec[a] + ((float)s->ec[b] - (float)s->ec[a]) * f) * (1.0f / 16384.0f);
+    int et = s->ec_type;
+    float d = s->ec_d * 0.5f + s->ec_wow * sine_c(s->ec_ph);   /* (in half-rate samples, the tape's wow) */
+    float wpos = (float)s->ec_w + (s->ec_half ? 0.5f : 0.0f), el, er, back;
+#define EC_TAP(dd, out) do { float p_ = wpos - (dd); if (p_ < 0) p_ += (float)SP_ECHO; int a_ = (int)p_; float f_ = p_ - (float)a_; \
+        int b_ = a_ + 1 >= SP_ECHO ? 0 : a_ + 1; out = ((float)s->ec[a_] + ((float)s->ec[b_] - (float)s->ec[a_]) * f_) * (1.0f / 16384.0f); } while (0)
+    if (et == EC_REVERSE) {                      /* REVERSE: the line read backwards in windows of the echo's time, two heads
+                                                  * crossfaded (Hann), the right a quarter window on: each repeat backwards */
+        float D = fm_minf(fm_maxf(d, 64.0f), (float)(SP_ECHO - 8) * 0.5f);
+        s->ec_rph += 0.5f / D; if (s->ec_rph >= 1.0f) s->ec_rph -= 1.0f;
+        el = er = 0;
+        for (int h = 0; h < 4; h++) {
+            float ph = s->ec_rph + 0.5f * (float)(h & 1) + (h >= 2 ? 0.25f : 0.0f); if (ph >= 1.0f) ph -= 1.0f;
+            float x; EC_TAP(2.0f + 2.0f * ph * D, x);
+            float wv = 0.5f - 0.5f * sine_c(ph + 0.25f);
+            if (h < 2) el += x * wv; else er += x * wv;
+        }
+        back = el;
+    } else {
+        float mul = et == EC_PINGPONG ? 2.0f : 1.5f;   /* (PING-PONG: left at the time, right at twice, round from the right) */
+        if (d * mul > (float)(SP_ECHO - 4)) d = (float)(SP_ECHO - 4) / mul;
+        if (d < 2.0f) d = 2.0f;
+        EC_TAP(d, el); EC_TAP(d * mul, er);
+        back = et == EC_PINGPONG ? er : el;
     }
-    float back = el;
+#undef EC_TAP
     s->ec_hp += 0.03f * (back - s->ec_hp); back -= s->ec_hp;        /* (~110 Hz out of the repeats) */
-    s->ec_lp += 0.55f * (back - s->ec_lp); back = s->ec_lp;         /* (~3 kHz: each repeat darker) */
-    float w = sp_soft(sp_bq(s->aa_c, s->aa_z[2], ein) + fb * back);
+    s->ec_lp += s->ec_lpk * (back - s->ec_lp); back = s->ec_lp;     /* (each repeat darker: DUB's the darkest) */
+    float w = sp_soft((sp_bq(s->aa_c, s->aa_z[2], ein) + fb * back) * s->ec_drive) / s->ec_drive;
     s->ec_acc += w;
     if (s->ec_half) {
         s->ec[s->ec_w] = sp_to16(s->ec_acc * 0.5f);
@@ -119,6 +164,6 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     }
     s->ec_half ^= 1;
     s->ret_now += (s->ret - s->ret_now) * 0.0005f; s->wl = wl; s->wr = wr;
-    s->o_lp[0] += 0.7f * (wl - s->o_lp[0]); s->o_lp[1] += 0.7f * (wr - s->o_lp[1]);   /* (~4.5 kHz: the half rate's images out) */
+    s->o_lp[0] += s->o_k * (wl - s->o_lp[0]); s->o_lp[1] += s->o_k * (wr - s->o_lp[1]);   /* (~4.5 kHz: the half rate's images out) */
     *ol = s->ret_now * s->o_lp[0] + el; *or_ = s->ret_now * s->o_lp[1] + er;
 }

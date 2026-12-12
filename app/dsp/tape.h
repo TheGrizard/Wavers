@@ -93,9 +93,10 @@ typedef struct {
     Space sp;
     float snd_rv[NTRK], snd_ec[NTRK];    /* each track's sends, 0..1 */
     float rv_amt, ec_amt, ec_fb, ec_d;   /* the reverb's and the echo's levels, the echo's repeats, its time (HR samples) */
-    float rv_dry, rv_push;               /* the dry tracks' level (1, down to 0 as REVERB goes to full wet); how far past 50 */
+    float rv_dry[NTRK], rv_push;         /* each track's dry level (v0.8: its reverb send past halfway fades it, all reverb at
+                                          * 100); the furthest any send is past halfway */
     float env_dry, env_wet;              /* (their levels, slowly: full wet made as loud as the dry was) */
-    float rv_now, ec_now, dry_now;       /* (glided) */
+    float rv_now, ec_now, dry_now[NTRK];   /* (glided) */
     float key_rv[2][HBLK], key_ec[HBLK];   /* the keys' notes into the reverb and the echo (the last block's, HR; v0.5) */
     float lift_db[NTRK];                 /* each track's place over the pink balance (v0.5: the kick 3 dB up, the owner's) */
 } Tape;

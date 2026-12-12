@@ -133,10 +133,12 @@ static int splice_n(Track *t, int32_t ip, float fp, int32_t len, int32_t n)
 }
 static int splice(Track *t, int32_t ip, float fp, int32_t len) { return splice_n(t, ip, fp, len, SPLICE_N); }
 
-/* FREEZE (v0.6, the owner's: "latching into a drone"): each head kept on the half second of tape it was at, going back
- * to (near) its start each time it has run that far, through a long, slow crossfade: the sound held as a drone */
-#define FRZ_W (0.45f * TAPE_SR)                  /* (the tape it holds, at x1) */
-#define FRZ_X ((int32_t)(0.16f * HR))            /* (each return's crossfade) */
+/* FREEZE (v0.6, the owner's: "latching into a drone"; v0.8, "sounds like a stuck CD"): each head plays grains of about
+ * three quarters of a second from anywhere in the 1.2 s of tape around where it froze, each new one fading in over
+ * half a second as the last fades out: never the same place twice running, always mid-crossfade, a wash not a loop */
+#define FRZ_W (0.75f * TAPE_SR)                  /* (a grain's run, at x1) */
+#define FRZ_R (0.6f * TAPE_SR)                   /* (how far either side of the freeze point a grain may start) */
+#define FRZ_X ((int32_t)(0.55f * HR))            /* (each grain's crossfade) */
 void tape_freeze(Tape *T, int i, int on)
 {
     Track *t = &T->t[i];
@@ -148,7 +150,7 @@ void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
 {
     memset(T, 0, sizeof *T);
     space_init(&T->sp);
-    T->rv_dry = T->dry_now = 1.0f;
+    for (int i = 0; i < NTRK; i++) T->rv_dry[i] = T->dry_now[i] = 1.0f;
     int32_t per = (int32_t)(bytes / NTRK);
     per -= per % TBB;
     for (int i = 0; i < NTRK; i++) {
@@ -457,8 +459,8 @@ void tape_track(Tape *T, int i, int m)
             t->frz_run += fm_fabsf(t->h.spd * inc);
             if (t->frz_run >= FRZ_W && splice_n(t, t->frz_a, 0.0f, t->h.len, FRZ_X)) {
                 t->frz_rng = t->frz_rng * 1664525u + 1013904223u;
-                int32_t jit = (int32_t)((float)(t->frz_rng >> 20) * (1.0f / 4096.0f) * 0.12f * FRZ_W);
-                t->h.ip = t->frz_a + (t->h.spd >= 0.0f ? -jit : jit);   /* (a little before or after: never the same loop twice) */
+                int32_t jit = (int32_t)(((float)(t->frz_rng >> 20) * (1.0f / 2048.0f) - 1.0f) * FRZ_R);
+                t->h.ip = t->frz_a + jit;        /* (anywhere around the freeze point) */
                 while (t->h.ip < 0) t->h.ip += t->h.len;
                 while (t->h.ip >= t->h.len) t->h.ip -= t->h.len;
                 t->frz_run = 0;
@@ -514,13 +516,13 @@ void tape_mix(Tape *T, float *L, float *R, int n)
     float dcg = (cg1 - cg0) * inv_m; T->comp_g = cg1;
     static float hl[HBLK], hr[HBLK];             /* (static: not on the audio interrupt's small stack) */
     float lv = 0, e_dry = 0, e_wet = 0;
-    float srv[NTRK], sec[NTRK], rv0 = T->rv_now, ec0 = T->ec_now, dy0 = T->dry_now;
+    float srv[NTRK], sec[NTRK], rv0 = T->rv_now, ec0 = T->ec_now, dy[NTRK], ddy[NTRK];
     T->rv_now += (T->rv_amt - T->rv_now) * 0.05f; T->ec_now += (T->ec_amt - T->ec_now) * 0.05f;   /* (glided a block at a time,) */
-    T->dry_now += (T->rv_dry - T->dry_now) * 0.05f;
-    float drv = (T->rv_now - rv0) * inv_m, dec = (T->ec_now - ec0) * inv_m, ddy = (T->dry_now - dy0) * inv_m;   /* (ramped through it) */
+    for (int i = 0; i < NTRK; i++) { dy[i] = T->dry_now[i]; T->dry_now[i] += (T->rv_dry[i] - T->dry_now[i]) * 0.05f; ddy[i] = (T->dry_now[i] - dy[i]) * inv_m; }
+    float drv = (T->rv_now - rv0) * inv_m, dec = (T->ec_now - ec0) * inv_m;   /* (ramped through it) */
     for (int i = 0; i < NTRK; i++) { srv[i] = T->snd_rv[i]; sec[i] = T->snd_ec[i]; }
     for (int j = 0; j < m; j++) {
-        float sl = 0, sr = 0, rl = 0, rr = 0, ein = 0;
+        float sl = 0, sr = 0, rl = 0, rr = 0, ein = 0, xl = 0, xr = 0;   /* (xl, xr: the dry left by full-wet sends) */
         for (int i = 0; i < NTRK; i++) {
             Track *t = &T->t[i];
             float x = t->out[j];
@@ -533,7 +535,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
                 k = k > 1.5f ? 1.5f : k;
                 yl *= k; yr *= k;
             }
-            sl += yl; sr += yr;
+            sl += yl; sr += yr; dy[i] += ddy[i]; xl += yl * dy[i]; xr += yr * dy[i];
             rl += yl * srv[i]; rr += yr * srv[i]; ein += (yl + yr) * sec[i];
         }
         float lvl = fm_fabsf(sl) + fm_fabsf(sr);
@@ -542,10 +544,10 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         cg0 += dcg; sl *= cg0; sr *= cg0;
         {   /* the space: the sends (after the glue, before the bus squeeze) into the reverb and the echo, back in here so
              * MOVEMENT's chorus and the bass-mono below take them too */
-            float ol, orr; rv0 += drv; ec0 += dec; dy0 += ddy;
+            float ol, orr; rv0 += drv; ec0 += dec;
             space_tick(&T->sp, (rl + T->key_rv[0][j]) * rv0, (rr + T->key_rv[1][j]) * rv0, (ein + T->key_ec[j]) * 0.5f * ec0, T->ec_d, T->ec_fb, &ol, &orr);
             e_dry += sl * sl + sr * sr; e_wet += T->sp.wl * T->sp.wl + T->sp.wr * T->sp.wr;
-            sl = sl * dy0 + ol; sr = sr * dy0 + orr;   /* (REVERB past 50: the dry fading out, full wet at 100) */
+            sl = xl * cg0 + ol; sr = xr * cg0 + orr;   /* (a send past halfway: its track's dry fading out, all reverb at 100) */
         }
         T->ch_mv += (mv - T->ch_mv) * 0.0005f;   /* (glided: the chorus fading in and out, never switched) */
         {                                        /* chorus: MOVEMENT's third part, two modulated taps 7-13 ms (always running,

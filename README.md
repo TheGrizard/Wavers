@@ -20,7 +20,7 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 | REC | four new loops; held: new phrases; SEL or EDIT + REC: the chosen track; FX + REC: new effects; SEQ + REC: new drift lengths |
 | GLO | SPEED (the tape's, through a stop into reverse), MOVEMENT, AGE, DRIFT; again: key, scale, loop, tempo; again: SPEED's STEPS (FREE, NOTES, OCTAVES) |
 | EDIT | the chosen track's sound, ENTROPY and how it plays (PLAYS); a third time: GLIDE; SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
-| FX | each track's reverb send; again, its echo send; again, SPACE: REVERB (to full wet), SIZE, ECHO, TIME |
+| FX | each track's reverb send (past halfway: all reverb); again, its echo send; again, SPACE: reverb type (ROOM, HALL, SHIMMER, DARK), SIZE, echo type (TAPE, PING-PONG, DUB, REVERSE), TIME (1/16 to 1/2, triplets too) |
 | ENV | every track's pan, on one page |
 | LFO | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES (lengths, level and pan, or both); again, WEAR: BLEED, DULL, NOISE, GLUE |
 | PLAY | the tape winds down / spins up |

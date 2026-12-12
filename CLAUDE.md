@@ -180,5 +180,15 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   CI run: the JieLi toolchain isn't reachable here) and name a crash's PC with `nm` on the CI's ELF.
 - v0.7 (the owner's): PANS on ENV (`PG_PANS`, `where` 3 by `ORD`); the TRACK page's K4 ENTROPY (After Images' name for
   the voices' `weird`: `ext[EXT_WEIRD + t]`, 0-100, printed again on a change; nothing on the kick's drums).
+- v0.8 (the owner's): SPACE's knobs types, not levels (`EXT_RVTYPE` 45: ROOM, HALL default, SHIMMER, DARK;
+  `EXT_ECTYPE` 46: TAPE default, PING-PONG, DUB, REVERSE; `space_types`); EXT_REVERB/EXT_ECHO (40, 42) no longer read.
+  Full wet per track: a reverb send past 50 fades its own dry (`Tape.rv_dry[i]`, equal power; the return made up by
+  the furthest send's push). SHIMMER: After Images' shifter (two heads a direction, 46 ms, Hann) on the reverb's last
+  output at its half rate, +12 (and a quarter -12) fed back at 0.3 with a limiter (`sh_env`). Echo: PING-PONG taps d
+  (L) and 2d (R), fed back from R; DUB fb 0.72, darker, drive 1.8, wow 9; REVERSE four Hann heads reading backwards
+  over windows of d. Echo times (`ECHO_STEPS`, floats, sixteenths): v0.7's five kept at 0-4 (1, 2, 3, 4, 6), then 4/3,
+  8/3, 5, 8; `ETIME_ORDER` the knob's shortest-first order. FX + REC deals types, size, time, sends. FREEZE smoother:
+  grains of 0.75 s from +-0.6 s around the freeze point, 0.55 s crossfades. AGE's look on a 4 px grid once its edges
+  are soft (s >= 6), the waver only when MOVEMENT wavers (the owner: "laggy when AGE is up").
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

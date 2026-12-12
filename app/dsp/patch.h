@@ -60,10 +60,14 @@ typedef struct {
 #define EXT_REVERB 40                    /* the reverb's level (35) */
 #define EXT_SIZE 41                      /* its size: how long it rings, how dark (55) */
 #define EXT_ECHO 42                      /* the echo's level and repeats (30) */
-#define EXT_ETIME 43                     /* the echo's time: ECHO_STEPS[] (2: a dotted eighth) */
-#define NUM_ETIMES 5
+#define EXT_ETIME 43                     /* the echo's time: ECHO_STEPS[] (2: 3/16) */
+#define NUM_ETIMES 9
+#define EXT_RVTYPE 45                    /* the reverb's type (v0.8, patch_char): ROOM, HALL (the default: v0.7's), SHIMMER, DARK */
+#define EXT_ECTYPE 46                    /* the echo's: TAPE (the default), PING-PONG, DUB, REVERSE */
+extern const char *const RVT_NAME[4], *const ECT_NAME[4];
 #define EXT_SPDQ 44                      /* SPEED's steps (v0.6): 0 FREE (v0.5's), 1 NOTES (semitones), 2 OCTAVES */
-extern const uint8_t ECHO_STEPS[NUM_ETIMES];
+extern const float ECHO_STEPS[NUM_ETIMES];
+extern const uint8_t ETIME_ORDER[NUM_ETIMES];   /* (the knob's order, shortest first: the table keeps v0.4's first five where they were) */
 extern const char *const ECHO_NAME[NUM_ETIMES];
 extern const uint8_t SEND_DEF[2][4];     /* the sends a patch without them has: [0] reverb, [1] echo; by track */
 static inline int patch_char(const Patch *p, int idx, int dflt) { return p->ext[idx] ? p->ext[idx] - 1 : dflt; }

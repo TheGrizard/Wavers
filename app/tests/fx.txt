@@ -15,10 +15,16 @@ expect char38 55
 shot fx_echo.png
 tap FX
 expect page 12
-turn K1 10
-expect char40 55
+expect char45 -1
+turn K1 1
+expect char45 2
+turn K3 3
+expect char46 3
 turn K4 1
 expect char43 3
+turn K4 1
+expect char43 7
+turn K4 -1
 shot space.png
 tap FX
 expect page 13

@@ -53,7 +53,7 @@ stays on the beat.
 | black keys | each track's speed down / up a step per press (on into reverse); then WOBBLE and WEAR held, as hard as you strike them; FREEZE pressed on, pressed again off at the loop's start |
 | EDIT, SEQ, GLO, FX, LFO, ARP | the pages (pressed again: the next of its pages) |
 | GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT (GLO again: SCALE; a third time: SPEED's STEPS) |
-| FX K1-K4 | REVERB: each track's send; FX again, ECHO: each track's send; a third time, SPACE: REVERB, SIZE, ECHO, TIME |
+| FX K1-K4 | REVERB: each track's send (past halfway its dry fades: all reverb fully right); FX again, ECHO: each track's send; a third time, SPACE: the reverb's type, SIZE, the echo's type, TIME |
 | LFO K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; LFO again, WEAR: BLEED, DULL, NOISE, GLUE |
 | EDIT a third time (TRACK 3) | the chosen track's GLIDE (melody and bass) |
 | EDIT K4 | the chosen track's ENTROPY |
@@ -212,9 +212,11 @@ its own, step by step.
 ## 10. FX and LFO: the reverb, the echo, and the character of MOVEMENT, AGE and DRIFT
 
 **FX** is the space: **REVERB** (each track's send into the reverb, K1-K4 kick, bass, pad, melody), FX again **ECHO**
-(each track's send into the tape echo), and a third time **SPACE** (below). REC deals the sends: the pad and the melody
-in the room, the kick a little, the bass dry so the low end stays clean, the melody often echoed; never more than
-halfway.
+(each track's send into the tape echo), and a third time **SPACE** (below). The sends say how much of each track goes
+in. A reverb send up to halfway adds reverb under the track; **past halfway the track's own dry sound fades away**, so
+fully right that track is **all reverb** (kept about as loud as it was). REC deals the sends: the pad and the melody in
+the room, the kick a little, the bass dry so the low end stays clean, the melody often echoed; never past halfway:
+going all wet is yours to do.
 
 ![REVERB sends](img/fx_reverb.png) ![MOTION](img/fx_motion.png) ![WEAR](img/fx_wear.png)
 
@@ -242,13 +244,18 @@ Turn one fully left to take that part out of AGE altogether; fully right doubles
 
 **SPACE** (FX a third time): a **reverb** and a **tape echo**.
 
-- **REVERB** (K1): the reverb's mix. Up to 12 o'clock it comes up under the tracks, each by its own send. Past
-  12 o'clock every track goes into it fully and the dry sound fades away: fully right is **all reverb**, kept as
-  loud as the dry was. REC deals the mix too, always under 12 o'clock: going past is yours to do.
-- **SIZE** (K2): how long it rings, from a small room to a long wash, the longer the darker.
-- **ECHO** (K3): how loud the echo is and how many times it repeats; each repeat darker and softer, as on a tape echo.
-- **TIME** (K4): the echo's time, in step with the tempo: 1/16, 1/8, 1/8 DOT, 1/4, 1/4 DOT. Changing it bends the
-  repeats' pitch on the way, as a tape echo does.
+- **REVERB** (K1): the reverb's type. **ROOM**: small and close. **HALL** (as before): long and smooth. **SHIMMER**:
+  a hall whose tail rings an octave up (and a little an octave down), climbing as it rings. **DARK**: a muffled, old
+  plate, the top rolled right off.
+- **SIZE** (K2): how long it rings, from short to a long wash.
+- **ECHO** (K3): the echo's type. **TAPE** (as before): repeats getting darker and softer. **PING-PONG**: the repeats
+  bouncing left and right. **DUB**: many repeats, darker each time, building up and saturating like an old tape echo
+  pushed hard, wobbling more. **REVERSE**: each repeat played backwards.
+- **TIME** (K4): the echo's time, in step with the tempo: 1/16, 1/8 T (triplet), 1/8, 1/4 T, 3/16, 1/4, 5/16, 3/8,
+  1/2 (at a slow tempo, a time longer than the echo can hold plays at half). Changing it bends the repeats' pitch on
+  the way, as a tape echo does.
+
+FX held + REC deals new types, a new size and time, and new sends.
 
 The reverb and the echo take some of the tape's memory, so each track has about 8 seconds of tape where it had 9.
 Notes you play on the keys go into the reverb and the echo by their track's sends too, and are muted with their track.
@@ -296,8 +303,9 @@ WOBBLE and WEAR **follow how hard you strike them**: a light touch nudges the ma
 knob is, a hard strike takes it all the way. Let go and it **fades back over a bar**. (They're on the keyboard's top
 row, which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
 
-**FREEZE** latches: press it and each track holds the half second of tape it was on, going round it again and again
-through slow crossfades, a little differently each time, so the loop becomes a **drone** (the kick, if it's a kick,
+**FREEZE** latches: press it and each track keeps playing grains of about three quarters of a second from the tape
+around where it was, each fading in over half a second as the last fades out, from a different place each time, so the
+loop becomes a smooth **drone** (the kick, if it's a kick,
 drops out; a drone has no beat). Its key stays lit. Press it again and the key dims: when the loop next comes round to
 its start, everything plays on **in time**, as if the tape had kept running underneath. (Press a third time before
 then and it stays frozen.) You can still turn every knob while it's frozen: SPEED, AGE and MOVEMENT play the drone.

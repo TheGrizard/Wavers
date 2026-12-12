@@ -260,24 +260,30 @@ void engine_block_begin(Engine *e, int n)
     T->k_dull = u(patch_char(p, EXT_DULL, 50)) * 2.0f; T->k_noise = u(patch_char(p, EXT_NOISE, 50)) * 2.0f;
     T->k_glue = u(patch_char(p, EXT_GLUE, 50)) * 2.0f;
     {   /* the space (v0.4) */
-        float rv = u(patch_char(p, EXT_REVERB, 35)), sz = u(patch_char(p, EXT_SIZE, 55)), ec = u(patch_char(p, EXT_ECHO, 30));
-        /* REVERB (the owner's: "go to full wet"): up to 50 the reverb comes up under the tracks, each by its send; from
-         * 50 every send rises to full and the dry tracks fade out (equal power), all reverb at 100 */
-        float push = fm_maxf((rv - 0.5f) * 2.0f, 0.0f);
-        T->rv_amt = RV_W * fm_minf(rv * 2.0f, 1.0f);
-        T->rv_push = push;                       /* (tape_mix makes up the return's level: no more into its 16-bit lines) */
-        T->rv_dry = sine_c(0.25f + 0.25f * push);
-        T->ec_amt = ec; T->ec_fb = 0.2f + 0.55f * ec;
-        space_set(&T->sp, 0.8f + 9.0f * sz * sz, 0.35f + 0.35f * sz);
+        /* (v0.8, the owner's) the sends set how much; SPACE the reverb's type and size, the echo's type and time. A reverb
+         * send past halfway fades its track's dry out (equal power): all reverb at 100. (REVERB and ECHO, v0.4-v0.7's
+         * levels, no longer read) */
+        int rt = patch_char(p, EXT_RVTYPE, RV_HALL) & 3, et = patch_char(p, EXT_ECTYPE, EC_TAPE) & 3;
+        float sz = u(patch_char(p, EXT_SIZE, 55));
+        space_types(&T->sp, rt, et);
+        static const float RT_A[4] = { 0.3f, 0.8f, 1.5f, 1.2f }, RT_B[4] = { 1.6f, 9.0f, 9.0f, 10.0f };
+        float damp = rt == RV_ROOM ? 0.3f : rt == RV_SHIMMER ? 0.25f : rt == RV_DARK ? 0.85f : 0.35f + 0.35f * sz;
+        space_set(&T->sp, RT_A[rt] + RT_B[rt] * sz * sz, damp);
+        static const float FB[4] = { 0.42f, 0.5f, 0.72f, 0.35f };
+        T->rv_amt = RV_W * 0.8f; T->ec_amt = 0.35f; T->ec_fb = FB[et];
         int ti = patch_char(p, EXT_ETIME, 2); ti = ti < 0 ? 0 : ti >= NUM_ETIMES ? NUM_ETIMES - 1 : ti;
-        float d = (float)ECHO_STEPS[ti] * 15.0f / fm_maxf(e->bpm, 30.0f) * HR;   /* (a step: a sixteenth) */
+        float d = ECHO_STEPS[ti] * 15.0f / fm_maxf(e->bpm, 30.0f) * HR;   /* (a step: a sixteenth) */
         while (d > (float)(SP_ECHO - 8) * 2.0f) d *= 0.5f;   /* (longer than the line holds: half as long) */
         T->ec_d = d;
+        float pmax = 0.0f;
         for (int i = 0; i < NTRK; i++) {
-            float s = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i]));
-            T->snd_rv[i] = s + (1.0f - s) * push;
+            float s = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i])), push = fm_maxf((s - 0.5f) * 2.0f, 0.0f);
+            T->snd_rv[i] = s;
+            T->rv_dry[i] = sine_c(0.25f + 0.25f * push);
+            pmax = fm_maxf(pmax, push);
             T->snd_ec[i] = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i]));
         }
+        T->rv_push = pmax;                       /* (tape_mix makes up the return's level as the dry goes) */
     }
     if (e->frz_req) {                            /* FREEZE pressed: held at once; pressed again, let go at the loop's start */
         e->frz_req = 0;

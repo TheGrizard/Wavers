@@ -79,8 +79,9 @@ tap REC
 release FX
 wait 300
 expect page 0
-expect ext40 >15
-expect ext40 <51
+expect ext45 >0
+expect ext46 >0
+expect ext41 >20
 expect pstate 0
 expect prints 5
 press SEQ
