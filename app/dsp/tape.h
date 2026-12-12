@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Wavers: the tape. Four mono tracks, each a loop stored as 4-bit IMA ADPCM in independent 64-sample blocks (each block
+ * carries its first sample and its step, so it decodes on its own: read forwards, backwards, at any speed). 16 kHz. A
+ * record head prints the synth onto it; a play head per track reads it back, varispeed (the pitch with the speed),
+ * reversed, wobbling (MOVEMENT), worn (AGE), each track's loop stretched or shrunk (DRIFT), splices crossfaded. The
+ * tracks run at half the output's rate (22.05 kHz: the tape holds nothing above 8 kHz) and the mix is brought back up
+ * to 44.1 kHz once. Plain C, the FM-1's maths (fastmath.h), no allocation: the FM-1, the simulator and tools/render. */
+#ifndef WV_TAPE_H
+#define WV_TAPE_H
+#include "dsp.h"
+
+#ifndef NTRK
+#define NTRK 4
+#endif
+#define TAPE_SR 16000                    /* the tape's rate: the owner's, on the demos ("the lower one sounds better") */
+#define TB 64                            /* samples a block */
+#define TBB 35                           /* bytes a block: the first sample (int16), the step, 63 nibbles */
+#define NCACHE 4                         /* decoded blocks kept, a track */
+#define NBAND 7                          /* octave bands 63 Hz .. 4 kHz: the pink balance */
+#define HR (SR * 0.5f)                   /* the tracks' rate */
+#define HBLK 128                         /* a block's samples at HR (fm1-base's 256 at 44.1 kHz) */
+#define TAPE_SEAM 800                    /* a loop's seam, shorter or longer than the recording: 50 ms crossfaded */
+#define TAPE_LAG 160                     /* the play head this far behind the record head while printing: 10 ms */
+#define TAPE_FOLD_S 2.5f                 /* the print's tail, folded onto the loop's start: the loop seamless */
+
+typedef struct { int32_t blk; int16_t s[TB]; } TCache;
+
+typedef struct {                         /* a play head */
+    int32_t ip; float fp;                /* where, tape samples (whole and fraction); within its loop 0 .. len */
+    int32_t len;                         /* its loop, tape samples (DRIFT: may be longer than the recording) */
+    float spd;                           /* its speed now (gliding to the asked: the reel's inertia) */
+    float g, gd; int32_t left;           /* a splice's crossfade: its gain, its step, samples left */
+    int on;
+} Head;
+
+typedef struct {
+    uint8_t *mem; int32_t cap;           /* its storage, bytes */
+    int32_t len0;                        /* the recording, tape samples: the loop at DRIFT 0 */
+    int32_t written;                     /* (printing) tape samples the record head has finished: blocks below are readable */
+    TCache c[NCACHE]; int cn, clast;
+    Head h, gh;                          /* the head, and a ghost fading out after a splice */
+    float corr;                          /* the clock's nudge on the speed, this block (staying locked) */
+    int locked;                          /* printing: its first pass and the tail's fold at x1, its loop the recording's, no wow
+                                          * (its play head mustn't pass its record head) */
+    int rec;                             /* its record head running */
+    int32_t wait;                        /* HR samples of silence before its head starts (a print's first downbeat, exactly) */
+    float fade, fade_t;                  /* its level into the mix: the old recording dipping out before a new print */
+    int snap;                            /* (its gains taken at once, not glided: it was silent, a print's downbeat comes in whole) */
+    Svf tone;                            /* the tape's top: with the speed and AGE */
+    Rng rng;                             /* its own noises (hiss, dropouts, wow): no core shares it */
+    float drop, drop_t, drop_left, hiss_lp, wow_v, wow_t, wow_left, fl_ph, fl_hz;
+    float gain, gain_now;                /* its level: the pink balance (while printing, a running level match), and as it glides */
+    float bal_db, rms, band_db[NBAND];
+    float bleed_lp, dc;                  /* AGE's crosstalk (the mix's); the DC blocker's */
+    /* its record head */
+    float aa[2][2], rph, rprev;          /* anti-alias, resampler */
+    int16_t rblk[TB]; int rbn;           /* the block being filled */
+    int32_t rn;                          /* tape samples written */
+    int rstep;                           /* the ADPCM's step carried block to block */
+    float ss, be[NBAND]; int32_t nss; float bz[NBAND][2];
+    float old_lp;                        /* the old recording's leak (AGE's bleed at the print) */
+    float pre;                           /* its level into the tape */
+    float out[HBLK];                     /* this block's samples, HR, for the mix */
+} Track;
+
+typedef struct {
+    Track t[NTRK];
+    int L0;                              /* the loop at DRIFT 0, steps */
+    float sps;                           /* tape samples a step */
+    float inc0;                          /* tape samples per HR sample at x1, the loop exactly L0 steps */
+    float ratio;                         /* the clock's tempo over the print's (a followed clock: varispeed) */
+    float drift, movement, age;          /* the macros, 0..1 */
+    float spd[NTRK];                     /* each track's speed asked (its own x MOOD's) */
+    int len_steps[NTRK];                 /* each track's loop now, steps (DRIFT) */
+    float pan[NTRK], level[NTRK];        /* -1..1; 0..1 */
+    /* the print */
+    int printing; float bleed; int32_t fold; float aa_c[5], bc[NBAND][5];
+    /* the mix */
+    float g_l[NTRK], g_r[NTRK], comp_env, comp_g;
+    float ch_buf[2][512]; int ch_w; float ch_ph;
+    float ms_hp[2];
+    float up[2][32]; int up_w;
+    float out_lvl;
+} Tape;
+
+void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx);
+void adpcm_dec_block(const uint8_t *in, int16_t *out);
+
+void tape_init(Tape *T, uint8_t *mem, uint32_t bytes);
+int32_t tape_cap_samples(const Tape *T);                  /* a track's room, tape samples */
+void tape_layout(Tape *T, int L0, float step_s);           /* the next print's loop: L0 steps of step_s seconds */
+
+/* the record head: print_begin, then each track's synth (44.1 kHz) block by block (either core, a track each), then
+ * print_end (one core, once every track is done: the pink balance) */
+void print_begin(Tape *T, uint32_t mask, float bleed, int relayout);   /* mask: the tracks printed */
+int print_track(Tape *T, int i, const float *in, int n);   /* 1 while it wants more */
+void print_end(Tape *T);
+
+/* a track's play head: m samples at HR into its out[] (either core) */
+void tape_track(Tape *T, int i, int m);
+/* the four into stereo, AGE's bleed and glue, MOVEMENT's chorus, the bass mono, up to 44.1 kHz: n samples */
+void tape_mix(Tape *T, float *L, float *R, int n);
+
+/* DRIFT, the clock: each track's loop length (steps), a splice when the head must move; where the clock says a head
+ * should be (steps into its loop): the speed nudged to get there, or a splice if it's far */
+void tape_set_len(Tape *T, int i, int steps);
+void tape_steer(Tape *T, int i, float want_steps, int m);
+void tape_jump(Tape *T, int i, float at_steps);           /* a splice to there (realigning) */
+void tape_start(Tape *T, int i, int32_t wait);             /* its head at the tape's start after wait HR samples (a print's downbeat) */
+float tape_pos_steps(const Tape *T, int i);              /* where its head is, steps into its loop */
+#endif

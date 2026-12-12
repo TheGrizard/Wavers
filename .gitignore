@@ -1,0 +1,6 @@
+app/build/
+__pycache__/
+*.pyc
+.DS_Store
+app/tools/render
+app/tools/fuzz

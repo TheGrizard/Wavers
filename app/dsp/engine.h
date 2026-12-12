@@ -1,0 +1,75 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Wavers: the engine. The clock (steps: sixteenths), the print (REC: the four phrases played by the synth onto the tape
+ * from the next bar line, the record head 10 ms ahead of the play heads), the play heads following the clock at their
+ * speeds, MOOD, DRIFT, the keys, MIDI clock out. An app block in three parts so two cores can share it, as Bubble
+ * Gardens': engine_block_begin (one core), engine_block_track (any track on either core), engine_block_mix (one core,
+ * after both). Plain C, no hardware calls: the FM-1, the simulator and tools/render. */
+#ifndef WV_ENGINE_H
+#define WV_ENGINE_H
+#include "patch.h"
+#include "tape.h"
+
+#define ENGINE_SUB 8                     /* control steps (BLK, 32 samples) an app block holds */
+#define BLKN (ENGINE_SUB * BLK)          /* 256: fm1-base's block */
+#define KEY_POLY 6
+#define UI_Q 32
+#define FADE_S 0.03f                     /* the old tape dipping out before a new print's line */
+
+typedef struct { uint8_t trk, note, vel; } UiNote;
+
+typedef struct Engine Engine;
+struct Engine {
+    const Patch *p;                      /* the settings it follows (the app's) */
+    Tape T;
+    /* the print's synth: each track's voices (After Images'), the kick (Expectation Reality's) */
+    Recipe rc;
+    Voice pv[NTRK][4]; int pv_next[NTRK];
+    Kick pk[2]; int pk_next;
+    float pbuf[NTRK][BLKN];
+    Patch pp;                            /* the recipe being printed (a copy: the knobs may move on meanwhile) */
+    int pstate;                          /* 0 none, 1 waiting for its line, 2 the synth playing, 3 its tail folding */
+    uint32_t pmask;                      /* the tracks it prints */
+    float porigin;                      /* the step its loop starts on (a bar line) */
+    int32_t psmp;                        /* the synth's samples since it began (negative: not yet, this block) */
+    float pstep_s;                       /* a step's seconds at the print's tempo */
+    float print_bpm;
+    volatile int preq; volatile uint32_t preq_mask; volatile int preq_relayout;   /* a print asked for (the app) */
+    uint32_t prints;                     /* prints begun, prints done (the screen's) */
+    uint32_t printed;
+    /* the clock */
+    float step;                          /* steps (sixteenths) since the start, kept under 3072 (wrapped with porigin
+                                          * by 1536: every loop length divides it; the FM-1 has no doubles) */
+    float bpm, ext_bpm;                  /* the tempo now; a followed clock's (0: our own) */
+    volatile float beat_adj;             /* following: how far our beat is off the leader's, taken up gently */
+    volatile int sync_req;               /* a Start: the top of the bar */
+    int playing;
+    int quant;                           /* MOOD in clock-friendly steps (a clock followed or led), else a free sweep */
+    float mood_spd;
+    /* each track's place, steps into its loop, where the clock says */
+    float tp[NTRK];
+    int drifting, realign;
+    /* the keys: the chosen track's sound in the scale */
+    Voice kv[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next;
+    int key_trk;
+    volatile uint32_t key_in[32]; volatile uint32_t key_w, key_r;
+    float kgl, kgr;
+    /* MIDI out */
+    void (*midi)(uint32_t pkt); uint8_t midi_clock; float clock_acc;
+    /* the screen's */
+    float ui_ph[NTRK], ui_len[NTRK], ui_spd[NTRK], meter[NTRK];
+    uint32_t (*clock)(void); float cost[3];
+};
+
+void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_bytes);
+float engine_fit_s(const Engine *e);     /* the seconds of tape a track has */
+/* a print: the patch's recipe onto the tape (mask: which tracks; relayout: the loop's length or tempo anew, every track).
+ * Playing: from the next bar line; stopped: as it starts */
+void engine_print(Engine *e, uint32_t mask, int relayout);
+void engine_key(Engine *e, int on, int note, int vel);   /* the FM-1's keys (the UI loop): a note on the chosen track */
+void engine_block_begin(Engine *e, int n);
+void engine_block_track(Engine *e, int i, int n);
+void engine_block_mix(Engine *e, float *L, float *R, int n);
+void engine_all_off(Engine *e);
+float mood_speed(int mood, int quant);
+extern void (*wv_print_hook)(int t, float *buf, int n, int32_t at, int32_t loop_end);   /* (tools/render's torture test: sines in place of the synth) */
+#endif

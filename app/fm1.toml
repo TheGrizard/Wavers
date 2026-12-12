@@ -1,0 +1,33 @@
+# Wavers: a generative tape-loop machine for the M-VAVE FM-1 (tools/build.py)
+# Build: ./build.sh (from the repository's root; it runs base/tools/build.py app)
+name = "WAVERS"
+title = "Wavers"
+id_prefix = "FM-1_81"          # package identity: dev FM-1_8100, releases FM-1_81XXYYZZ (After Images 78, Expectation Reality 79, Bubble Gardens 80)
+usb_manufacturer = "Wavers"
+usb_product = "Wavers FM-1"
+o2 = ["dsp/engine.c", "dsp/tape.c", "dsp/patch.c", "dsp/voice.c", "dsp/drums.c", "dsp/kick.c"]   # the sound engine, at -O2
+words = "words.tsv"
+gen = ["tools/gen_font_dejavu.py {gen}/felucca_font.h"]   # the screen's font: DejaVu Sans (app/fonts), as its siblings'
+ram_layout = "packed"          # one RAM budget: what nothing is linked into (above the pool) is the tape's (app.c tape_mem)
+usb_audio_channels = 2         # one stereo pair: the tape, recorded on a computer
+usb_audio_out = false          # the computer's audio never played through the FM-1 (its ring's RAM kept for the tape)
+cpu2 = true                    # the second core: two of the four tracks (and their record heads)
+cpu2_fallback = true           # if it fails, carry on with one core instead of restarting
+cpu2_stack = 8192
+ble = true                     # Bluetooth MIDI (BLUETOOTH, ARP three times; off until turned on): its siblings, an iPad, a Mac
+ble_stack = "own"              # Henri David's stack (Optimist's): no JieLi library, no task
+ble_central = 3                # HOST: it connects to a device itself (another FM-1), no pairing
+ble_midi_time = true           # each message at the time it was sent (a clock followed over Bluetooth, unbunched)
+ble_diag = false               # the link layer's diagnostics left out (RAM and code)
+audio_ahead = true             # a block rendered ahead: one busy moment rides through instead of dropping (5.8 ms
+                               # more latency: a followed clock allows for it, app.c LATE_BLOCKS)
+# the site and firmware.json
+tagline = "a generative tape-loop machine: four loops printed, drifting apart"
+licence = "MPL-2.0"
+credits = "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita. After Images' voices and Expectation Reality's kick."
+author = "TheGrizard"
+repo = "https://github.com/TheGrizard/wavers"
+install = "https://github.com/TheGrizard/wavers/releases/latest"
+screenshot = "docs/screen.png"
+description = "Wavers is a generative tape-loop machine in the spirit of Eno's tape loops and Reels: press REC and a synth prints four loops onto 4-bit tape (a soft kick or a low drone, a warm pad, a falling melody, a simple bass line), then they loop from the tape. Varispeed and reverse are real tape; DRIFT stretches and shrinks the loops apart on the clock, MOVEMENT wobbles them, AGE wears them down. Sync by MIDI clock over USB, TRS or Bluetooth."
+tags = ["ambient", "generative", "sampler", "experimental"]

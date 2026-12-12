@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Wavers on the desktop: a patch printed and played to a WAV, without the screen.
+ *   render SCENE SECONDS OUT.wav
+ * SCENE: plain | driftsweep | speeds | stopstart | reprint | torture (sines printed: clicks show as high bursts)
+ * env: SEED (REC's dice), DRONE=0/1, BPM, MOVE, AGE, MOOD, DRIFT, KB (the tape's memory, KB), SOLO=track */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "engine.h"
+
+static Engine eng;
+static void sines(int t, float *buf, int n, int32_t at, int32_t loop_end)
+{
+    static const float hz[4] = { 110.0f, 164.81f, 220.0f, 329.63f };
+    for (int j = 0; j < n; j++) {
+        int32_t s = at + j; float x = (float)s / SR;
+        float env = s < 0 ? 0.0f : clamp01(x / 0.005f) * clamp01((float)(loop_end - s) / (0.03f * SR) + 1.0f);   /* (a release like a note's) */
+        buf[j] = 0.05f * env * sine_c(hz[t] * x);
+    }
+}
+static Patch pat;
+static uint8_t mem[512 * 1024];
+static void w32(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); fputc(v >> 16 & 255, f); fputc(v >> 24 & 255, f); }
+static void w16(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); }
+static int envi(const char *k, int d) { return getenv(k) ? atoi(getenv(k)) : d; }
+
+__attribute__((noinline)) void block(float *L, float *R)
+{
+    engine_block_begin(&eng, BLKN);
+    for (int i = 0; i < NTRK; i++) engine_block_track(&eng, i, BLKN);
+    engine_block_mix(&eng, L, R, BLKN);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 4) { fprintf(stderr, "render SCENE SECONDS OUT.wav\n"); return 2; }
+    const char *sc = argv[1];
+    dsp_init();
+    patch_default(&pat);
+    float fit = (float)(envi("KB", 270) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
+    if (getenv("SEED")) patch_roll(&pat, (uint32_t)strtoul(getenv("SEED"), 0, 0), 1, 1, fit);
+    if (getenv("DRONE")) pat.drone = (uint8_t)envi("DRONE", 0);
+    if (getenv("BPM")) pat.tempo = (uint8_t)(envi("BPM", 80) - 40);
+    pat.move = (uint8_t)envi("MOVE", pat.move); pat.age = (uint8_t)envi("AGE", pat.age);
+    pat.mood = (uint8_t)envi("MOOD", pat.mood); pat.drift = (uint8_t)envi("DRIFT", 0);
+    int torture = !strcmp(sc, "torture");
+    if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }
+    if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;
+    engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 270) * 1024u);
+    char nm[32]; patch_name(pat.seed, nm);
+    fprintf(stderr, "%s: %s %s, %d BPM, %d bars; %s, pad %s, melody %s, bass %s; %.2f s of tape a track\n", nm,
+            (const char *[]){ "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }[pat.key], SCALES[pat.scale].name,
+            40 + pat.tempo, pat.bars, pat.drone ? ENGINE_NAME[pat.eng[0]] : KICK_NAME[pat.kick], ENGINE_NAME[pat.eng[1]],
+            ENGINE_NAME[pat.eng[2]], ENGINE_NAME[pat.eng[3]], (double)engine_fit_s(&eng));
+    engine_print(&eng, 0xFu, 1);
+    int secs = atoi(argv[2]);
+    long frames = (long)(secs * SR);
+    FILE *f = fopen(argv[3], "wb");
+    if (!f) return 1;
+    fwrite("RIFF", 1, 4, f); w32(f, 36 + (uint32_t)frames * 4); fwrite("WAVEfmt ", 1, 8, f);
+    w32(f, 16); w16(f, 1); w16(f, 2); w32(f, 44100); w32(f, 44100 * 4); w16(f, 4); w16(f, 16);
+    fwrite("data", 1, 4, f); w32(f, (uint32_t)frames * 4);
+    static float L[BLKN], R[BLKN];
+    float peak = 0; int reprinted = 0, printed = 0;
+    clock_t c0 = clock();
+    for (long done = 0; done < frames; done += BLKN) {
+        double t = (double)done / (double)SR;
+        if (!strcmp(sc, "driftsweep")) pat.drift = (uint8_t)(t < 6 ? 0 : t < 66 ? (t - 6) / 60.0 * 100 : t < 76 ? 100 : 0);
+        else if (!strcmp(sc, "speeds") || torture) {
+            static const uint8_t S[][4] = { { SP_X1, SP_X1, SP_X1, SP_X1 }, { SP_X1, SP_HALF, SP_X1, SP_X1 }, { SP_X1, SP_HALF, SP_RX1, SP_X1 },
+                { SP_X1, SP_HALF, SP_RX1, SP_X2 }, { SP_RHALF, SP_HALF, SP_RX1, SP_X2 }, { SP_QUARTER, SP_QUARTER, SP_QUARTER, SP_QUARTER },
+                { SP_RX1, SP_RX1, SP_RX1, SP_RX1 }, { SP_RX2, SP_X1, SP_RQUARTER, SP_HALF }, { SP_X1, SP_X1, SP_X1, SP_X1 } };
+            int seg = (int)((t - 8) / 6.0), ns = (int)(sizeof S / sizeof S[0]);
+            if (t < 8) seg = 0;
+            if (seg < ns) { for (int i = 0; i < 4; i++) pat.spd[i] = S[seg][i]; pat.mood = 50; }
+            else { double v = (t - 8 - ns * 6.0) / 12.0; if (v > 1) v = 1; pat.mood = (uint8_t)(50 - 50 * (v < 0.5 ? v * 2 : 2 - v * 2)); }
+            if (torture) pat.drift = (uint8_t)(t < 8 ? 0 : ((int)(t / 3.0) % 4) * 33);
+        } else if (!strcmp(sc, "stopstart")) {
+            int want = !(t >= 14 && t < 17) && !(t >= 24 && t < 25.5);
+            if (want != eng.playing) { eng.playing = want; if (want) eng.sync_req = 1; }
+        } else if (!strcmp(sc, "reprint") && t >= 15 && !reprinted) { reprinted = 1; patch_roll(&pat, 777u, 1, 0, fit); engine_print(&eng, 0xFu, 1); }
+        block(L, R);
+        if (eng.printed != (uint32_t)printed) { printed = (int)eng.printed; fprintf(stderr, "  printed at %.2f s: balance %+.1f %+.1f %+.1f %+.1f dB\n", t,
+            (double)eng.T.t[0].bal_db, (double)eng.T.t[1].bal_db, (double)eng.T.t[2].bal_db, (double)eng.T.t[3].bal_db); }
+        for (int i = 0; i < BLKN && done + i < frames; i++) {
+            float l = L[i], r = R[i];
+            if (fm_fabsf(l) > peak) peak = fm_fabsf(l);
+            w16(f, (uint32_t)(int16_t)(l * 32000.0f)); w16(f, (uint32_t)(int16_t)(r * 32000.0f));
+        }
+    }
+    fclose(f);
+    fprintf(stderr, "peak %.2f; %.2f s to render %d s\n", (double)peak, (double)(clock() - c0) / CLOCKS_PER_SEC, secs);
+    return 0;
+}

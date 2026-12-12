@@ -1,0 +1,191 @@
+# User guide
+
+Wavers turns the M-VAVE FM-1 into a **generative tape-loop machine**, in the spirit of Brian Eno's tape loops,
+William Basinski and Reels on Norns. Press **REC** and a synth plays a short phrase onto each of four tape tracks,
+once, then stops: from then on what you hear is the **tape**, looping. Because they really are recordings, slowing a
+track down lowers its pitch, reversing it plays the sound backwards, and the tape wears as you push AGE.
+
+It is made to sync with its siblings, [After Images](https://TheGrizard.github.io/After-Images/),
+[Expectation Reality](https://TheGrizard.github.io/Expectation-Reality/) and
+[Bubble Gardens](https://TheGrizard.github.io/Bubble-Gardens/): every loop is a whole number of clock steps, so it
+stays on the beat.
+
+## Contents
+
+1. Quick reference
+2. The first five minutes
+3. The four tracks
+4. The screen
+5. HOME: levels and speeds
+6. REC: printing new loops
+7. GLO: MOOD, DRIFT, MOVEMENT, AGE; the scale
+8. EDIT: a track's sound
+9. SEQ: the drift lengths
+10. ARP: MIDI, USB audio, Bluetooth
+11. The keys
+12. PLAY and STOP
+13. Saving your patches
+14. How the tape works
+
+## 1. Quick reference
+
+| Control | What it does |
+| --- | --- |
+| K1-K4 at HOME | the four tracks' levels |
+| HOME held + K1-K4 | the four tracks' speeds: x2, x1, x1/2, x1/4, -x1/4, -x1/2, -x1, -x2 |
+| HOME tapped at HOME | the processor's load, the tape's length, whether saving works |
+| REC | four new loops, printed from the next bar line |
+| REC held (about a second) | new phrases on the same sounds |
+| SEL held + REC | the chosen track alone: a new sound and a new phrase |
+| EDIT held + REC | new sounds playing the same phrases |
+| SEQ held + REC | new DRIFT lengths (nothing printed) |
+| HOME held + OCT- / OCT+ | back and forward through what REC replaced |
+| SEL, SELECT | the chosen track (the TRACK pages and the keys) |
+| PRESET | the chosen track's sound, from any page |
+| ALGORITHM | your saved patches |
+| SAVE | keep the patch |
+| PLAY | stop (the tape winds down) / start (it spins up) |
+| OCT- / OCT+ | the keys' octave |
+| white keys | the chosen track's sound in the scale |
+| EDIT, SEQ, GLO, ARP | the pages (pressed again: the next of its pages) |
+
+## 2. The first five minutes
+
+1. Switch on. Wavers prints the patch it was left on (the very first time, a default one), and you hear it as it is
+   printed: **PRINTING** shows at the top and REC is lit. After one pass of the loop the tape loops by itself.
+2. Turn **K1-K4** to balance the four tracks.
+3. Hold **HOME** and turn **K3**: the melody at half speed is an octave lower and twice as long; further, it runs
+   backwards.
+4. Press **GLO** and turn **K2 (DRIFT)** slowly up: the loops pull apart and the rhythm comes undone. Turn it back to
+   0 and at the next bar line they lock together again.
+5. Turn **K3 (MOVEMENT)** and **K4 (AGE)** up: wow, flutter and chorus; hiss, dropouts and a dulling top.
+6. Press **REC** for four new loops (from the next bar line), or hold it for new phrases on the same sounds.
+
+## 3. The four tracks
+
+Outside to inside on the screen, and K1 to K4:
+
+1. **KICK or DRONE** (pink): a low, soft kick with its first downbeat at the very start of the tape, on beats 1 and 3,
+   sometimes a soft pickup into the loop's top. REC deals a low **drone** instead about half the time: the key's root
+   and its fifth held across the whole loop.
+2. **PAD** (red): a warm pad holding the bar's chord.
+3. **MELODY** (yellow): a few simple notes falling down the scale in short cascades.
+4. **BASS** (blue): the chord's root on the downbeat, now and then its fifth or octave.
+
+All four are in one key and scale. Each REC moves the key round the circle of fifths (unless you follow a clock).
+
+## 4. The screen
+
+![HOME: the four rings](img/home.png)
+
+Each ring is a track's tape loop, in its colour. The **thin black cut** across each ring is its loop point: it sits
+at 12 o'clock as the loop starts and turns once round per pass, **clockwise forwards, anticlockwise reversed**,
+faster or slower with the speed. At DRIFT 0 the four cuts line up into one straight line.
+
+- **DRIFT** changes each ring's width with its loop's length, and the cuts slip apart.
+- **MOVEMENT** makes the rings wander off centre and their edges waver until they overlap.
+- **AGE**, from about a third of the way up, wears the rings into small dots, their colours bleeding into each other.
+
+![DRIFT: the rings' widths and cuts apart](img/drift.png) ![AGE: worn into dots](img/worn.png)
+
+On the other pages the rings sit above the page's four knobs.
+
+## 5. HOME: levels and speeds
+
+![levels](img/levels.png) ![speeds](img/speeds.png)
+
+**K1-K4** set the tracks' levels. Hold **HOME** and they set the speeds instead, in clock divisions so the loops stay
+on the beat: **x2, x1, x1/2, x1/4**, then the same **reversed**. A speed change takes the reel a moment, as on a
+real machine (the pitch slides).
+
+## 6. REC: printing new loops
+
+Pressing **REC** deals a new patch and **prints** it: the old tape dips out just before the next bar line and the new
+phrases are played onto the tape from that bar line, once round the loop. Each print is **level-matched**: when it
+finishes, Wavers measures each track's sound across the octaves and sets the four so the mix sits close to pink noise
+(an even spread of energy from the bass to the top), the bass kept mono and in the middle.
+
+The held-button versions print just a part:
+
+- **REC held**: new phrases, the same four sounds.
+- **SEL held + REC**: the chosen track alone, with a new sound and a new phrase; the other three keep playing.
+- **EDIT held + REC**: new sounds, the same phrases.
+- **SEQ held + REC**: new DRIFT lengths; nothing is printed.
+
+**HOME held + OCT-** goes back to the patch REC replaced (printing it again), **OCT+** forward again.
+
+The loop is one to four bars, as long as fits on the tape at the tempo: at 80 BPM, two bars. Tap **HOME** at HOME to
+see how many seconds of tape a track has.
+
+## 7. GLO: the macros and the scale
+
+![MACROS](img/macros.png)
+
+- **MOOD**: the whole tape's speed. 12 o'clock is x1; to the right up to x2; to the left down through x1/2 and x1/4
+  to a stop, then into reverse, -x1 at the far left. On its own clock (INT) it sweeps smoothly; following or leading a
+  MIDI clock it steps through the clock-friendly speeds only.
+- **DRIFT**: at 0 every loop is the same length, locked together. Turning it up stretches some loops and shrinks
+  others, a step at a time, so they phase against each other and the rhythm disintegrates, still on the clock. Back
+  at 0 they realign at the next bar line, with a crossfade, never a jump.
+- **MOVEMENT**: wow (a slow pitch wander), flutter (a fast wobble) and a chorus. It wobbles the pitch, never the
+  timing.
+- **AGE**: the tape wearing: hiss, dropouts, the top rolling off, a little crosstalk between the tracks, tape
+  compression and saturation gluing them together, and, when you print over it, a faint ghost of what was on the
+  tape before.
+
+GLO again: **SCALE**: **KEY**, **SCALE** (Aeolian, Dorian, minor or major pentatonic, Lydian, Mixolydian), **LOOP**
+(bars) and **TEMPO**. Changing any of them prints the tape again once you let go of the knob.
+
+## 8. EDIT: a track's sound
+
+![TRACK](img/track.png)
+
+**SEL** or **SELECT** chooses the track. **TRACK**: **SOUND** (After Images' sound engines; on track 1 the kick's
+three, 808, THUD and TAPE, then the engines as a drone), **TONE**, **WEIGHT**, **PAN**. **TRACK 2**: **ATTACK**,
+**RELEASE**, **LEVEL**, **SPEED**. A change to the sound prints that track again a moment after you let go.
+
+## 9. SEQ: the drift lengths
+
+![LENGTHS](img/lengths.png)
+
+Each track's loop length at DRIFT 100, in steps (sixteenths). DRIFT moves each loop from the shared length towards
+its own, step by step.
+
+## 10. ARP: MIDI, USB audio, Bluetooth
+
+![MIDI](img/midi.png)
+
+- **CLOCK**: INT (its own), IN (following a clock over USB, the TRS jack or Bluetooth), OUT (leading), THRU (following
+  and passing the clock on).
+- **TEMPO MOVES**: when a followed clock changes tempo, **VARISPEED** speeds or slows the tape to stay in sync (the
+  pitch moving with it, like real tape); **REPRINT** prints the tape again at the new tempo once it has settled.
+- **CC IN**: CC 20-23 set MOOD, DRIFT, MOVEMENT and AGE.
+- **BRIGHT**: the screen.
+
+ARP again: **USB AUDIO** (the recording's level) and **BLUETOOTH** (OFF, FIND ME, HOST, as After Images).
+
+## 11. The keys
+
+The white keys play the **chosen track's sound** in the scale, from the key's root, at the track's own register (on
+the kick track, the kick tuned). OCT- and OCT+ move them by octaves. The keys play live, beside the tape: recording
+them onto a track is coming in a later version.
+
+## 12. PLAY and STOP
+
+**STOP** is a tape machine stopping: the reels wind down over about a second, the pitch diving, then the sound fades.
+**PLAY** spins them up again from the top of the loop. A clock's Start and Stop do the same when following.
+
+## 13. Saving your patches
+
+**SAVE** keeps the patch in one of sixteen slots; **ALGORITHM** steps through them. A patch is the **recipe**, not the
+audio: the seeds of the phrases, the sounds, the lengths, the levels, speeds, pans and macros. Loading one prints it
+again in one pass. The patch you were on is kept too, and printed at power-on. Saved patches and settings are kept
+through every update.
+
+## 14. How the tape works
+
+Each track is about 8 seconds of mono tape at 16 kHz, stored as 4-bit ADPCM in short blocks so it can be read forwards,
+backwards and at any speed. The synth's notes stop at the loop's end and their tails are folded onto the loop's start,
+so the loop has no seam. A play head reads each track a few milliseconds behind the record head while it prints (as a
+real tape deck's playback head sits after its record head), so you hear the print as it happens and it carries
+straight on into the loop.

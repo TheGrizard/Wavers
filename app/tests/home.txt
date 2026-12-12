@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: MPL-2.0
+# the home screen: the first print at power-on (heard as it prints), the rings; K1-K4 the tracks' levels, HOME held
+# their speeds; the pages each button steps through; the info
+wav home.wav
+expect page 0
+wait 2000
+expect pstate >1
+shot printing.png
+wait 8000
+expect printed 1
+expect pstate 0
+shot home.png
+expect meter2 >0
+turn K1 3
+wait 200
+expect level0 86
+shot levels.png
+press HOME
+wait 200
+turn K2 1
+wait 200
+expect spd1 0
+shot speeds.png
+turn K2 -3
+wait 200
+expect spd1 3
+turn K2 2
+wait 200
+release HOME
+wait 300
+expect spd1 1
+expect page 0
+tap EDIT
+wait 200
+expect page 1
+shot track.png
+tap EDIT
+wait 200
+expect page 2
+shot track2.png
+tap SEQ
+wait 200
+expect page 3
+shot lengths.png
+tap GLO
+wait 200
+expect page 4
+shot macros.png
+tap GLO
+wait 200
+expect page 5
+shot scale.png
+tap ARP
+wait 200
+expect page 6
+shot midi.png
+tap ARP
+wait 200
+expect page 7
+tap HOME
+wait 200
+expect page 0
+tap HOME
+wait 300
+shot info.png
+expect tape_ms >7000

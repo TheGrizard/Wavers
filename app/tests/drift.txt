@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MPL-2.0
+# DRIFT: up, each track's loop stretched or shrunk apart (whole steps); back to 0, every loop the same again and the
+# heads realigned at the bar; MOOD's speed (on INT a free sweep, through a stop into reverse)
+wav drift.wav
+wait 10500
+expect printed 1
+tap GLO
+wait 100
+turn K2 50
+wait 3000
+expect drift 100
+expect drifted >2
+shot drift.png
+turn K2 -50
+wait 4000
+expect drift 0
+expect lensteps0 32
+expect lensteps1 32
+expect lensteps2 32
+expect lensteps3 32
+turn K1 -50
+wait 2000
+expect mood 0
+shot reverse.png
+turn K1 25
+wait 2000
+turn K3 50
+turn K4 50
+wait 3000
+shot worn.png

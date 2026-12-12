@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# PLAY: stopping winds the tape down (the pitch diving), starting spins it up from the top of the loop
+wav stop.wav
+wait 10500
+tap PLAY
+wait 100
+expect playing 0
+wait 3000
+shot stopped.png
+tap PLAY
+wait 100
+expect playing 1
+wait 3000

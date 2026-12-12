@@ -1,0 +1,506 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Wavers: the tape. See tape.h. Prototyped on the desktop first (the owner's demos, December 2026): measured there,
+ * the tracks and the mix ~33-41 M instructions a second (MOVEMENT and AGE at nothing .. full), the record head ~24 M. */
+#include "tape.h"
+
+/* ------------------------------------------------------------------ IMA ADPCM, 64-sample blocks each decoding alone */
+static const int16_t STEP[89] = {
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107,
+    118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894,
+    6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
+    32767 };
+static const int8_t IDX[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
+
+static inline int ad_step(int code, int *pred, int *idx)
+{
+    int st = STEP[*idx], d = st >> 3;
+    if (code & 4) d += st;
+    if (code & 2) d += st >> 1;
+    if (code & 1) d += st >> 2;
+    int p = *pred + ((code & 8) ? -d : d);
+    *pred = p > 32767 ? 32767 : p < -32768 ? -32768 : p;
+    int i = *idx + IDX[code & 7];
+    *idx = i < 0 ? 0 : i > 88 ? 88 : i;
+    return *pred;
+}
+
+void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx)
+{
+    int pred = in[0], idx = *step_idx;
+    out[0] = (uint8_t)(pred & 255); out[1] = (uint8_t)((pred >> 8) & 255); out[2] = (uint8_t)idx;
+    for (int i = 0; i < 32; i++) out[3 + i] = 0;
+    for (int i = 1; i < TB; i++) {
+        int diff = in[i] - pred, code = 0, st = STEP[idx];
+        if (diff < 0) { code = 8; diff = -diff; }
+        if (diff >= st) { code |= 4; diff -= st; }
+        if (diff >= st >> 1) { code |= 2; diff -= st >> 1; }
+        if (diff >= st >> 2) code |= 1;
+        ad_step(code, &pred, &idx);
+        int k = i - 1;
+        out[3 + (k >> 1)] |= (uint8_t)(code << ((k & 1) * 4));
+    }
+    *step_idx = idx;
+}
+
+void adpcm_dec_block(const uint8_t *in, int16_t *out)
+{
+    int pred = (int16_t)(in[0] | in[1] << 8), idx = in[2] > 88 ? 88 : in[2];
+    out[0] = (int16_t)pred;
+    for (int i = 1; i < TB; i++) {
+        int k = i - 1, code = (in[3 + (k >> 1)] >> ((k & 1) * 4)) & 15;
+        out[i] = (int16_t)ad_step(code, &pred, &idx);
+    }
+}
+
+/* ------------------------------------------------------------------ reading */
+static inline const int16_t *blk_get(Track *t, int32_t b)
+{
+    if (t->c[t->clast].blk == b) return t->c[t->clast].s;
+    for (int i = 0; i < NCACHE; i++) if (t->c[i].blk == b) { t->clast = i; return t->c[i].s; }
+    TCache *c = &t->c[t->cn]; t->cn = (t->cn + 1) % NCACHE;
+    c->blk = b; t->clast = (int)(c - t->c);
+    adpcm_dec_block(t->mem + b * TBB, c->s);
+    return c->s;
+}
+
+static inline float smp(Track *t, int32_t n)
+{
+    while (n < 0) n += t->len0;
+    while (n >= t->len0) n -= t->len0;
+    return (float)blk_get(t, n >> 6)[n & 63];
+}
+
+static inline float rd(Track *t, int32_t ip, float f)  /* Hermite between samples */
+{
+    float ym, y0, y1, y2;
+    if (ip >= 1 && ip + 2 < t->len0 && (ip - 1) >> 6 == (ip + 2) >> 6) {
+        const int16_t *s = blk_get(t, ip >> 6) + (ip & 63);
+        ym = s[-1]; y0 = s[0]; y1 = s[1]; y2 = s[2];
+    } else { ym = smp(t, ip - 1); y0 = smp(t, ip); y1 = smp(t, ip + 1); y2 = smp(t, ip + 2); }
+    float c1 = 0.5f * (y1 - ym), c2 = ym - 2.5f * y0 + 2.0f * y1 - 0.5f * y2, c3 = 0.5f * (y2 - ym) + 1.5f * (y0 - y1);
+    return ((c3 * f + c2) * f + c1) * f + y0;
+}
+
+/* a head's output, displaced by d (the wow's: never late, the timing holds). The loop may be shorter or longer than the
+ * recording (DRIFT): longer, the tape runs on into its own start again. Its seam (unless it's the recording's own,
+ * seamless by its folded tail) crossfaded from the tape running on to its start: one continuous signal, any speed,
+ * either way */
+static inline float head_read(Track *t, const Head *h, float d)
+{
+    float fd = h->fp + d;
+    int32_t k = (int32_t)fd; if (fd < (float)k) k--;
+    float f = fd - (float)k;
+    int32_t p = h->ip + k, len = h->len, rec = t->len0;
+    if (p >= len) p -= len; else if (p < 0) p += len;
+    int32_t q = p; while (q >= rec) q -= rec;
+    float a = rd(t, q, f);
+    if (len == rec || p >= TAPE_SEAM) return a;
+    float w = ((float)p + f) * (1.0f / TAPE_SEAM);
+    int32_t q2 = p + len; while (q2 >= rec) q2 -= rec;
+    float b = rd(t, q2, f);
+    return a * sine_c(w * 0.25f) + b * sine_c(0.25f + w * 0.25f);
+}
+
+static inline void head_move(Head *h, float inc)
+{
+    h->fp += inc;
+    int32_t k = (int32_t)h->fp; if (h->fp < (float)k) k--;
+    h->ip += k; h->fp -= (float)k;
+    while (h->ip >= h->len) h->ip -= h->len;
+    while (h->ip < 0) h->ip += h->len;
+}
+
+/* a splice: the head as it was keeps going and fades out while the new one fades in (equal power, 40 ms). One at a
+ * time: the next waits till this one is done */
+#define SPLICE_N ((int32_t)(0.04f * HR))
+static int splice(Track *t, int32_t ip, float fp, int32_t len)
+{
+    if (t->gh.on || t->h.left > 0) return 0;
+    t->gh = t->h; t->gh.on = 1;
+    t->gh.g = 1.0f; t->gh.gd = -1.0f / (float)SPLICE_N; t->gh.left = SPLICE_N;
+    while (ip >= len) ip -= len;
+    while (ip < 0) ip += len;
+    t->h.ip = ip; t->h.fp = fp; t->h.len = len;
+    t->h.g = 0.0f; t->h.gd = 1.0f / (float)SPLICE_N; t->h.left = SPLICE_N;
+    return 1;
+}
+
+void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
+{
+    memset(T, 0, sizeof *T);
+    int32_t per = (int32_t)(bytes / NTRK);
+    per -= per % TBB;
+    for (int i = 0; i < NTRK; i++) {
+        Track *t = &T->t[i];
+        t->mem = mem + i * per; t->cap = per;
+        for (int c = 0; c < NCACHE; c++) t->c[c].blk = -1;
+        t->h.spd = 1.0f; t->h.g = 1.0f; t->h.on = 1; t->h.len = TB; t->len0 = TB; t->fade = t->fade_t = 1.0f;
+        t->gain = 0.0f;                          /* (nothing printed yet: silent) */
+        t->fl_hz = 5.7f + 1.6f * (float)i;
+        rng_seed(&t->rng, 0x7A9Eu + (uint32_t)i * 977u);
+        T->spd[i] = 1.0f; T->level[i] = 0.8f;
+    }
+    T->ratio = 1.0f; T->comp_g = 1.0f; T->inc0 = (float)TAPE_SR / HR;
+}
+
+int32_t tape_cap_samples(const Tape *T) { return T->t[0].cap / TBB * TB; }
+
+void tape_layout(Tape *T, int L0, float step_s)
+{
+    T->L0 = L0;
+    T->sps = step_s * TAPE_SR;
+    int32_t len0 = (int32_t)(T->sps * (float)L0 + 0.5f);
+    if (len0 > tape_cap_samples(T)) len0 = tape_cap_samples(T);
+    T->inc0 = (float)len0 / (step_s * HR * (float)L0);   /* (the loop exactly its steps of the clock) */
+    for (int i = 0; i < NTRK; i++) { T->t[i].len0 = len0; T->len_steps[i] = L0; }
+}
+
+/* ------------------------------------------------------------------ the record head */
+static void bq_lp(float *c, float fc, float sr)
+{
+    float w = TWO_PI_F * fc / sr, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
+    c[0] = (1.0f - cs) * 0.5f / a0; c[1] = (1.0f - cs) / a0; c[2] = c[0]; c[3] = -2.0f * cs / a0; c[4] = (1.0f - al) / a0;
+}
+static inline float bq(const float *c, float *z, float x)
+{
+    float y = c[0] * x + z[0];
+    z[0] = c[1] * x - c[3] * y + z[1];
+    z[1] = c[2] * x - c[4] * y;
+    return y;
+}
+
+void print_begin(Tape *T, uint32_t mask, float bleed, int relayout)
+{
+    (void)relayout;
+    bq_lp(T->aa_c, 0.43f * TAPE_SR, SR);
+    for (int b = 0; b < NBAND; b++) {            /* octave band-passes, 63 Hz .. 4 kHz, at the tape's rate */
+        float fc = 62.5f * (float)(1 << b), w = TWO_PI_F * fc / TAPE_SR, al = fm_sinf(w) / (2.0f * 1.41f), a0 = 1.0f + al;
+        T->bc[b][0] = al / a0; T->bc[b][1] = 0; T->bc[b][2] = -al / a0; T->bc[b][3] = -2.0f * fm_cosf(w) / a0; T->bc[b][4] = (1.0f - al) / a0;
+    }
+    T->bleed = bleed;
+    T->fold = (int32_t)(fm_minf(TAPE_FOLD_S, (float)T->t[0].len0 / TAPE_SR * 0.9f) * TAPE_SR);
+    for (int i = 0; i < NTRK; i++) {
+        Track *t = &T->t[i];
+        if (!(mask >> i & 1u)) continue;
+        t->rec = 1;
+        memset(t->aa, 0, sizeof t->aa); t->rph = 0; t->rprev = 0; t->rbn = 0; t->rn = 0; t->rstep = 20;
+        t->ss = 0; t->nss = 0; memset(t->be, 0, sizeof t->be); memset(t->bz, 0, sizeof t->bz); t->old_lp = 0;
+        t->written = 0;
+        if (t->pre <= 0) t->pre = 1.0f;
+        for (int c = 0; c < NCACHE; c++) t->c[c].blk = -1;
+    }
+    T->printing = 1;
+}
+
+static inline int16_t tape_sat(float x)   /* the tape's own saturation on the way in: soft above -6 dB */
+{
+    float a = fm_fabsf(x);
+    if (a > 0.5f) { float y = 0.5f + 0.5f * fm_tanhf((a - 0.5f) * 2.0f); x = x < 0 ? -y : y; }
+    return (int16_t)(x * 32000.0f);
+}
+
+/* a block of 64 ready: written at block b (the loop: the old recording leaking through, AGE's), or folded onto it (the
+ * tail, fading from fd0 to fd1: decoded, added, encoded again) */
+static void put_block(Tape *T, Track *t, int32_t b, int fold, float fd0, float fd1)
+{
+    uint8_t *dst = t->mem + b * TBB;
+    int16_t old[TB], out[TB];
+    if (fold || T->bleed > 0.0f) adpcm_dec_block(dst, old);
+    for (int k = 0; k < TB; k++) {
+        float x = (float)t->rblk[k];
+        if (fold) x = (float)old[k] + x * (fd0 + (fd1 - fd0) * ((float)k / TB));
+        else if (T->bleed > 0.0f) { t->old_lp += 0.25f * ((float)old[k] - t->old_lp); x += T->bleed * t->old_lp; }
+        out[k] = (int16_t)(x > 32767.f ? 32767 : x < -32768.f ? -32768 : x);
+    }
+    int si = t->rstep;
+    adpcm_enc_block(out, dst, &si);
+    if (!fold) t->rstep = si;
+    for (int c = 0; c < NCACHE; c++) if (t->c[c].blk == b) t->c[c].blk = -1;   /* (the play head reads it fresh) */
+}
+
+int print_track(Tape *T, int i, const float *in, int n)
+{
+    Track *t = &T->t[i];
+    const float r = (float)TAPE_SR / SR;
+    int32_t len0 = t->len0, total = len0 + T->fold;
+    if (!t->rec || t->rn >= total) return 0;
+    for (int j = 0; j < n; j++) {
+        float v = in[j] * t->pre;
+        v = bq(T->aa_c, t->aa[0], v); v = bq(T->aa_c, t->aa[1], v);
+        float ph0 = t->rph; t->rph += r;
+        if (t->rph >= 1.0f) {                    /* a tape sample due between the last input and this one */
+            t->rph -= 1.0f;
+            float f = (1.0f - ph0) / r, s = t->rprev + (v - t->rprev) * f;
+            if (t->rn < len0) {
+                t->ss += s * s; t->nss++;
+                /* while it prints, its level matched as it goes (the balance comes at the end): heard from the start */
+                if ((t->nss & 255) == 0 && t->ss > 1e-9f) t->gain = fm_minf(0.085f / fm_sqrtf(t->ss / (float)t->nss), 8.0f);
+                for (int b = 0; b < NBAND; b++) { float y = bq(T->bc[b], t->bz[b], s); t->be[b] += y * y; }
+            }
+            t->rblk[t->rbn++] = tape_sat(s);
+            int32_t at = ++t->rn;
+            if (t->rbn == TB || at == len0 || at == total) {
+                for (int k = t->rbn; k < TB; k++) t->rblk[k] = at <= len0 ? t->rblk[t->rbn - 1] : 0;
+                if (at <= len0) { put_block(T, t, (at - 1) / TB, 0, 1, 1); t->written = at; }
+                else {                           /* the tail onto the loop's start, faded out over its last half */
+                    int32_t j0 = at - len0 - t->rbn, b = j0 / TB;
+                    float h = (float)T->fold * 0.5f;
+                    float f0 = clamp01(((float)T->fold - (float)j0) / h), f1 = clamp01(((float)T->fold - (float)(j0 + TB)) / h);
+                    if (j0 + TB <= len0) put_block(T, t, b, 1, f0, f1);
+                }
+                t->rbn = 0;
+                if (at >= total) { t->rec = 0; return 0; }
+            }
+        }
+        t->rprev = v;
+    }
+    return 1;
+}
+
+/* the pink balance: each track's level chosen so the four together spread their energy evenly across the octaves, as
+ * pink noise does (PINK_TILT dB an octave allowed, negative darker), none pushed out (each within 9 dB of the others'
+ * middle), then the whole to one loudness. A small search: four numbers, a few hundred tries, once a print */
+#define PINK_TILT (-1.0f)
+static float mix_err(const float bd[NTRK][NBAND], const float *x)
+{
+    float m[NBAND], mean = 0;
+    for (int b = 0; b < NBAND; b++) {
+        float e = 1e-12f;
+        for (int i = 0; i < NTRK; i++) e += fm_exp2f((bd[i][b] + x[i]) * 0.33219f);
+        m[b] = 3.0103f * fm_log2f(e) - PINK_TILT * (float)b;
+        mean += m[b];
+    }
+    mean /= NBAND;
+    float err = 0, xm = 0;
+    for (int b = 0; b < NBAND; b++) { float d = m[b] - mean; err += (b == 0 ? 0.5f : 1.0f) * d * d; }
+    for (int i = 0; i < NTRK; i++) xm += x[i];
+    xm /= NTRK;
+    for (int i = 0; i < NTRK; i++) { float d = x[i] - xm; err += 0.04f * d * d; if (d < -9.0f) err += (d + 9.0f) * (d + 9.0f) * 4.0f; }
+    return err;
+}
+
+void print_end(Tape *T)
+{
+    float bd[NTRK][NBAND], x[NTRK];
+    for (int i = 0; i < NTRK; i++) {
+        Track *t = &T->t[i];
+        if (t->nss) {                            /* (a track just printed: measured anew; the others as they were) */
+            t->rms = fm_sqrtf(t->ss / (float)t->nss);
+            for (int b = 0; b < NBAND; b++) t->band_db[b] = 3.0103f * fm_log2f(t->be[b] / (float)t->nss + 1e-12f);
+            t->nss = 0;
+        }
+        for (int b = 0; b < NBAND; b++) bd[i][b] = t->band_db[b];
+        x[i] = -3.0103f * fm_log2f(t->rms * t->rms + 1e-12f);
+        t->locked = 0;
+    }
+    float best = mix_err(bd, x);
+    for (float st = 3.0f; st > 0.2f; st *= 0.5f)
+        for (int it = 0; it < 12; it++) {
+            int moved = 0;
+            for (int i = 0; i < NTRK; i++) for (int s = -1; s <= 1; s += 2) {
+                x[i] += st * (float)s; float e = mix_err(bd, x);
+                if (e < best) { best = e; moved = 1; } else x[i] -= st * (float)s;
+            }
+            if (!moved) break;
+        }
+    float tot = 0;
+    for (int i = 0; i < NTRK; i++) tot += T->t[i].rms * T->t[i].rms * fm_exp2f(x[i] * 0.33219f);
+    float norm = -3.0103f * fm_log2f(tot + 1e-12f) + 2.0f * 3.0103f * fm_log2f(0.17f);
+    for (int i = 0; i < NTRK; i++) {
+        Track *t = &T->t[i];
+        t->bal_db = x[i] + norm;
+        t->gain = t->rms > 1e-5f ? fm_minf(fm_exp2f(t->bal_db * 0.5f * 0.33219f), 8.0f) : 0.0f;
+    }
+    T->printing = 0;
+}
+
+/* ------------------------------------------------------------------ DRIFT and the clock */
+void tape_set_len(Tape *T, int i, int steps)
+{
+    Track *t = &T->t[i];
+    int32_t nl = steps == T->L0 ? t->len0 : (int32_t)(T->sps * (float)steps + 0.5f);
+    if (nl < TAPE_SEAM * 2) nl = TAPE_SEAM * 2;
+    if (nl == t->h.len) { T->len_steps[i] = steps; return; }
+    if (t->gh.on || t->h.left > 0) return;       /* (a crossfade under way: this one waits for it) */
+    T->len_steps[i] = steps;
+    if (t->h.ip >= TAPE_SEAM && t->h.ip < nl - 2) { t->h.len = nl; return; }   /* (inside the new loop: carry on) */
+    splice(t, t->h.ip % nl, t->h.fp, nl);
+}
+
+float tape_pos_steps(const Tape *T, int i)
+{
+    const Track *t = &T->t[i];
+    return ((float)t->h.ip + t->h.fp) * (float)T->L0 / (float)(t->len0 > 0 ? t->len0 : 1);
+}
+
+static float wrapf(float x, float m) { float k = x - m * fm_floorf(x / m); return k < 0 ? k + m : k >= m ? k - m : k; }
+
+void tape_steer(Tape *T, int i, float want_steps, int m)
+{
+    Track *t = &T->t[i];
+    float per = (float)t->len0 / (float)T->L0;           /* tape samples a step, this recording */
+    float len = (float)t->h.len, want = wrapf(want_steps * per, len), have = (float)t->h.ip + t->h.fp;
+    float err = want - have;
+    if (err > len * 0.5f) err -= len; else if (err < -len * 0.5f) err += len;
+    float far = 0.25f * TAPE_SR;                         /* a quarter of a second off: a splice, not a chase */
+    if ((err > far || err < -far) && !t->locked) { int32_t wi = (int32_t)want; splice(t, wi, (float)(want - wi), t->h.len); t->corr = 0; return; }
+    /* a nudge: a twentieth of the error a block, at most 3% of the speed (a small, brief bend, the reel catching up) */
+    float c = err * 0.05f / ((float)m * T->inc0 + 1e-9f);
+    float lim = (err > 0.03f * TAPE_SR || err < -0.03f * TAPE_SR ? 0.06f : 0.03f) * fm_maxf(fm_fabsf(t->h.spd), 0.25f);   /* (further off, after a spin-up: a little quicker) */
+    t->corr = c > lim ? lim : c < -lim ? -lim : c;
+}
+
+void tape_jump(Tape *T, int i, float at_steps)
+{
+    Track *t = &T->t[i];
+    float per = (float)t->len0 / (float)T->L0, want = wrapf(at_steps * per, (float)t->h.len);
+    int32_t wi = (int32_t)want;
+    splice(t, wi, (float)(want - wi), t->h.len);
+}
+
+void tape_start(Tape *T, int i, int32_t wait)
+{
+    Track *t = &T->t[i];
+    t->h.ip = 0; t->h.fp = 0; t->h.len = t->len0; t->h.spd = T->ratio; t->h.left = 0; t->h.g = 1.0f; t->gh.on = 0;
+    t->corr = 0; t->wait = wait; t->locked = 1; t->fade = t->fade_t = 1.0f; t->snap = 1;
+    T->len_steps[i] = T->L0;
+}
+
+/* ------------------------------------------------------------------ playing */
+static inline float soft(float x)
+{
+    float a = fm_fabsf(x);
+    if (a < 0.6f) return x;
+    float y = 0.6f + 0.4f * fm_tanhf((a - 0.6f) * 2.5f);
+    return x < 0 ? -y : y;
+}
+
+void tape_track(Tape *T, int i, int m)
+{
+    Track *t = &T->t[i];
+    float mv = t->locked ? 0.0f : T->movement, ag = T->age;
+    {   /* this block: the tone (the tape's top: with the speed; AGE softens it), wow's next wander, dropouts */
+        float sp = fm_fabsf(t->h.spd);
+        float top = 0.40f * TAPE_SR * fm_maxf(sp, 0.25f) * (1.0f - 0.72f * ag * ag);
+        top = fm_minf(fm_maxf(top, 900.0f), 0.42f * HR);
+        svf_set(&t->tone, top * 2.0f, 0.62f);    /* (svf_set's rate is SR: twice the cutoff at half the rate) */
+        t->wow_left -= (float)m / HR;
+        if (t->wow_left <= 0) { t->wow_t = rng_bi(&t->rng); t->wow_left = 0.6f + 1.4f * rng_f(&t->rng); }
+        t->drop_left -= (float)m / HR;
+        if (t->drop_left <= 0) {
+            t->drop_t = (ag > 0.3f && rng_chance(&t->rng, (ag - 0.3f) * 0.9f)) ? rng_range(&t->rng, 0.15f, 0.7f) * ag : 0.0f;
+            t->drop_left = t->drop_t > 0 ? rng_range(&t->rng, 0.04f, 0.35f) : rng_range(&t->rng, 0.5f, 3.0f);
+        }
+    }
+    float wow_amt = 0.0045f * mv * mv * TAPE_SR, fl_amt = 0.00028f * mv * TAPE_SR;
+    float hiss = (0.0009f * ag * ag + 0.00004f) * 32000.0f;
+    float spd_t = t->locked ? fm_minf(T->ratio, 1.0f) : T->spd[i] * T->ratio;
+    float inc = T->inc0 * (1.0f + t->corr);
+    float *o = t->out;
+    if (t->gain <= 0.0f && t->gain_now <= 0.0f) { for (int j = 0; j < m; j++) o[j] = 0; return; }
+    int j0 = 0;
+    for (; j0 < m && t->wait > 0; j0++, t->wait--) o[j0] = 0;   /* (a print's downbeat not yet: silence, the head waiting) */
+    for (int j = j0; j < m; j++) {
+        t->h.spd += (spd_t - t->h.spd) * 0.0022f;            /* the reel's inertia: ~20 ms to a new speed (through zero to reverse) */
+        t->wow_v += (t->wow_t - t->wow_v) * 0.00008f;
+        t->fl_ph += t->fl_hz * (1.0f / HR); if (t->fl_ph >= 1.0f) t->fl_ph -= 1.0f;
+        float sp = t->h.spd < 0 ? -t->h.spd : t->h.spd;
+        float d = (t->wow_v * wow_amt + (fl_amt > 0 ? sine_c(t->fl_ph) * fl_amt : 0.0f)) * sp;
+        float x = head_read(t, &t->h, d);
+        if (t->h.left > 0) { x *= sine_c(t->h.g * 0.25f); t->h.g += t->h.gd; t->h.left--; }
+        head_move(&t->h, t->h.spd * inc);
+        if (t->gh.on) {
+            t->gh.spd += (spd_t - t->gh.spd) * 0.0022f;
+            float y = head_read(t, &t->gh, d);
+            x += y * sine_c(0.25f + (1.0f - t->gh.g) * 0.25f);
+            t->gh.g += t->gh.gd; head_move(&t->gh, t->gh.spd * inc);
+            if (--t->gh.left <= 0) t->gh.on = 0;
+        }
+        x = svf_lp(&t->tone, x * (1.0f / 32000.0f)) * 32000.0f;
+        t->dc += 0.0014f * (x - t->dc); x -= t->dc;   /* (DC out, ~5 Hz: a head slowing to a stop holds no step) */
+        t->drop += ((1.0f - t->drop_t) - t->drop) * 0.003f;
+        x *= t->drop;
+        float nz = rng_bi(&t->rng);
+        t->hiss_lp += 0.35f * (nz - t->hiss_lp);
+        o[j] = x + (nz - 0.6f * t->hiss_lp) * hiss;
+    }
+}
+
+/* the mix back up to 44.1 kHz: a halfband filter, 31 taps (flat to 9 kHz, images 48 dB down), then the soft limiter */
+static const float HB[16] = { -0.008965333f, 0.014119581f, -0.024814566f, 0.040966308f, -0.065911528f, 0.108373589f, -0.200371838f,
+    0.632604582f, 0.632604582f, -0.200371838f, 0.108373589f, -0.065911528f, 0.040966308f, -0.024814566f, 0.014119581f, -0.008965333f };
+
+void tape_mix(Tape *T, float *L, float *R, int n)
+{
+    int m = n / 2;
+    float mv = T->movement, ag = T->age;
+    float glue = ag, dr = 1.0f + 2.5f * glue, dri = 1.0f / (0.4f + 0.6f * dr), bl = 0.06f * ag, inv_m = 1.0f / (float)m;
+    float gl[NTRK], gr[NTRK], dgl[NTRK], dgr[NTRK];
+    for (int i = 0; i < NTRK; i++) {             /* each track's level x pan (constant power) x its balance, glided */
+        Track *t = &T->t[i];
+        /* its balance glided: quickly while it prints (finding its level), over a second or two when it changes after */
+        if (t->gain_now <= 0.0f) t->gain_now = t->gain;
+        else t->gain_now += (t->gain - t->gain_now) * (T->printing ? 0.05f : 0.006f);
+        t->fade += t->fade_t > t->fade ? fm_minf(t->fade_t - t->fade, 0.25f) : fm_maxf(t->fade_t - t->fade, -0.25f);   /* (~25 ms) */
+        float pg = (T->pan[i] + 1.0f) * 0.125f, g = T->level[i] * T->level[i] * t->gain_now * t->fade * (1.0f / 32000.0f);
+        float tl = g * sine_c(0.25f + pg), tr = g * sine_c(pg);
+        if (t->snap) { T->g_l[i] = tl; T->g_r[i] = tr; t->snap = 0; }
+        gl[i] = T->g_l[i]; gr[i] = T->g_r[i]; dgl[i] = (tl - T->g_l[i]) * inv_m; dgr[i] = (tr - T->g_r[i]) * inv_m;
+        T->g_l[i] = tl; T->g_r[i] = tr;
+    }
+    float cg0 = T->comp_g, cg1 = 1.0f;
+    if (glue > 0.01f && T->comp_env > 0.18f) cg1 = fm_powf(0.18f / T->comp_env, 0.5f * glue);
+    float dcg = (cg1 - cg0) * inv_m; T->comp_g = cg1;
+    float hl[HBLK], hr[HBLK], lv = 0;
+    for (int j = 0; j < m; j++) {
+        float sl = 0, sr = 0;
+        for (int i = 0; i < NTRK; i++) {
+            Track *t = &T->t[i];
+            float x = t->out[j];
+            if (bl > 0) { t->bleed_lp += 0.16f * (T->t[(i + 1) & 3].out[j] + T->t[(i + 3) & 3].out[j] - t->bleed_lp); x += bl * t->bleed_lp; }
+            gl[i] += dgl[i]; gr[i] += dgr[i];
+            float yl = x * gl[i], yr = x * gr[i];
+            if (glue > 0.01f) {                  /* glue: the tape squashing, softly (a rational tanh) */
+                float u = (yl + yr) * 0.7071f * dr, s = u * (27.0f + u * u) / (27.0f + 9.0f * u * u);
+                float k = u != 0.0f ? s / u * dr * dri : 1.0f;
+                k = k > 1.5f ? 1.5f : k;
+                yl *= k; yr *= k;
+            }
+            sl += yl; sr += yr;
+        }
+        float lvl = fm_fabsf(sl) + fm_fabsf(sr);
+        T->comp_env += (lvl - T->comp_env) * (lvl > T->comp_env ? 0.0016f : 0.0001f);
+        lv += lvl;
+        cg0 += dcg; sl *= cg0; sr *= cg0;
+        if (mv > 0.01f) {                        /* chorus: MOVEMENT's third part, two modulated taps 7-13 ms */
+            T->ch_buf[0][T->ch_w] = sl; T->ch_buf[1][T->ch_w] = sr;
+            T->ch_ph += 0.43f / HR; if (T->ch_ph >= 1.0f) T->ch_ph -= 1.0f;
+            float wet[2];
+            for (int c = 0; c < 2; c++) {
+                float dl = (10.0f + 3.0f * sine_c(T->ch_ph + 0.5f * (float)c)) * 0.001f * HR;
+                float pos = (float)T->ch_w - dl; if (pos < 0) pos += 512.0f;
+                int a = (int)pos; float f = pos - (float)a; int b = (a + 1) & 511;
+                wet[c] = T->ch_buf[c][a] + (T->ch_buf[c][b] - T->ch_buf[c][a]) * f;
+            }
+            T->ch_w = (T->ch_w + 1) & 511;
+            float mm = 0.5f * mv;
+            sl = sl * (1.0f - 0.3f * mm) + wet[1] * mm; sr = sr * (1.0f - 0.3f * mm) + wet[0] * mm;
+        }
+        /* the bass mono and centred: the sides high-passed at ~120 Hz (two one-poles) */
+        float mid = 0.5f * (sl + sr), side = 0.5f * (sl - sr);
+        T->ms_hp[0] += 0.0342f * (side - T->ms_hp[0]); side -= T->ms_hp[0];
+        T->ms_hp[1] += 0.0342f * (side - T->ms_hp[1]); side -= T->ms_hp[1];
+        hl[j] = mid + side; hr[j] = mid - side;
+    }
+    T->out_lvl = lv * inv_m;
+    for (int j = 0; j < m; j++) {
+        int w = T->up_w = (T->up_w + 15) & 15;   /* (each input written twice, 16 apart: the last 16 in one run) */
+        T->up[0][w] = T->up[0][w + 16] = hl[j]; T->up[1][w] = T->up[1][w + 16] = hr[j];
+        const float *xl = T->up[0] + w, *xr = T->up[1] + w;
+        float al = 0, ar = 0;
+        for (int k = 0; k < 16; k++) { al += HB[k] * xl[k]; ar += HB[k] * xr[k]; }
+        L[2 * j] = soft(xl[8]); R[2 * j] = soft(xr[8]);
+        L[2 * j + 1] = soft(al); R[2 * j + 1] = soft(ar);
+    }
+}
