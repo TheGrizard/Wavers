@@ -18,7 +18,7 @@
  *   SAVE               keep the patch (the recipe: loading prints it again); PLAY start (the tape spinning up) / stop
  *                      (winding down); HOME held + OCT- / OCT+ back and forward through what REC replaced;
  *                      OCT- / OCT+ the keys' octave
- *   white keys         the chosen track's sound in the scale */
+ *   white keys         the melody's sound in the scale; black keys the bass's */
 #include "fastmath.h"
 #include "dsp/engine.h"
 #include "btdev.h"
@@ -611,7 +611,6 @@ static void info(void)
 static void select_trk(int s)
 {
     ui.sel = (s % NTRK + NTRK) % NTRK;
-    eng.key_trk = ui.sel;
     pop("TRACK", trk_name(ui.sel), TRK_C[ui.sel]);
 }
 
@@ -713,25 +712,28 @@ static void page_to(int pg)
     if (ann_on()) say_text(PAGE_NAME[pg], page_has_trk(pg) ? trk_name(ui.sel) : "");
 }
 
-/* ------------------------------------------------------------------ the keys: the chosen track's sound in the scale,
- * bottom to top the scale's degrees from the key's root, at the track's own register (OCT- / OCT+ by octaves) */
+/* ------------------------------------------------------------------ the keys (the owner's): the white keys the
+ * melody's sound, the black keys the bass's, both in the patch's key and scale, bottom to top its degrees from the
+ * key's root, each at its track's register (OCT- / OCT+ both by octaves). Whichever track is chosen */
 static void keys_input(uint32_t keys)
 {
-    static const uint8_t WK[16] = PLAT_WHITE_KEYS;
-    static const int8_t REG[NTRK] = { 36, 60, 72, 36 };
+    static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
     const Scale *sc = &SCALES[set.cur.scale % NUM_SCALES];
-    for (int i = 0; i < 16; i++) {
-        int kk = WK[i]; uint32_t b = 1u << kk;
+    for (int i = 0; i < 27; i++) {
+        int black = i >= 16, deg = black ? i - 16 : i, kk = black ? BK[deg] : WK[deg];
+        uint32_t b = 1u << kk;
         if (kk >= NKEYS) continue;
         int down = (keys & b) && !(ui.keys & b), up = !(keys & b) && (ui.keys & b);
+        int trk = black ? TR_BASS : TR_MELODY;
         if (down) {
             int vel = touch_vel((uint32_t)kk); if (vel <= 0) vel = 96;
-            int deg = i, o = deg / sc->n, note = REG[ui.sel] + set.cur.key % 12 + 12 * (o + ui.oct) + sc->st[deg % sc->n];
-            if (ui.sel == TR_KICK && !set.cur.drone) note = 33 + 12 + sc->st[deg % sc->n] + 12 * ui.oct;   /* (the kick tuned) */
+            int base = black ? 36 : 72, k12 = set.cur.key % 12;
+            if (black && k12 > 6) base -= 12;    /* (the bass where the tape's plays: patch.c's register) */
+            int note = base + k12 + 12 * (deg / sc->n + ui.oct) + sc->st[deg % sc->n];
             note = note < 12 ? 12 : note > 108 ? 108 : note;
             ui.key_note[kk] = (int8_t)note;
-            engine_key(&eng, 1, note, vel); key_events++;
-        } else if (up) engine_key(&eng, 0, ui.key_note[kk], 0);
+            engine_key(&eng, 1, trk, note, vel); key_events++;
+        } else if (up) engine_key(&eng, 0, trk, ui.key_note[kk], 0);
     }
 }
 
@@ -1173,7 +1175,7 @@ static void splash_end(void) { ui.splash_on = 0; lcd_fill(0, 0, 240, 240, C_BLAC
 void app_ui_init(void)
 {
     touch_on(1);
-    ui.sel = TR_MELODY; eng.key_trk = ui.sel;
+    ui.sel = TR_MELODY;
     settings_apply();
     ui.page = PG_HOME;
     lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -1243,6 +1245,10 @@ int app_expect(const char *what, int *got)
     if (!strcmp(what, "sameseed")) { *got = set.cur.seed == mark_p.seed; return 1; }
     if (!strcmp(what, "samephrases")) { *got = set.cur.ph_seed == mark_p.ph_seed && !memcmp(set.cur.ext + 60, mark_p.ext + 60, 4); return 1; }
     if (!strcmp(what, "samesounds")) { *got = !memcmp(set.cur.eng, mark_p.eng, sizeof mark_p.eng) && !memcmp(set.cur.tone, mark_p.tone, sizeof mark_p.tone) && set.cur.snd_seed == mark_p.snd_seed; return 1; }
+    if (!strcmp(what, "keyev")) { *got = (int)key_events; return 1; }
+    if (!strcmp(what, "kvon")) { int k = 0; for (int i = 0; i < KEY_POLY; i++) k += eng.kv[i].on; *got = k; return 1; }
+    if (!strncmp(what, "keyson", 6)) { int t = atoi(what + 6) & 3, k = 0; for (int i = 0; i < KEY_POLY; i++) k += eng.kv[i].on && eng.kv[i].hold > 0.0f && eng.kv_trk[i] == t; *got = k; return 1; }
+    if (!strncmp(what, "keynote", 7)) { int t = atoi(what + 7) & 3, k = -1; for (int i = 0; i < KEY_POLY; i++) if (eng.kv[i].on && eng.kv[i].hold > 0.0f && eng.kv_trk[i] == t) k = eng.kv[i].note; *got = k; return 1; }
     if (!strcmp(what, "samepal")) { *got = set.cur.ext[EXT_PAL] == mark_p.ext[EXT_PAL]; return 1; }
     if (!strncmp(what, "style", 5)) { *got = set.cur.ext[EXT_STYLE + (atoi(what + 5) & 3)]; return 1; }
     if (!strcmp(what, "samelengths")) { *got = !memcmp(set.cur.lfull, mark_p.lfull, sizeof mark_p.lfull); return 1; }

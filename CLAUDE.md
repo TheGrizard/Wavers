@@ -105,6 +105,11 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   through the first pass, then spliced into place).
 - v0.3 (the owner's): a REC that prints sets SPEED (`mood` 50) and the tracks' speeds back to x1 (only the chosen
   track's for SEL + REC): the print plays on at its own pitch, no jump at its end. DRIFT kept.
+- The keys (the owner's): white keys the melody's sound, black keys the bass's, in the patch's scale from its key's root
+  (16 white degrees from 72 + key, 11 black from 36 + key, less an octave above F#: the tape bass's register),
+  whichever track is chosen; OCT- / OCT+ both. `engine_key(on, trk, note, vel)`; 8 key voices, each with its track
+  (`kv_trk`), mixed at its track's pan and level. A note's up releases a voice whose `hold` is still running (v0.1-v0.2
+  matched `rel == 0`, the attack only: a key held past its attack rang its 30 s).
 - `app/app.c`: Bubble Gardens' app made over. Settings v1 (`SET_MAGIC` "WAV1"), 16 saved patches, history of 12.
 - Measured (callgrind on tools/render, MOVEMENT and AGE 100): playing ~34 M instructions a second; printing adds
   ~58 M (the synth) and ~27 M (the record heads) for one pass, split over the two cores. Device % unmeasured yet.

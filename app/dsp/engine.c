@@ -27,7 +27,7 @@ void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_byt
     tape_init(&e->T, tape_mem, tape_bytes);
     kick_init();
     e->bpm = (float)(40 + p->tempo); e->print_bpm = e->bpm;
-    e->mood_spd = 1.0f; e->playing = 1; e->key_trk = TR_MELODY;
+    e->mood_spd = 1.0f; e->playing = 1;
     e->pstep_s = 15.0f / e->bpm;
     tape_layout(&e->T, p->bars * 16, e->pstep_s);
     /* (the clock starts just before the bar, so the first print's downbeat is the first bar line: no wait) */
@@ -45,11 +45,11 @@ void engine_print(Engine *e, uint32_t mask, int relayout)
     e->preq = 1;
 }
 
-void engine_key(Engine *e, int on, int note, int vel)
+void engine_key(Engine *e, int on, int trk, int note, int vel)
 {
     uint32_t w = e->key_w;
     if (w - e->key_r >= 32u) return;
-    e->key_in[w % 32u] = (uint32_t)(on & 1) | (uint32_t)(note & 127) << 8 | (uint32_t)(vel & 127) << 16;
+    e->key_in[w % 32u] = (uint32_t)(on & 1) | (uint32_t)(trk & 3) << 1 | (uint32_t)(note & 127) << 8 | (uint32_t)(vel & 127) << 16;
     __asm__ volatile("" ::: "memory");
     e->key_w = w + 1u;
 }
@@ -254,39 +254,47 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
         if (!busy) { print_end(T); e->pstate = 0; e->printed++; }
     }
     tape_mix(T, L, R, n);
-    /* the keys: the chosen track's sound in the scale, at its pan, beside the tape (not on it) */
+    /* the keys: each note on its own track's sound (the white keys the melody's, the black the bass's: app.c), at that
+     * track's pan and level, beside the tape (not on it) */
     while (e->key_r != e->key_w) {
         uint32_t k = e->key_in[e->key_r % 32u]; e->key_r++;
-        int on = (int)(k & 1u), note = (int)(k >> 8 & 127u), vel = (int)(k >> 16 & 127u);
-        int t = e->key_trk & 3;
+        int on = (int)(k & 1u), t = (int)(k >> 1 & 3u), note = (int)(k >> 8 & 127u), vel = (int)(k >> 16 & 127u);
         if (on && t == TR_KICK && !e->p->drone) { kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note - 24.0f, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
         if (on) {
             Sound s; patch_sound(e->p, t, &s);
             int v = e->kv_next++ % KEY_POLY;
             for (int i = 0; i < KEY_POLY; i++) if (!e->kv[i].on) { v = i; break; }
             voice_start(&e->kv[v], &s, note, (float)vel / 127.0f, 30.0f, 0.0f, 0.0f, (uint32_t)note * 2654435761u);
-        } else for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on && e->kv[i].note == note && e->kv[i].rel == 0) voice_release(&e->kv[i]);
+            e->kv_trk[v] = (uint8_t)t;
+        } else for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on && e->kv_trk[i] == t && e->kv[i].note == note && e->kv[i].hold > 0.0f) voice_release(&e->kv[i]);
     }
     {
-        int t = e->key_trk & 3;
-        float pg = ((float)((int)e->p->pan[t] - 50) * 0.02f + 1.0f) * 0.125f, g = 0.55f * u(e->p->level[t]);
-        float gl = g * sine_c(0.25f + pg), gr = g * sine_c(pg), dl = (gl - e->kgl) / (float)n, dr = (gr - e->kgr) / (float)n;
-        float kb[BLKN], kl[BLK], kr[BLK];
-        int any = 0;
-        for (int j = 0; j < n; j++) kb[j] = 0;
+        float kb[NTRK][BLKN], kl[BLK], kr[BLK];
+        int any[NTRK] = { 0 };
         for (int k = 0; k < n; k += BLK) {
             for (int i = 0; i < KEY_POLY; i++) {
                 if (!e->kv[i].on) continue;
-                any = 1;
+                int t = e->kv_trk[i] & 3;
+                if (!any[t]) { for (int j = 0; j < n; j++) kb[t][j] = 0; any[t] = 1; }
                 for (int j = 0; j < BLK; j++) kl[j] = kr[j] = 0;
                 voice_render(&e->kv[i], kl, kr, BLK);
-                for (int j = 0; j < BLK; j++) kb[k + j] += 0.5f * (kl[j] + kr[j]);
+                for (int j = 0; j < BLK; j++) kb[t][k + j] += 0.5f * (kl[j] + kr[j]);
             }
-            for (int q = 0; q < 2; q++) if (kick_render(&e->kk[q], kb + k, BLK)) any = 1;
+            for (int q = 0; q < 2; q++) {
+                float tmp[BLK]; for (int j = 0; j < BLK; j++) tmp[j] = 0;
+                if (kick_render(&e->kk[q], tmp, BLK)) {
+                    if (!any[TR_KICK]) { for (int j = 0; j < n; j++) kb[TR_KICK][j] = 0; any[TR_KICK] = 1; }
+                    for (int j = 0; j < BLK; j++) kb[TR_KICK][k + j] += tmp[j];
+                }
+            }
         }
-        float a = e->kgl, b = e->kgr;
-        if (any) for (int j = 0; j < n; j++) { a += dl; b += dr; L[j] += kb[j] * a; R[j] += kb[j] * b; }
-        e->kgl = gl; e->kgr = gr;
+        for (int t = 0; t < NTRK; t++) {
+            float pg = ((float)((int)e->p->pan[t] - 50) * 0.02f + 1.0f) * 0.125f, g = 0.55f * u(e->p->level[t]);
+            float gl = g * sine_c(0.25f + pg), gr = g * sine_c(pg), dl = (gl - e->kgl[t]) / (float)n, dr = (gr - e->kgr[t]) / (float)n;
+            float a = e->kgl[t], b = e->kgr[t];
+            if (any[t]) for (int j = 0; j < n; j++) { a += dl; b += dr; L[j] += kb[t][j] * a; R[j] += kb[t][j] * b; }
+            e->kgl[t] = gl; e->kgr[t] = gr;
+        }
     }
     for (int i = 0; i < NTRK; i++) {             /* the screen's */
         const Track *t = &T->t[i];

@@ -11,7 +11,7 @@
 
 #define ENGINE_SUB 8                     /* control steps (BLK, 32 samples) an app block holds */
 #define BLKN (ENGINE_SUB * BLK)          /* 256: fm1-base's block */
-#define KEY_POLY 6
+#define KEY_POLY 8
 #define UI_Q 32
 #define FADE_S 0.03f                     /* the old tape dipping out before a new print's line */
 
@@ -49,10 +49,9 @@ struct Engine {
     float tp[NTRK];
     int drifting, realign;
     /* the keys: the chosen track's sound in the scale */
-    Voice kv[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next;
-    int key_trk;
+    Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next;
     volatile uint32_t key_in[32]; volatile uint32_t key_w, key_r;
-    float kgl, kgr;
+    float kgl[NTRK], kgr[NTRK];
     /* MIDI out */
     void (*midi)(uint32_t pkt); uint8_t midi_clock; float clock_acc;
     /* the screen's */
@@ -65,7 +64,7 @@ float engine_fit_s(const Engine *e);     /* the seconds of tape a track has */
 /* a print: the patch's recipe onto the tape (mask: which tracks; relayout: the loop's length or tempo anew, every track).
  * Playing: from the next bar line; stopped: as it starts */
 void engine_print(Engine *e, uint32_t mask, int relayout);
-void engine_key(Engine *e, int on, int note, int vel);   /* the FM-1's keys (the UI loop): a note on the chosen track */
+void engine_key(Engine *e, int on, int trk, int note, int vel);   /* the FM-1's keys (the UI loop): a note on a track's sound */
 void engine_block_begin(Engine *e, int n);
 void engine_block_track(Engine *e, int i, int n);
 void engine_block_mix(Engine *e, float *L, float *R, int n);

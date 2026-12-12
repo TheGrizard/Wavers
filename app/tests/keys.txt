@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MPL-2.0
+# the keys (the owner's): the white keys the melody's sound, the black keys the bass's, in the patch's scale from its
+# key's root, whichever track is chosen; OCT- / OCT+ both. The default patch: E minor pentatonic (E G A B D)
+wav keys.wav
+wait 10500
+expect sel 2
+key w0 down 100
+wait 100
+expect keyson2 1
+expect keynote2 76
+expect keyson3 0
+key b0 down 100
+wait 100
+expect keyson3 1
+expect keynote3 40
+key b2 down 100
+wait 100
+expect keyson3 2
+key b2 up
+key b0 up
+key w0 up
+wait 200
+expect keyson2 0
+expect keyson3 0
+key w1 down 100
+wait 100
+expect keynote2 79
+key w1 up
+tap SEL
+wait 200
+expect sel 3
+key b1 down 100
+wait 100
+expect keynote3 43
+expect keyson2 0
+key b1 up
+tap OCT+
+wait 200
+key w0 down 100
+key b0 down 100
+wait 100
+expect keynote2 88
+expect keynote3 52
+key w0 up
+key b0 up
+wait 1500

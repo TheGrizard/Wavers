@@ -40,13 +40,14 @@ stays on the beat.
 | EDIT held + REC | new sounds playing the same phrases |
 | SEQ held + REC | new DRIFT lengths (nothing printed) |
 | HOME held + OCT- / OCT+ | back and forward through what REC replaced |
-| SEL, SELECT | the chosen track (the TRACK pages and the keys) |
+| SEL, SELECT | the chosen track (the TRACK pages) |
 | PRESET | the chosen track's sound, from any page |
 | ALGORITHM | your saved patches |
 | SAVE | keep the patch |
 | PLAY | stop (the tape winds down) / start (it spins up) |
-| OCT- / OCT+ | the keys' octave |
-| white keys | the chosen track's sound in the scale |
+| OCT- / OCT+ | the keys' octave (both melody and bass) |
+| white keys | the melody's sound in the scale |
+| black keys | the bass's sound in the scale |
 | EDIT, SEQ, GLO, ARP | the pages (pressed again: the next of its pages) |
 | GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT |
 
@@ -191,9 +192,10 @@ ARP again: **USB AUDIO** (the recording's level) and **BLUETOOTH** (OFF, FIND ME
 
 ## 11. The keys
 
-The white keys play the **chosen track's sound** in the scale, from the key's root, at the track's own register (on
-the kick track, the kick tuned). OCT- and OCT+ move them by octaves. The keys play live, beside the tape: recording
-them onto a track is coming in a later version.
+The **white keys** play the **melody's** sound and the **black keys** the **bass's**, both in the patch's key and scale:
+bottom to top, the scale's notes from the key's root, each at its track's own register (the bass where the tape's bass
+plays). It doesn't matter which track is chosen. **OCT-** and **OCT+** move both by octaves. Each plays at its track's
+pan and level, beside the tape: recording them onto a track is coming in a later version.
 
 ## 12. PLAY and STOP
 
