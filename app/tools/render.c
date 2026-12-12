@@ -44,6 +44,11 @@ int main(int argc, char **argv)
     if (getenv("BPM")) pat.tempo = (uint8_t)(envi("BPM", 80) - 40);
     pat.move = (uint8_t)envi("MOVE", pat.move); pat.age = (uint8_t)envi("AGE", pat.age);
     pat.mood = (uint8_t)envi("MOOD", pat.mood); pat.drift = (uint8_t)envi("DRIFT", 0);
+    if (getenv("CHAR")) {                        /* CHAR=idx:val,idx:val: the FX pages' settings (patch_char) */
+        const char *s = getenv("CHAR");
+        while (*s) { int i = atoi(s); const char *c = strchr(s, ':'); if (!c) break; patch_char_set(&pat, i, atoi(c + 1));
+            s = strchr(c, ','); if (!s) break; s++; }
+    }
     int torture = !strcmp(sc, "torture");
     if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }
     if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;

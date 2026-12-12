@@ -73,6 +73,8 @@ typedef struct {
     float inc0;                          /* tape samples per HR sample at x1, the loop exactly L0 steps */
     float ratio;                         /* the clock's tempo over the print's (a followed clock: varispeed) */
     float drift, movement, age;          /* the macros, 0..1 */
+    float k_wow, k_flutter, k_chorus, k_bleed, k_dull, k_noise, k_glue;   /* FX: the character of MOVEMENT and AGE (1 as v0.3) */
+    float mute[NTRK], mute_now[NTRK];    /* each track muted (0 or 1), and as it fades (~25 ms) */
     float spd[NTRK];                     /* each track's speed asked (its own x MOOD's) */
     int len_steps[NTRK];                 /* each track's loop now, steps (DRIFT) */
     float pan[NTRK], level[NTRK];        /* -1..1; 0..1 */

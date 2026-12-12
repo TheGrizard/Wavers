@@ -22,6 +22,7 @@
 #define FX_STOP (1u << 8)
 #define FX_WOBBLE (1u << 9)
 #define FX_SCATTER (1u << 10)
+#define FX_WEAR (1u << 11)               /* (AGE full) */
 
 typedef struct { uint8_t trk, note, vel; } UiNote;
 
@@ -57,6 +58,9 @@ struct Engine {
     float tp[NTRK];
     int drifting, realign;
     volatile uint32_t fx; uint32_t fx_was;   /* the black keys' effects held (FX_*), and last block's */
+    volatile float fx_amt[4];            /* how hard: STOP, WOBBLE, SCATTER, WEAR (0..1: the key's velocity, or its pressure held) */
+    float lp_v[NTRK][2], lp_t[NTRK][2], lp_left[NTRK];   /* DRIFT's level and pan wandering: where, where to, how long */
+    Rng lp_rng;
     float base_spd[NTRK]; int resync[NTRK];   /* each track's speed without them; to be put back in time once let go */
     /* the keys: the chosen track's sound in the scale */
     Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next;

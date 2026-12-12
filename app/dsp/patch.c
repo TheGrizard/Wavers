@@ -58,6 +58,7 @@ void patch_default(Patch *p)
     for (int i = 0; i < NTRK; i++) { p->level[i] = 80; p->pan[i] = 50; p->spd[i] = SP_X1; }
     p->pan[TR_PAD] = 25; p->pan[TR_MELODY] = 78;
     p->mood = 50; p->drift = 0; p->move = 30; p->age = 20;
+    patch_char_set(p, EXT_DDOES, 50);           /* (a new patch: DRIFT both: lengths, level and pan) */
     patch_roll_sounds(p, p->snd_seed);
     patch_roll_lengths(p, p->len_seed);
 }

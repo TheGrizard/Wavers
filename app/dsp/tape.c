@@ -139,9 +139,10 @@ void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
         t->gain = 0.0f;                          /* (nothing printed yet: silent) */
         t->fl_hz = 5.7f + 1.6f * (float)i;
         rng_seed(&t->rng, 0x7A9Eu + (uint32_t)i * 977u);
-        T->spd[i] = 1.0f; T->level[i] = 0.8f;
+        T->spd[i] = 1.0f; T->level[i] = 0.8f; T->mute_now[i] = 1.0f;
     }
     T->ratio = 1.0f; T->comp_g = 1.0f; T->inc0 = (float)TAPE_SR / HR;
+    T->k_wow = T->k_flutter = T->k_chorus = T->k_bleed = T->k_dull = T->k_noise = T->k_glue = 1.0f;
 }
 
 int32_t tape_cap_samples(const Tape *T) { return T->t[0].cap / TBB * TB; }
@@ -382,18 +383,18 @@ void tape_track(Tape *T, int i, int m)
     float mv_t = t->locked ? 0.0f : T->movement, ag = T->age;   /* (MOVEMENT glided below: never a jump in the read point) */
     {   /* this block: the tone (the tape's top: with the speed; AGE softens it), wow's next wander, dropouts */
         float sp = fm_fabsf(t->h.spd);
-        float top = 0.40f * TAPE_SR * fm_maxf(sp, 0.25f) * (1.0f - 0.72f * ag * ag);
+        float top = 0.40f * TAPE_SR * fm_maxf(sp, 0.25f) * fm_maxf(1.0f - 0.72f * ag * ag * T->k_dull, 0.08f);
         top = fm_minf(fm_maxf(top, 900.0f), 0.42f * HR);
         svf_set(&t->tone, top * 2.0f, 0.62f);    /* (svf_set's rate is SR: twice the cutoff at half the rate) */
         t->wow_left -= (float)m / HR;
         if (t->wow_left <= 0) { t->wow_t = rng_bi(&t->rng); t->wow_left = 0.6f + 1.4f * rng_f(&t->rng); }
         t->drop_left -= (float)m / HR;
         if (t->drop_left <= 0) {
-            t->drop_t = (ag > 0.3f && rng_chance(&t->rng, (ag - 0.3f) * 0.9f)) ? rng_range(&t->rng, 0.15f, 0.7f) * ag : 0.0f;
+            t->drop_t = (ag > 0.3f && rng_chance(&t->rng, fm_minf((ag - 0.3f) * 0.9f * T->k_noise, 0.95f))) ? fm_minf(rng_range(&t->rng, 0.15f, 0.7f) * ag * (0.5f + 0.5f * T->k_noise), 0.9f) : 0.0f;
             t->drop_left = t->drop_t > 0 ? rng_range(&t->rng, 0.04f, 0.35f) : rng_range(&t->rng, 0.5f, 3.0f);
         }
     }
-    float hiss = (0.0009f * ag * ag + 0.00004f) * 32000.0f;
+    float hiss = (0.0009f * ag * ag * T->k_noise + 0.00004f) * 32000.0f;
     float spd_t = t->locked ? fm_minf(T->ratio, 1.0f) : T->spd[i] * T->ratio;
     float inc = T->inc0 * (1.0f + t->corr);
     float *o = t->out;
@@ -414,7 +415,7 @@ void tape_track(Tape *T, int i, int m)
         float sp = t->h.spd < 0 ? -t->h.spd : t->h.spd;
         t->mv += (mv_t - t->mv) * 0.0005f;       /* (~90 ms) */
         float d = 0.0f;
-        if (t->mv > 1e-4f) d = (t->wow_v * 0.0045f * t->mv * t->mv + sine_c(t->fl_ph) * 0.00028f * t->mv) * (float)TAPE_SR * sp;
+        if (t->mv > 1e-4f) d = (t->wow_v * 0.0045f * t->mv * t->mv * T->k_wow + sine_c(t->fl_ph) * 0.00028f * t->mv * T->k_flutter) * (float)TAPE_SR * sp;
         float x = head_read(t, &t->h, d);
         if (t->h.left > 0) { x *= sine_c(t->h.g * 0.25f); t->h.g += t->h.gd; t->h.left--; }
         head_move(&t->h, t->h.spd * inc);
@@ -443,7 +444,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
 {
     int m = n / 2;
     float mv = T->movement, ag = T->age;
-    float glue = ag, dr = 1.0f + 2.5f * glue, dri = 1.0f / (0.4f + 0.6f * dr), bl = 0.06f * ag, inv_m = 1.0f / (float)m;
+    float glue = fm_minf(ag * T->k_glue, 1.6f), dr = 1.0f + 2.5f * glue, dri = 1.0f / (0.4f + 0.6f * dr), bl = 0.06f * ag * T->k_bleed, inv_m = 1.0f / (float)m;
     float gl[NTRK], gr[NTRK], dgl[NTRK], dgr[NTRK];
     for (int i = 0; i < NTRK; i++) {             /* each track's level x pan (constant power) x its balance, glided */
         Track *t = &T->t[i];
@@ -451,7 +452,9 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         if (t->gain_now <= 0.0f) t->gain_now = t->gain;
         else t->gain_now += (t->gain - t->gain_now) * (T->printing ? 0.05f : 0.006f);
         t->fade += t->fade_t > t->fade ? fm_minf(t->fade_t - t->fade, 0.25f) : fm_maxf(t->fade_t - t->fade, -0.25f);   /* (~25 ms) */
-        float pg = (T->pan[i] + 1.0f) * 0.125f, g = T->level[i] * T->level[i] * t->gain_now * t->fade * (1.0f / 32000.0f);
+        {   float mt = 1.0f - T->mute[i];        /* muted: out over ~25 ms, back in the same */
+            T->mute_now[i] += mt > T->mute_now[i] ? fm_minf(mt - T->mute_now[i], 0.25f) : fm_maxf(mt - T->mute_now[i], -0.25f); }
+        float pg = (T->pan[i] + 1.0f) * 0.125f, g = T->level[i] * T->level[i] * t->gain_now * t->fade * T->mute_now[i] * (1.0f / 32000.0f);
         float tl = g * sine_c(0.25f + pg), tr = g * sine_c(pg);
         if (t->snap) { T->g_l[i] = tl; T->g_r[i] = tr; t->snap = 0; }
         gl[i] = T->g_l[i]; gr[i] = T->g_r[i]; dgl[i] = (tl - T->g_l[i]) * inv_m; dgr[i] = (tr - T->g_r[i]) * inv_m;
@@ -494,7 +497,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
                 wet[c] = T->ch_buf[c][a] + (T->ch_buf[c][b] - T->ch_buf[c][a]) * f;
             }
             T->ch_w = (T->ch_w + 1) & 511;
-            float mm = 0.5f * T->ch_mv;
+            float mm = fm_minf(0.5f * T->ch_mv * T->k_chorus, 0.75f);
             sl = sl * (1.0f - 0.3f * mm) + wet[1] * mm; sr = sr * (1.0f - 0.3f * mm) + wet[0] * mm;
         }
         /* the bass mono and centred: the sides high-passed at ~120 Hz (two one-poles) */

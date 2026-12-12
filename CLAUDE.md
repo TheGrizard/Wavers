@@ -117,5 +117,13 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
 - `app/app.c`: Bubble Gardens' app made over. Settings v1 (`SET_MAGIC` "WAV1"), 16 saved patches, history of 12.
 - Measured (callgrind on tools/render, MOVEMENT and AGE 100): playing ~34 M instructions a second; printing adds
   ~58 M (the synth) and ~27 M (the record heads) for one pass, split over the two cores. Device % unmeasured yet.
+- v0.3, the FX pages (the owner's: B_FX, `PG_MOTION`/`PG_WEAR` at the end of the page enum): MOTION WOW, FLUTTER,
+  CHORUS, DRIFT DOES; WEAR BLEED, DULL, NOISE, GLUE. Kept in `Patch.ext` 18..25 by `patch_char` (stored v+1, 0 = 50,
+  the v0.2 sound) into `Tape.k_*` (x2 at 100). DRIFT DOES 0 lengths, 100 each track's level (x2^±) and pan wandering
+  (a new target every 3-9 s; kick and bass kept near the centre), 50 both at full; new patches 50, old ones 0. HOME
+  held + the bottom four white keys toggle `ext[EXT_MUTE]` (26), faded ~23 ms in `tape_mix`. The macro black keys'
+  strength (`Engine.fx_amt`) from `touch_vel` (they're on the top row: velocity from the probe, no pressure): MOVEMENT
+  or DRIFT pushed that fraction of the way to full; STOP brakes quicker. FX_WEAR is in the engine, not on a key.
+  tests/fx.txt.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

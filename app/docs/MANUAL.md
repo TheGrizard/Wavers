@@ -21,11 +21,12 @@ stays on the beat.
 7. GLO: SPEED, MOVEMENT, AGE, DRIFT; the scale
 8. EDIT: a track's sound
 9. SEQ: the drift lengths
-10. ARP: MIDI, USB audio, Bluetooth
-11. The keys
-12. PLAY and STOP
-13. Saving your patches
-14. How the tape works
+10. FX: the character of MOVEMENT, AGE and DRIFT
+11. ARP: MIDI, USB audio, Bluetooth
+12. The keys
+13. PLAY and STOP
+14. Saving your patches
+15. How the tape works
 
 ## 1. Quick reference
 
@@ -33,6 +34,7 @@ stays on the beat.
 | --- | --- |
 | K1-K4 at HOME | the four tracks' levels |
 | HOME held + K1-K4 | the four tracks' speeds: x2, x1, x1/2, x1/4, -x1/4, -x1/2, -x1, -x2 |
+| HOME held + the bottom four white keys | mute / unmute each track |
 | HOME tapped at HOME | the processor's load, the tape's length, whether saving works |
 | REC | four new loops, printed from the next bar line |
 | REC held (about a second) | new phrases on the same sounds |
@@ -47,9 +49,11 @@ stays on the beat.
 | PLAY | stop (the tape winds down) / start (it spins up) |
 | OCT- / OCT+ | the white keys' octave |
 | white keys | the melody's sound in the scale |
-| black keys, held | each track down / up (both: reversed), STOP, WOBBLE, SCATTER |
-| EDIT, SEQ, GLO, ARP | the pages (pressed again: the next of its pages) |
+| black keys, held | each track down / up (both: reversed), STOP, WOBBLE, SCATTER (the last three as hard as you strike them) |
+| EDIT, SEQ, GLO, FX, ARP | the pages (pressed again: the next of its pages) |
 | GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT |
+| FX K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; FX again, WEAR: BLEED, DULL, NOISE, GLUE |
+| EDIT K4 | the chosen track's PAN |
 
 ## 2. The first five minutes
 
@@ -118,6 +122,13 @@ On the other pages the rings sit above the page's four knobs.
 on the beat: **x2, x1, x1/2, x1/4**, then the same **reversed**. A speed change takes the reel a moment, as on a
 real machine (the pitch slides).
 
+**Mutes:** hold **HOME** and tap one of the **bottom four white keys** to mute or unmute a track (left to right:
+kick or drone, pad, melody, bass). The track fades out and back in, its ring dims and HOME shows **MUTE** over its
+knob. The tape keeps running underneath, so it comes back in time. Mutes are saved with the patch.
+
+The tracks' **pans** are on the **TRACK** page (**EDIT**, K4 **PAN**, for the track chosen with **SEL**). REC deals
+them; the kick and bass stay near the middle.
+
 ## 6. REC: printing new loops
 
 Pressing **REC** deals a new patch and **prints** it: the old tape dips out just before the next bar line and the new
@@ -177,7 +188,33 @@ track again a moment after you let go.
 Each track's loop length at DRIFT 100, in steps (sixteenths). DRIFT moves each loop from the shared length towards
 its own, step by step.
 
-## 10. ARP: MIDI, USB audio, Bluetooth
+## 10. FX: the character of MOVEMENT, AGE and DRIFT
+
+![MOTION](img/fx_motion.png) ![WEAR](img/fx_wear.png)
+
+The macros on GLO say **how much**; the **FX** pages say **what kind**. Every knob here is at **12 o'clock** for the
+sound of earlier versions (patches saved before keep that sound).
+
+**MOTION** (FX):
+
+- **WOW** (K1): how much of MOVEMENT is the slow, seasick pitch wander.
+- **FLUTTER** (K2): how much is the fast, fluttery wobble.
+- **CHORUS** (K3): how much is the chorus widening it.
+- **DRIFT DOES** (K4): what DRIFT moves. Fully left, **LENGTHS**: the loops stretch and shrink apart (as before).
+  Fully right, **LEVEL+PAN**: the loops stay locked together but each track's level and place in the stereo field
+  wander slowly, on their own. **12 o'clock, BOTH**: both at once, each at full. In between, more of one than the
+  other. New patches start at BOTH; patches saved before start at LENGTHS.
+
+**WEAR** (FX again), the parts of AGE:
+
+- **BLEED** (K1): crosstalk between the tracks, and the ghost of the old recording under a new print.
+- **DULL** (K2): how much the top end rolls off.
+- **NOISE** (K3): hiss and dropouts.
+- **GLUE** (K4): tape compression and saturation holding the tracks together.
+
+Turn one fully left to take that part out of AGE altogether; fully right doubles it.
+
+## 11. ARP: MIDI, USB audio, Bluetooth
 
 ![MIDI](img/midi.png)
 
@@ -190,7 +227,7 @@ its own, step by step.
 
 ARP again: **USB AUDIO** (the recording's level) and **BLUETOOTH** (OFF, FIND ME, HOST, as After Images).
 
-## 11. The keys
+## 12. The keys
 
 The **white keys** play the **melody's** sound in the patch's key and scale: bottom to top, the scale's notes from the
 key's root. **OCT-** and **OCT+** move them by octaves. They play at the melody's pan and level, beside the tape
@@ -205,25 +242,29 @@ The **black keys** are **effects on the tape, for as long as you hold them**. Le
 | 5 and 6 | **MELODY**: down and up |
 | 7 and 8 | **BASS**: down and up |
 | 9 | **STOP**: the whole tape brakes to a halt; let go and it spins back up |
-| 10 | **WOBBLE**: MOVEMENT at full |
-| 11 | **SCATTER**: DRIFT at full, the loops flying apart |
+| 10 | **WOBBLE**: MOVEMENT turned up |
+| 11 | **SCATTER**: DRIFT turned up, the loops flying apart |
+
+STOP, WOBBLE and SCATTER **follow how hard you strike them**: a light touch nudges MOVEMENT or DRIFT a little way up
+from where the knob is, a hard strike takes it all the way; a hard STOP brakes quicker. (These three are on the
+keyboard's top row, which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
 
 Hold a track's **down and up together** and it plays **reversed**. When you let go of any of them, the tape goes back
 to how it was **in time with the clock** (a short crossfade), so the loop never loses its place.
 
-## 12. PLAY and STOP
+## 13. PLAY and STOP
 
 **STOP** is a tape machine stopping: the reels wind down over about a second, the pitch diving, then the sound fades.
 **PLAY** spins them up again from the top of the loop. A clock's Start and Stop do the same when following.
 
-## 13. Saving your patches
+## 14. Saving your patches
 
 **SAVE** keeps the patch in one of sixteen slots; **ALGORITHM** steps through them. A patch is the **recipe**, not the
 audio: the seeds of the phrases, the sounds, the lengths, the levels, speeds, pans and macros. Loading one prints it
 again in one pass. The patch you were on is kept too, and printed at power-on. Saved patches and settings are kept
 through every update.
 
-## 14. How the tape works
+## 15. How the tape works
 
 Each track is about 9 seconds of mono tape at 16 kHz, stored as 4-bit ADPCM in short blocks so it can be read forwards,
 backwards and at any speed. The synth's notes stop at the loop's end and their tails are folded onto the loop's start,
