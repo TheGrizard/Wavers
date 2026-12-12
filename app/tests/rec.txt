@@ -9,9 +9,12 @@ expect markall 0
 tap REC
 wait 300
 expect sameseed 0
+expect samepal 0
 expect pstate >0
 expect hist 1
-wait 16000
+wait 6000
+shot rec_printing.png
+wait 10000
 expect printed 2
 expect pstate 0
 expect markall 0

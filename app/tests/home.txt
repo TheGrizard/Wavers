@@ -38,6 +38,14 @@ tap EDIT
 wait 200
 expect page 2
 shot track2.png
+expect printed 1
+turn K3 1
+wait 200
+expect style2 1
+wait 1500
+expect pstate >0
+wait 15000
+expect printed 2
 tap SEQ
 wait 200
 expect page 3

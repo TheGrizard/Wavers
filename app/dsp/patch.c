@@ -15,6 +15,32 @@ const Scale SCALES[NUM_SCALES] = {
     { "MIXOLYDIAN", 7, { 0, 2, 4, 5, 7, 9, 10 } },
 };
 
+/* the screen's colours, outside in: REC deals another each time (0: the owner's sketch). Each four apart in hue and
+ * bright enough on black */
+const uint8_t WV_PALETTES[WV_NPAL][4][3] = {
+    { { 232, 110, 192 }, { 216, 90, 80 }, { 234, 176, 70 }, { 80, 143, 168 } },    /* pink, red, yellow, blue (the sketch) */
+    { { 64, 178, 170 }, { 238, 120, 100 }, { 230, 200, 140 }, { 150, 90, 160 } },  /* teal, coral, sand, plum */
+    { { 150, 225, 180 }, { 120, 180, 235 }, { 190, 160, 235 }, { 240, 150, 175 } }, /* mint, sky, lavender, rose */
+    { { 240, 170, 50 }, { 190, 90, 60 }, { 238, 225, 195 }, { 90, 110, 170 } },    /* amber, rust, cream, slate */
+    { { 190, 225, 80 }, { 60, 170, 110 }, { 70, 200, 220 }, { 100, 90, 200 } },    /* lime, emerald, aqua, indigo */
+    { { 250, 180, 150 }, { 230, 110, 120 }, { 225, 190, 60 }, { 60, 190, 185 } },  /* peach, salmon, gold, turquoise */
+    { { 150, 90, 220 }, { 225, 70, 160 }, { 245, 130, 50 }, { 245, 215, 70 } },    /* violet, magenta, orange, yellow */
+    { { 170, 215, 240 }, { 200, 200, 210 }, { 225, 200, 130 }, { 220, 150, 170 } }, /* ice, silver, pale gold, dusty rose */
+    { { 80, 150, 90 }, { 150, 170, 80 }, { 215, 165, 60 }, { 200, 100, 70 } },     /* forest, moss, ochre, terracotta */
+    { { 60, 220, 240 }, { 70, 120, 240 }, { 160, 90, 240 }, { 240, 90, 200 } },    /* cyan, blue, violet, pink */
+};
+
+/* how each track plays: track 1's kick, its drone; the pad; the melody; the bass (style 0 v0.1's) */
+const char *const STYLE_NAME[4][6] = {
+    { "1 AND 3", "FOUR", "HALF TIME", "HEARTBEAT", "DOTTED", "" },
+    { "HELD", "STILL", "PULSE", "ARPEGGIO", "SWELLS", "" },
+    { "FALL", "RISE", "SPARSE", "ARPEGGIO", "MOTIF", "WANDER" },
+    { "ROOT FIFTH", "PEDAL", "PULSE", "WALK", "SYNCOPATED", "SPARSE" },
+};
+static const char *const DRONE_STYLE[4] = { "ROOT FIFTH", "OCTAVES", "LOW AND HIGH", "FOLLOWS" };
+int style_n(int t, int drone) { return t == TR_KICK ? (drone ? 4 : 5) : t == TR_PAD ? 5 : 6; }
+const char *style_name(int t, int drone, int s) { return t == TR_KICK && drone ? DRONE_STYLE[s % 4] : STYLE_NAME[t & 3][s % style_n(t, drone)]; }
+
 static int deg_note(const Scale *sc, int base, int d)
 {
     int n = sc->n, o = d >= 0 ? d / n : -((-d + n - 1) / n), k = d - o * n;
@@ -63,25 +89,32 @@ void patch_roll_sounds(Patch *p, uint32_t seed)
 {
     Rng g; rng_seed(&g, seed);
     p->snd_seed = seed;
-    static const uint8_t DRONES[4] = { E_RUMBLE, E_BOWED, E_SINE, E_ORGAN };
-    static const uint8_t PADS[5] = { E_JUNO, E_STRINGS, E_CHOIR, E_WAVES, E_JUNO };
-    static const uint8_t MELS[6] = { E_EPIANO, E_MALLET, E_BOWL, E_GLASS, E_PLUCK, E_EPIANO };
-    static const uint8_t BASSES[4] = { E_SUB, E_TRI, E_LADDER, E_SINE };
-    p->eng[TR_KICK] = DRONES[rng_int(&g, 4)];
-    p->tone[TR_KICK] = (uint8_t)(22 + rng_int(&g, 14)); p->weight[TR_KICK] = (uint8_t)(25 + rng_int(&g, 15));
+    /* (v0.2: each role's family much wider than v0.1's, and each sound's character dealt too: its WEIRD and its filter's
+     * sweep, its tone and weight across more of their range, some melodies swelling in instead of struck) */
+    static const uint8_t DRONES[8] = { E_RUMBLE, E_BOWED, E_SINE, E_ORGAN, E_BREATH, E_STRINGS, E_WAVES, E_CHOIR };
+    static const uint8_t PADS[12] = { E_JUNO, E_STRINGS, E_CHOIR, E_WAVES, E_ORGAN, E_VOX, E_BOWED, E_SAW, E_BREATH, E_BOARDS, E_CZ, E_BRASS };
+    static const uint8_t MELS[14] = { E_EPIANO, E_MALLET, E_BOWL, E_GLASS, E_PLUCK, E_DX, E_FM, E_PULSE, E_SINE, E_TRI, E_VOX, E_FOLD, E_SQUARE, E_SHAPES };
+    static const uint8_t BASSES[8] = { E_SUB, E_TRI, E_LADDER, E_SINE, E_REESE, E_FM, E_SQUARE, E_PLUCK };
+    p->eng[TR_KICK] = DRONES[rng_int(&g, 8)];
+    p->tone[TR_KICK] = (uint8_t)(15 + rng_int(&g, 30)); p->weight[TR_KICK] = (uint8_t)(20 + rng_int(&g, 30));
     p->attack[TR_KICK] = 92; p->release[TR_KICK] = 92;
-    p->eng[TR_PAD] = PADS[rng_int(&g, 5)];
-    p->tone[TR_PAD] = (uint8_t)(25 + rng_int(&g, 16)); p->weight[TR_PAD] = (uint8_t)(18 + rng_int(&g, 18));
-    p->attack[TR_PAD] = (uint8_t)(84 + rng_int(&g, 8)); p->release[TR_PAD] = (uint8_t)(86 + rng_int(&g, 8));
-    p->eng[TR_MELODY] = MELS[rng_int(&g, 6)];
-    p->tone[TR_MELODY] = (uint8_t)(38 + rng_int(&g, 18)); p->weight[TR_MELODY] = (uint8_t)(22 + rng_int(&g, 18));
-    p->attack[TR_MELODY] = (uint8_t)(10 + rng_int(&g, 8)); p->release[TR_MELODY] = (uint8_t)(82 + rng_int(&g, 8));
-    p->eng[TR_BASS] = BASSES[rng_int(&g, 4)];
-    p->tone[TR_BASS] = (uint8_t)(24 + rng_int(&g, 12)); p->weight[TR_BASS] = (uint8_t)(30 + rng_int(&g, 15));
-    p->attack[TR_BASS] = (uint8_t)(26 + rng_int(&g, 8)); p->release[TR_BASS] = (uint8_t)(58 + rng_int(&g, 10));
-    static const uint8_t KICKS[8] = { KICK_808, KICK_808, KICK_808, KICK_808, KICK_THUD, KICK_THUD, KICK_TAPE, KICK_808 };
+    p->eng[TR_PAD] = PADS[rng_int(&g, 12)];
+    p->tone[TR_PAD] = (uint8_t)(15 + rng_int(&g, 45)); p->weight[TR_PAD] = (uint8_t)(10 + rng_int(&g, 40));
+    p->attack[TR_PAD] = (uint8_t)(72 + rng_int(&g, 22)); p->release[TR_PAD] = (uint8_t)(76 + rng_int(&g, 18));
+    p->eng[TR_MELODY] = MELS[rng_int(&g, 14)];
+    p->tone[TR_MELODY] = (uint8_t)(25 + rng_int(&g, 50)); p->weight[TR_MELODY] = (uint8_t)(15 + rng_int(&g, 40));
+    p->attack[TR_MELODY] = (uint8_t)(rng_chance(&g, 0.25f) ? 55 + rng_int(&g, 20) : 8 + rng_int(&g, 14));   /* (a quarter swelling in) */
+    p->release[TR_MELODY] = (uint8_t)(62 + rng_int(&g, 30));
+    p->eng[TR_BASS] = BASSES[rng_int(&g, 8)];
+    p->tone[TR_BASS] = (uint8_t)(15 + rng_int(&g, 35)); p->weight[TR_BASS] = (uint8_t)(25 + rng_int(&g, 30));
+    p->attack[TR_BASS] = (uint8_t)(20 + rng_int(&g, 20)); p->release[TR_BASS] = (uint8_t)(50 + rng_int(&g, 30));
+    static const uint8_t KICKS[8] = { KICK_808, KICK_808, KICK_808, KICK_THUD, KICK_THUD, KICK_TAPE, KICK_TAPE, KICK_808 };
     p->kick = KICKS[rng_int(&g, 8)];
-    p->kweight = (uint8_t)(45 + rng_int(&g, 20)); p->ktone = (uint8_t)(8 + rng_int(&g, 20));
+    p->kweight = (uint8_t)(35 + rng_int(&g, 35)); p->ktone = (uint8_t)(5 + rng_int(&g, 35));
+    for (int t = 0; t < NTRK; t++) {
+        p->ext[EXT_WEIRD + t] = (uint8_t)(rng_chance(&g, 0.5f) ? rng_int(&g, 35) : 0);
+        p->ext[EXT_SWEEP + t] = (uint8_t)(rng_chance(&g, 0.4f) ? 10 + rng_int(&g, 40) : 0);
+    }
 }
 
 /* DRIFT's lengths: each track stretched or shrunk apart, by its own amount (whole steps); at least one longer and one
@@ -107,7 +140,14 @@ void patch_roll_lengths(Patch *p, uint32_t seed)
     }
 }
 
-void patch_roll_phrases(Patch *p, uint32_t seed) { p->ph_seed = seed; }
+void patch_roll_phrases(Patch *p, uint32_t seed)
+{
+    Rng g; rng_seed(&g, seed ^ 0x51A7E5u);
+    p->ph_seed = seed;
+    for (int t = 0; t < NTRK; t++) p->ext[EXT_STYLE + t] = (uint8_t)rng_int(&g, 6);   /* (wrapped by each track's count) */
+    p->ext[EXT_MOCT] = (uint8_t)rng_int(&g, 3);
+    p->ext[EXT_PROG] = (uint8_t)(1 + rng_int(&g, 8));
+}
 
 void patch_roll_track(Patch *p, int t, uint32_t seed)
 {
@@ -115,15 +155,18 @@ void patch_roll_track(Patch *p, int t, uint32_t seed)
     patch_roll_sounds(&q, seed);
     p->eng[t] = q.eng[t]; p->tone[t] = q.tone[t]; p->weight[t] = q.weight[t]; p->attack[t] = q.attack[t]; p->release[t] = q.release[t];
     if (t == TR_KICK) { p->kick = q.kick; p->kweight = q.kweight; p->ktone = q.ktone; p->drone = (uint8_t)(seed >> 7 & 1u); }
-    /* (its phrase: the phrase seed moved for this track alone, phrases_make taking each track's own from it) */
-    p->ext[60 + t] = (uint8_t)(p->ext[60 + t] + 1u + (seed >> 9) % 250u);
+    p->ext[EXT_WEIRD + t] = q.ext[EXT_WEIRD + t]; p->ext[EXT_SWEEP + t] = q.ext[EXT_SWEEP + t];
+    /* (its phrase: the phrase seed moved for this track alone, phrases_make taking each track's own from it; a new way
+     * of playing too) */
+    p->ext[EXT_SALT + t] = (uint8_t)(p->ext[EXT_SALT + t] + 1u + (seed >> 9) % 250u);
+    p->ext[EXT_STYLE + t] = (uint8_t)(seed >> 17 & 7u);
 }
 
 void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s)
 {
     Rng g; rng_seed(&g, seed);
     p->seed = seed;
-    if (new_tempo) p->tempo = (uint8_t)(62 + rng_int(&g, 27) - 40);   /* 62-88 BPM */
+    if (new_tempo) p->tempo = (uint8_t)(58 + rng_int(&g, 39) - 40);   /* 58-96 BPM */
     if (new_key) p->key = (uint8_t)((p->key + (rng_chance(&g, 0.5f) ? 7 : 5)) % 12);   /* round the circle of fifths */
     static const uint8_t SC[10] = { 0, 0, 1, 2, 2, 3, 3, 4, 5, 1 };
     p->scale = SC[rng_int(&g, 10)];
@@ -136,7 +179,11 @@ void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s
     p->pan[TR_KICK] = 50; p->pan[TR_BASS] = 50;  /* (the low end in the middle) */
     p->pan[TR_PAD] = (uint8_t)(50 - side * (12 + rng_int(&g, 16)));
     p->pan[TR_MELODY] = (uint8_t)(50 + side * (16 + rng_int(&g, 18)));
-    for (int i = 0; i < 4; i++) p->ext[60 + i] = 0;
+    for (int i = 0; i < 4; i++) p->ext[EXT_SALT + i] = 0;
+    {   int was = p->ext[EXT_PAL], pal;         /* new colours each time (never the same twice running) */
+        do pal = rng_int(&g, WV_NPAL); while (pal == was);
+        p->ext[EXT_PAL] = (uint8_t)pal;
+    }
     patch_roll_phrases(p, rng_u32(&g));
     patch_roll_sounds(p, rng_u32(&g));
     patch_roll_lengths(p, rng_u32(&g));
@@ -181,52 +228,168 @@ void phrases_make(Recipe *r, const Patch *p, int bars)
     int k12 = p->key % 12;
     /* (each track its own dice, so one track's phrase can be dealt anew alone: patch_roll_track moves its ext byte) */
     Rng tg[NTRK];
-    for (int t = 0; t < NTRK; t++) rng_seed(&tg[t], p->ph_seed ^ (uint32_t)(t + 1) * 0x9E3779B9u ^ (uint32_t)p->ext[60 + t] * 0x85EBCA6Bu);
-    /* 1: the kick, its downbeat at the tape's start, beat 3 softer, now and then a pickup into the loop's top; or the
-     * drone: the key's root and its fifth held the whole loop, low */
+    for (int t = 0; t < NTRK; t++) rng_seed(&tg[t], p->ph_seed ^ (uint32_t)(t + 1) * 0x9E3779B9u ^ (uint32_t)p->ext[EXT_SALT + t] * 0x85EBCA6Bu);
+    /* (v0.2: other chords, dealt with the phrases; 0 keeps v0.1's) */
+    if (p->ext[EXT_PROG]) {
+        static const int8_t PROGS2[8][4] = { { 0, 5, 3, 4 }, { 0, 3, 0, 4 }, { 0, 4, 5, 3 }, { 0, -2, -3, -4 },
+                                             { 0, 2, 5, 4 }, { 0, 0, 3, 3 }, { 0, 6, 5, 4 }, { 0, 5, 1, 4 } };
+        const int8_t *q = PROGS2[(p->ext[EXT_PROG] - 1) % 8];
+        for (int b = 0; b < 4; b++) root[b] = sn == 5 ? (q[b] * 5 + (q[b] < 0 ? -3 : 3)) / 7 : q[b];
+    }
+    int dn = 36 + k12 - (k12 > 4 ? 12 : 0);
+    /* 1: the kick, its downbeat at the tape's start; or the drone, low */
     if (p->drone) {
-        int dn = 36 + k12 - (k12 > 4 ? 12 : 0);
-        add(&r->ph[0], 0, L0, dn, 96);
-        add(&r->ph[0], 0, L0, dn + 7, 60);
-    } else {
-        for (int b = 0; b < bars; b++) {
-            add(&r->ph[0], b * 16, 4, 33, 120);
-            add(&r->ph[0], b * 16 + 8, 4, 33, 88);
+        switch (p->ext[EXT_STYLE + 0] % 4) {
+        case 1:                                  /* OCTAVES: the root and its octave, the fifth faint between */
+            add(&r->ph[0], 0, L0, dn, 92); add(&r->ph[0], 0, L0, dn + 12, 62); add(&r->ph[0], 0, L0, dn + 7, 40);
+            break;
+        case 2:                                  /* LOW AND HIGH: the root low, the fifth two octaves up, faint */
+            add(&r->ph[0], 0, L0, dn, 96); add(&r->ph[0], 0, L0, dn + 31, 36);
+            break;
+        case 3:                                  /* FOLLOWS: the chord's root a bar */
+            for (int b = 0; b < bars; b++) add(&r->ph[0], b * 16, 16, deg_note(sc, dn, root[b]), 92);
+            break;
+        default:                                 /* ROOT FIFTH (v0.1's) */
+            add(&r->ph[0], 0, L0, dn, 96); add(&r->ph[0], 0, L0, dn + 7, 60);
+            break;
         }
-        if (rng_chance(&tg[0], 0.5f)) add(&r->ph[0], L0 - 2, 2, 33, 52);
+    } else {
+        int s = p->ext[EXT_STYLE + 0] % 5;
+        for (int b = 0; b < bars; b++) {
+            int o = b * 16;
+            switch (s) {
+            case 1: add(&r->ph[0], o, 4, 33, 112); add(&r->ph[0], o + 4, 4, 33, 72); add(&r->ph[0], o + 8, 4, 33, 96); add(&r->ph[0], o + 12, 4, 33, 72); break;   /* FOUR */
+            case 2: add(&r->ph[0], o, 8, 33, 118); break;                                                           /* HALF TIME */
+            case 3: add(&r->ph[0], o, 2, 33, 116); add(&r->ph[0], o + 3, 4, 33, 78); break;                         /* HEARTBEAT */
+            case 4: add(&r->ph[0], o, 4, 33, 116); add(&r->ph[0], o + 6, 4, 33, 86); add(&r->ph[0], o + 12, 4, 33, 92); break;   /* DOTTED */
+            default: add(&r->ph[0], o, 4, 33, 120); add(&r->ph[0], o + 8, 4, 33, 88); break;                        /* 1 AND 3 (v0.1's) */
+            }
+        }
+        if (s == 0) { if (rng_chance(&tg[0], 0.5f)) add(&r->ph[0], L0 - 2, 2, 33, 52); }
+        else if (s == 2 && rng_chance(&tg[0], 0.5f)) add(&r->ph[0], L0 - 6, 2, 33, 60);
     }
-    /* 2: the pad: the bar's chord held across it, three notes close round middle C */
+    /* 2: the pad, close round middle C */
     int pbase = 48 + (k12 + 7) % 12 - 7 + 12;
-    for (int b = 0; b < bars; b++) {
-        int d = root[b];
-        add(&r->ph[1], b * 16, 16, deg_note(sc, pbase, d), 70);
-        add(&r->ph[1], b * 16, 16, deg_note(sc, pbase, d + 2), 62);
-        add(&r->ph[1], b * 16, 16, deg_note(sc, pbase, d + 4), 58);
+    switch (p->ext[EXT_STYLE + 1] % 5) {
+    case 1:                                      /* STILL: the home chord held the whole loop, its seventh in it */
+        add(&r->ph[1], 0, L0, deg_note(sc, pbase, 0), 66); add(&r->ph[1], 0, L0, deg_note(sc, pbase, 2), 60);
+        add(&r->ph[1], 0, L0, deg_note(sc, pbase, 4), 56); add(&r->ph[1], 0, L0, deg_note(sc, pbase, sn == 5 ? 4 : 6), 44);
+        break;
+    case 2:                                      /* PULSE: the bar's chord on every beat, short */
+        for (int b = 0; b < bars; b++) for (int q = 0; q < 4; q++) {
+            int d = root[b], o = b * 16 + q * 4, v = q == 0 ? 62 : 48;
+            add(&r->ph[1], o, 3, deg_note(sc, pbase, d), v); add(&r->ph[1], o, 3, deg_note(sc, pbase, d + 2), v - 6);
+            add(&r->ph[1], o, 3, deg_note(sc, pbase, d + 4), v - 8);
+        }
+        break;
+    case 3:                                      /* ARPEGGIO: the chord's notes one after another, a beat each, ringing over */
+        for (int b = 0; b < bars; b++) {
+            static const int8_t AR[4] = { 0, 2, 4, 7 };
+            for (int q = 0; q < 4; q++) add(&r->ph[1], b * 16 + q * 4, 8, deg_note(sc, pbase, root[b] + AR[q] * sn / 7), 60 - 4 * q);
+        }
+        break;
+    case 4:                                      /* SWELLS: a chord every two bars, long */
+        for (int b = 0; b < bars; b += 2) {
+            int len = L0 - b * 16 < 32 ? L0 - b * 16 : 32;
+            add(&r->ph[1], b * 16, len, deg_note(sc, pbase, root[b]), 70); add(&r->ph[1], b * 16, len, deg_note(sc, pbase, root[b] + 2), 62);
+            add(&r->ph[1], b * 16, len, deg_note(sc, pbase, root[b] + 4), 58);
+        }
+        break;
+    default:                                     /* HELD: the bar's chord held across it (v0.1's) */
+        for (int b = 0; b < bars; b++) {
+            int d = root[b];
+            add(&r->ph[1], b * 16, 16, deg_note(sc, pbase, d), 70);
+            add(&r->ph[1], b * 16, 16, deg_note(sc, pbase, d + 2), 62);
+            add(&r->ph[1], b * 16, 16, deg_note(sc, pbase, d + 4), 58);
+        }
+        break;
     }
-    /* 3: the melody, FALL: cascades of a few notes stepping down the scale from somewhere high, an eighth or a dotted
-     * eighth apart, a rest between */
+    /* 3: the melody */
     {
         Rng *m = &tg[2];
-        int mbase = pbase + 12, step = rng_int(m, 3) * 2;
-        while (step < L0 - 2) {
-            int d = sn + 1 + rng_int(m, sn), k = 3 + rng_int(m, 3);
-            for (int i = 0; i < k && step < L0 - 1; i++) {
-                add(&r->ph[2], step, 2, deg_note(sc, mbase, d), 92 - 8 * i);
-                d -= 1 + (rng_chance(m, 0.3f) ? 1 : 0);
-                step += rng_chance(m, 0.65f) ? 2 : 3;
+        int mbase = pbase + 12 + (p->ext[EXT_MOCT] == 1 ? 12 : p->ext[EXT_MOCT] == 2 ? -12 : 0);
+        switch (p->ext[EXT_STYLE + 2] % 6) {
+        case 1: {                                /* RISE: cascades climbing from low in the scale */
+            int step = rng_int(m, 3) * 2;
+            while (step < L0 - 2) {
+                int d = rng_int(m, sn), k = 3 + rng_int(m, 3);
+                for (int i = 0; i < k && step < L0 - 1; i++) {
+                    add(&r->ph[2], step, 2, deg_note(sc, mbase, d), 70 + 7 * i);
+                    d += 1 + (rng_chance(m, 0.3f) ? 1 : 0);
+                    step += rng_chance(m, 0.65f) ? 2 : 3;
+                }
+                step += 4 + rng_int(m, 3) * 2;
             }
-            step += 4 + rng_int(m, 3) * 2;
+            break; }
+        case 2: {                                /* SPARSE: a few long notes, wide apart (Eno's) */
+            int n = 3 + rng_int(m, 3), step = rng_int(m, 4) * 2;
+            for (int i = 0; i < n && step < L0 - 2; i++) {
+                int len = 6 + rng_int(m, 6);
+                add(&r->ph[2], step, len, deg_note(sc, mbase, rng_int(m, sn + 3)), 74 + rng_int(m, 20));
+                step += (L0 / n) + (rng_int(m, 3) - 1) * 2;
+            }
+            break; }
+        case 3:                                  /* ARPEGGIO: the bar's chord up and down in eighths, some left out */
+            for (int b = 0; b < bars; b++) {
+                static const int8_t AR[8] = { 0, 2, 4, 7, 9, 7, 4, 2 };
+                for (int q = 0; q < 8; q++) if (!rng_chance(m, 0.25f))
+                    add(&r->ph[2], b * 16 + q * 2, 2, deg_note(sc, mbase, root[b] + AR[q] * sn / 7), q == 0 ? 90 : 70);
+            }
+            break;
+        case 4: {                                /* MOTIF: three or four notes, played at each bar from its chord */
+            int k = 3 + rng_int(m, 2), at[4], dg[4];
+            for (int i = 0; i < k; i++) { at[i] = i == 0 ? rng_int(m, 2) * 2 : at[i - 1] + 2 + rng_int(m, 2) * 2; dg[i] = rng_int(m, 5) - 1; }
+            for (int b = 0; b < bars; b++) for (int i = 0; i < k; i++) if (at[i] < 15)
+                add(&r->ph[2], b * 16 + at[i], 2, deg_note(sc, mbase, root[b] + dg[i]), 88 - 6 * i);
+            break; }
+        case 5: {                                /* WANDER: a step or two up or down at a time, with rests */
+            int d = rng_int(m, sn) + 2, step = 0;
+            while (step < L0 - 1) {
+                if (!rng_chance(m, 0.25f)) add(&r->ph[2], step, 2, deg_note(sc, mbase, d), 70 + rng_int(m, 22));
+                d += rng_chance(m, 0.5f) ? (rng_chance(m, 0.3f) ? 2 : 1) : (rng_chance(m, 0.3f) ? -2 : -1);
+                if (d < -2) d = -2;
+                if (d > sn + 4) d = sn + 4;
+                step += 2 + rng_int(m, 2) * 2;
+            }
+            break; }
+        default: {                               /* FALL (v0.1's): cascades stepping down from somewhere high */
+            int step = rng_int(m, 3) * 2;
+            while (step < L0 - 2) {
+                int d = sn + 1 + rng_int(m, sn), k = 3 + rng_int(m, 3);
+                for (int i = 0; i < k && step < L0 - 1; i++) {
+                    add(&r->ph[2], step, 2, deg_note(sc, mbase, d), 92 - 8 * i);
+                    d -= 1 + (rng_chance(m, 0.3f) ? 1 : 0);
+                    step += rng_chance(m, 0.65f) ? 2 : 3;
+                }
+                step += 4 + rng_int(m, 3) * 2;
+            }
+            break; }
         }
     }
-    /* 4: the bass: the chord's root on the downbeat, held; its fifth or the octave late in the bar, simple */
+    /* 4: the bass */
     {
         int bbase = 36 + k12 - (k12 > 6 ? 12 : 0);
+        Rng *q = &tg[3];
         for (int b = 0; b < bars; b++) {
-            int d = root[b], w = rng_int(&tg[3], 3);
-            add(&r->ph[3], b * 16, 6, deg_note(sc, bbase, d), 100);
-            if (w == 0) add(&r->ph[3], b * 16 + 10, 4, deg_note(sc, bbase, d + (sn == 5 ? 3 : 4)), 84);
-            else if (w == 1) add(&r->ph[3], b * 16 + 10, 3, deg_note(sc, bbase, d + sn), 80);
-            else add(&r->ph[3], b * 16 + 12, 3, deg_note(sc, bbase, d), 78);
+            int d = root[b], o = b * 16;
+            switch (p->ext[EXT_STYLE + 3] % 6) {
+            case 1: add(&r->ph[3], o, 16, deg_note(sc, bbase, 0), 96); break;                                      /* PEDAL: the key's root */
+            case 2: for (int e = 0; e < 8; e++) add(&r->ph[3], o + e * 2, 1, deg_note(sc, bbase, d), e & 1 ? 62 : 86); break;   /* PULSE */
+            case 3: {                                                                                             /* WALK */
+                static const int8_t W[4] = { 0, 2, 4, 5 };
+                for (int s = 0; s < 4; s++) add(&r->ph[3], o + s * 4, 3, deg_note(sc, bbase, d + W[s] * sn / 7), s ? 78 : 98);
+                break; }
+            case 4: add(&r->ph[3], o, 3, deg_note(sc, bbase, d), 98); add(&r->ph[3], o + 3, 3, deg_note(sc, bbase, d), 76);   /* SYNCOPATED */
+                    add(&r->ph[3], o + 6, 4, deg_note(sc, bbase, d + (sn == 5 ? 3 : 4)), 82); add(&r->ph[3], o + 10, 4, deg_note(sc, bbase, d), 74); break;
+            case 5: if ((b & 1) == 0) add(&r->ph[3], o, 12, deg_note(sc, bbase, d), 96); break;                    /* SPARSE */
+            default: {                                                                                            /* ROOT FIFTH (v0.1's) */
+                int w = rng_int(q, 3);
+                add(&r->ph[3], o, 6, deg_note(sc, bbase, d), 100);
+                if (w == 0) add(&r->ph[3], o + 10, 4, deg_note(sc, bbase, d + (sn == 5 ? 3 : 4)), 84);
+                else if (w == 1) add(&r->ph[3], o + 10, 3, deg_note(sc, bbase, d + sn), 80);
+                else add(&r->ph[3], o + 12, 3, deg_note(sc, bbase, d), 78);
+                break; }
+            }
         }
     }
     for (int t = 0; t < NTRK; t++) patch_sound(p, t, &r->snd[t]);
@@ -235,7 +398,8 @@ void phrases_make(Recipe *r, const Patch *p, int bars)
 void patch_sound(const Patch *p, int t, Sound *s)
 {
     memset(s, 0, sizeof *s);
-    s->engine = p->eng[t]; s->tone = (float)p->tone[t] * 0.01f; s->weight = (float)p->weight[t] * 0.01f; s->weird = 0.05f;
+    s->engine = p->eng[t]; s->tone = (float)p->tone[t] * 0.01f; s->weight = (float)p->weight[t] * 0.01f;
+    s->weird = 0.05f + (float)p->ext[EXT_WEIRD + t] * 0.01f;
     s->attack = att_s(p->attack[t]); s->release = rel_s(p->release[t]);
-    s->sweep = t == TR_BASS ? 0.1f : 0.0f; s->reso = 0.1f;
+    s->sweep = (t == TR_BASS ? 0.1f : 0.0f) + (float)p->ext[EXT_SWEEP + t] * 0.01f; s->reso = 0.1f;
 }

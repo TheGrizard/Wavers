@@ -56,7 +56,7 @@ struct Engine {
     /* MIDI out */
     void (*midi)(uint32_t pkt); uint8_t midi_clock; float clock_acc;
     /* the screen's */
-    float ui_ph[NTRK], ui_len[NTRK], ui_spd[NTRK], meter[NTRK];
+    float ui_ph[NTRK], ui_len[NTRK], ui_spd[NTRK], meter[NTRK], ui_rec[NTRK];
     uint32_t (*clock)(void); float cost[3];
 };
 

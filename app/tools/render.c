@@ -79,6 +79,15 @@ int main(int argc, char **argv)
         } else if (!strcmp(sc, "stopstart")) {
             int want = !(t >= 14 && t < 17) && !(t >= 24 && t < 25.5);
             if (want != eng.playing) { eng.playing = want; if (want) eng.sync_req = 1; }
+        } else if (!strcmp(sc, "variety")) {     /* a new patch every 20 s (REC while playing): the dealing's variety */
+            int k = (int)(t / 20.0);
+            if (k > reprinted && k < 99) { reprinted = k; patch_roll(&pat, 1000u + (uint32_t)k * 7919u, 1, 1, fit); engine_print(&eng, 0xFu, 1);
+                char n2[32]; patch_name(pat.seed, n2);
+                fprintf(stderr, "  %3.0f s: %s, %s %s %d BPM: %s %s, pad %s %s, melody %s %s, bass %s %s\n", t, n2,
+                        (const char *[]){ "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }[pat.key], SCALES[pat.scale].name, 40 + pat.tempo,
+                        pat.drone ? ENGINE_NAME[pat.eng[0]] : KICK_NAME[pat.kick], style_name(0, pat.drone, pat.ext[EXT_STYLE]),
+                        ENGINE_NAME[pat.eng[1]], style_name(1, 0, pat.ext[EXT_STYLE + 1]), ENGINE_NAME[pat.eng[2]], style_name(2, 0, pat.ext[EXT_STYLE + 2]),
+                        ENGINE_NAME[pat.eng[3]], style_name(3, 0, pat.ext[EXT_STYLE + 3])); }
         } else if (!strcmp(sc, "reprint") && t >= 15 && !reprinted) { reprinted = 1; patch_roll(&pat, 777u, 1, 0, fit); engine_print(&eng, 0xFu, 1); }
         block(L, R);
         if (eng.printed != (uint32_t)printed) { printed = (int)eng.printed; fprintf(stderr, "  printed at %.2f s: balance %+.1f %+.1f %+.1f %+.1f dB\n", t,

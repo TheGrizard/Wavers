@@ -398,7 +398,13 @@ void tape_track(Tape *T, int i, int m)
     float spd_t = t->locked ? fm_minf(T->ratio, 1.0f) : T->spd[i] * T->ratio;
     float inc = T->inc0 * (1.0f + t->corr);
     float *o = t->out;
-    if (t->gain <= 0.0f && t->gain_now <= 0.0f) { for (int j = 0; j < m; j++) o[j] = 0; return; }
+    if (t->gain <= 0.0f && t->gain_now <= 0.0f) {   /* silent so far (a print's first notes not come yet): the head still moves,
+                                                     * with the clock, so it's in its place when they come */
+        int j0 = 0;
+        for (; j0 < m && t->wait > 0; j0++, t->wait--) o[j0] = 0;
+        for (int j = j0; j < m; j++) { t->h.spd += (spd_t - t->h.spd) * 0.0022f; head_move(&t->h, t->h.spd * inc); o[j] = 0; }
+        return;
+    }
     int j0 = 0;
     for (; j0 < m && t->wait > 0; j0++, t->wait--) o[j0] = 0;   /* (a print's downbeat not yet: silence, the head waiting) */
     for (int j = j0; j < m; j++) {

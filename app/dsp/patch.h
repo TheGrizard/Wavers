@@ -32,8 +32,22 @@ typedef struct {
     uint8_t mood, drift, move, age;      /* the macros (MOOD 50: x1) */
     uint8_t lfull[NTRK];                 /* DRIFT 100's loops, steps (DRIFT 0: bars x 16) */
     uint8_t eng[NTRK], tone[NTRK], weight[NTRK], attack[NTRK], release[NTRK];   /* the sounds (After Images' engines) */
-    uint8_t ext[64];                     /* room for what comes (zero; the notes played on the keys, next) */
+    uint8_t ext[64];                     /* room for what comes: zero is v0.1's, so a v0.1 patch sounds as it did (EXT_*) */
 } Patch;
+/* the patch's later parts, in ext (v0.2): each zero in a v0.1 patch, and zero means as v0.1 had it */
+#define EXT_WEIRD 0                      /* [4] each track's WEIRD on top of v0.1's 0.05 (0-100) */
+#define EXT_SWEEP 4                      /* [4] each track's filter sweep on top of v0.1's (0-100) */
+#define EXT_PAL 8                        /* the screen's colours: WV_PALETTES (0 the owner's sketch) */
+#define EXT_STYLE 12                     /* [4] how each track plays (0 v0.1's: the kick on 1 and 3 or the root-and-fifth
+                                          * drone, the pad's chord a bar, FALL, the bass's root and fifth) */
+#define EXT_MOCT 16                      /* the melody's octave: 0 as v0.1, 1 up, 2 down */
+#define EXT_PROG 17                      /* the chords: 0 v0.1's four, else PROGS2[n - 1] */
+#define EXT_SALT 60                      /* [4] each track's phrase salt (SEL + REC) */
+#define WV_NPAL 10
+extern const uint8_t WV_PALETTES[WV_NPAL][4][3];
+extern const char *const STYLE_NAME[4][6];
+int style_n(int t, int drone);
+const char *style_name(int t, int drone, int s);
 #define PATCH_V1_SIZE ((int)sizeof(Patch))
 
 void patch_default(Patch *p);

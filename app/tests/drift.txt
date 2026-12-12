@@ -6,12 +6,12 @@ wait 10500
 expect printed 1
 tap GLO
 wait 100
-turn K2 50
+turn K4 50
 wait 3000
 expect drift 100
 expect drifted >2
 shot drift.png
-turn K2 -50
+turn K4 -50
 wait 4000
 expect drift 0
 expect lensteps0 32
@@ -24,7 +24,12 @@ expect mood 0
 shot reverse.png
 turn K1 25
 wait 2000
+turn K2 50
 turn K3 50
-turn K4 50
 wait 3000
+expect move 100
+expect age 100
 shot worn.png
+turn K3 -25
+wait 1500
+shot aged.png

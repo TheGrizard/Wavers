@@ -18,8 +18,8 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 | --- | --- |
 | K1-K4 | the tracks' levels; HOME held: their speeds (x2, x1, x1/2, x1/4, reversed) |
 | REC | four new loops; held: new phrases; SEL + REC: one track; EDIT + REC: new sounds; SEQ + REC: new drift lengths |
-| GLO | MOOD (the tape's speed, through a stop into reverse), DRIFT, MOVEMENT, AGE; again: key, scale, loop, tempo |
-| EDIT | the chosen track's sound; SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
+| GLO | SPEED (the tape's, through a stop into reverse), MOVEMENT, AGE, DRIFT; again: key, scale, loop, tempo |
+| EDIT | the chosen track's sound and how it plays (PLAYS); SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
 | PLAY | the tape winds down / spins up |
 | SAVE, ALGORITHM | sixteen patches, kept as recipes and printed again when loaded |
 

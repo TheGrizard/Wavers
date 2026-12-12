@@ -290,6 +290,8 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
     }
     for (int i = 0; i < NTRK; i++) {             /* the screen's */
         const Track *t = &T->t[i];
+        /* how far its print has got round the loop (0..1), -1 not printing (waiting for its line: nothing yet) */
+        e->ui_rec[i] = e->pstate >= 1 && (e->pmask >> i & 1u) ? (t->rec ? fm_minf((float)t->rn / (float)(t->len0 > 0 ? t->len0 : 1), 1.0f) : e->pstate == 1 ? 0.0f : 1.0f) : -1.0f;
         e->ui_ph[i] = t->h.len > 0 ? ((float)t->h.ip + t->h.fp) / (float)t->h.len : 0.0f;
         e->ui_len[i] = T->L0 > 0 ? (float)T->len_steps[i] / (float)T->L0 : 1.0f;
         e->ui_spd[i] = t->h.spd;

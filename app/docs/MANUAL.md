@@ -18,7 +18,7 @@ stays on the beat.
 4. The screen
 5. HOME: levels and speeds
 6. REC: printing new loops
-7. GLO: MOOD, DRIFT, MOVEMENT, AGE; the scale
+7. GLO: SPEED, MOVEMENT, AGE, DRIFT; the scale
 8. EDIT: a track's sound
 9. SEQ: the drift lengths
 10. ARP: MIDI, USB audio, Bluetooth
@@ -48,6 +48,7 @@ stays on the beat.
 | OCT- / OCT+ | the keys' octave |
 | white keys | the chosen track's sound in the scale |
 | EDIT, SEQ, GLO, ARP | the pages (pressed again: the next of its pages) |
+| GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT |
 
 ## 2. The first five minutes
 
@@ -56,9 +57,9 @@ stays on the beat.
 2. Turn **K1-K4** to balance the four tracks.
 3. Hold **HOME** and turn **K3**: the melody at half speed is an octave lower and twice as long; further, it runs
    backwards.
-4. Press **GLO** and turn **K2 (DRIFT)** slowly up: the loops pull apart and the rhythm comes undone. Turn it back to
+4. Press **GLO** and turn **K4 (DRIFT)** slowly up: the loops pull apart and the rhythm comes undone. Turn it back to
    0 and at the next bar line they lock together again.
-5. Turn **K3 (MOVEMENT)** and **K4 (AGE)** up: wow, flutter and chorus; hiss, dropouts and a dulling top.
+5. Turn **K2 (MOVEMENT)** and **K3 (AGE)** up: wow, flutter and chorus; hiss, dropouts and a dulling top.
 6. Press **REC** for four new loops (from the next bar line), or hold it for new phrases on the same sounds.
 
 ## 3. The four tracks
@@ -72,7 +73,18 @@ Outside to inside on the screen, and K1 to K4:
 3. **MELODY** (yellow): a few simple notes falling down the scale in short cascades.
 4. **BASS** (blue): the chord's root on the downbeat, now and then its fifth or octave.
 
-All four are in one key and scale. Each REC moves the key round the circle of fifths (unless you follow a clock).
+All four are in one key and scale. Each REC moves the key round the circle of fifths (unless you follow a clock), and
+deals new sounds from a wide choice for each track (pads from JUNO, STRINGS, CHOIR, ORGAN, VOICE, BRASS, the VHS SYNTH
+and more; melodies from E.PIANO, MALLET, GLASS, BOWL, DX, FM, BLEEP, VOICE and more; basses from SUB, REESE, LADDER,
+SINE and more), new chords, the tempo between 58 and 96 BPM when stopped, and **how each track plays**:
+
+| Track | Its ways of playing (TRACK 2's PLAYS) |
+| --- | --- |
+| KICK | 1 AND 3, FOUR (every beat), HALF TIME, HEARTBEAT, DOTTED |
+| DRONE | ROOT FIFTH, OCTAVES, LOW AND HIGH, FOLLOWS (the chords' roots) |
+| PAD | HELD (the bar's chord), STILL (one chord the whole loop), PULSE (on every beat), ARPEGGIO, SWELLS |
+| MELODY | FALL, RISE, SPARSE (a few long notes), ARPEGGIO, MOTIF (one figure at each bar), WANDER |
+| BASS | ROOT FIFTH, PEDAL, PULSE (eighths), WALK, SYNCOPATED, SPARSE |
 
 ## 4. The screen
 
@@ -84,7 +96,14 @@ faster or slower with the speed. At DRIFT 0 the four cuts line up into one strai
 
 - **DRIFT** changes each ring's width with its loop's length, and the cuts slip apart.
 - **MOVEMENT** makes the rings wander off centre and their edges waver until they overlap.
-- **AGE**, from about a third of the way up, wears the rings into small dots, their colours bleeding into each other.
+- **AGE**, from about halfway up, gives the rings a texture of small dots, a few of them worn away, their colours
+  bleeding into each other; the rings always stay rings.
+
+Each REC deals **new colours** (your sketch's pink, red, yellow and blue are the first set), and the screen moves to them
+as the new tape starts printing. While a print runs, each ring being printed **winds on round from 12 o'clock**
+behind a bright line (the record head), the tape not yet written a dark shade of its colour.
+
+![a print winding on, in new colours](img/printing.png)
 
 ![DRIFT: the rings' widths and cuts apart](img/drift.png) ![AGE: worn into dots](img/worn.png)
 
@@ -121,15 +140,17 @@ see how many seconds of tape a track has.
 
 ![MACROS](img/macros.png)
 
-- **MOOD**: the whole tape's speed. 12 o'clock is x1; to the right up to x2; to the left down through x1/2 and x1/4
+K1 to K4: **SPEED**, **MOVEMENT**, **AGE**, **DRIFT** (where the siblings have MOOD, ACTIVITY, EVOLVE, DRIFT).
+
+- **SPEED** (K1): the whole tape's speed (and so its pitch). 12 o'clock is x1; to the right up to x2; to the left down through x1/2 and x1/4
   to a stop, then into reverse, -x1 at the far left. On its own clock (INT) it sweeps smoothly; following or leading a
   MIDI clock it steps through the clock-friendly speeds only.
-- **DRIFT**: at 0 every loop is the same length, locked together. Turning it up stretches some loops and shrinks
+- **DRIFT** (K4): at 0 every loop is the same length, locked together. Turning it up stretches some loops and shrinks
   others, a step at a time, so they phase against each other and the rhythm disintegrates, still on the clock. Back
   at 0 they realign at the next bar line, with a crossfade, never a jump.
-- **MOVEMENT**: wow (a slow pitch wander), flutter (a fast wobble) and a chorus. It wobbles the pitch, never the
+- **MOVEMENT** (K2): wow (a slow pitch wander), flutter (a fast wobble) and a chorus. It wobbles the pitch, never the
   timing.
-- **AGE**: the tape wearing: hiss, dropouts, the top rolling off, a little crosstalk between the tracks, tape
+- **AGE** (K3): the tape wearing: hiss, dropouts, the top rolling off, a little crosstalk between the tracks, tape
   compression and saturation gluing them together, and, when you print over it, a faint ghost of what was on the
   tape before.
 
@@ -142,7 +163,8 @@ GLO again: **SCALE**: **KEY**, **SCALE** (Aeolian, Dorian, minor or major pentat
 
 **SEL** or **SELECT** chooses the track. **TRACK**: **SOUND** (After Images' sound engines; on track 1 the kick's
 three, 808, THUD and TAPE, then the engines as a drone), **TONE**, **WEIGHT**, **PAN**. **TRACK 2**: **ATTACK**,
-**RELEASE**, **LEVEL**, **SPEED**. A change to the sound prints that track again a moment after you let go.
+**RELEASE**, **PLAYS** (how it plays: the table in section 3), **SPEED**. A change to the sound or to PLAYS prints that
+track again a moment after you let go.
 
 ## 9. SEQ: the drift lengths
 
@@ -159,7 +181,7 @@ its own, step by step.
   and passing the clock on).
 - **TEMPO MOVES**: when a followed clock changes tempo, **VARISPEED** speeds or slows the tape to stay in sync (the
   pitch moving with it, like real tape); **REPRINT** prints the tape again at the new tempo once it has settled.
-- **CC IN**: CC 20-23 set MOOD, DRIFT, MOVEMENT and AGE.
+- **CC IN**: CC 20-23 set SPEED, MOVEMENT, AGE and DRIFT.
 - **BRIGHT**: the screen.
 
 ARP again: **USB AUDIO** (the recording's level) and **BLUETOOTH** (OFF, FIND ME, HOST, as After Images).

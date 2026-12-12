@@ -201,7 +201,7 @@ static void midi_in(void)
         }
         else if (st == 0xFCu && CLK_IN) { eng.playing = set.playing = 0; engine_all_off(&eng); stopped_at = plat_ms(); }
         else if (ty == 0xB0u && set.cc_in) {
-            uint8_t *g[4] = { &set.cur.mood, &set.cur.drift, &set.cur.move, &set.cur.age };
+            uint8_t *g[4] = { &set.cur.mood, &set.cur.move, &set.cur.age, &set.cur.drift };   /* (CC 20-23 in the knobs' order) */
             if (d1 >= 20u && d1 < 24u) cc_set(g[d1 - 20u], d2);
         }
     }
@@ -282,7 +282,7 @@ static const char *trk_name(int t) { return t == TR_KICK && set.cur.drone ? "DRO
 enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, NPAGES };
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP };
-enum { K_NONE, K_PCT, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
+enum { K_NONE, K_PCT, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
        K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
@@ -291,9 +291,9 @@ typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
 static const Knob PAGES[NPAGES][4] = {
     { { "", K_PCT, 3, PO(level) }, { "", K_PCT, 3, PO(level) }, { "", K_PCT, 3, PO(level) }, { "", K_PCT, 3, PO(level) } },
     { { "SOUND", K_SOUND, 1, PO(eng) }, { "TONE", K_PCT, 1, PO(tone) }, { "WEIGHT", K_PCT, 1, PO(weight) }, { "PAN", K_PAN, 1, PO(pan) } },
-    { { "ATTACK", K_PCT, 1, PO(attack) }, { "RELEASE", K_PCT, 1, PO(release) }, { "LEVEL", K_PCT, 1, PO(level) }, { "SPEED", K_SPEED, 1, PO(spd) } },
+    { { "ATTACK", K_PCT, 1, PO(attack) }, { "RELEASE", K_PCT, 1, PO(release) }, { "PLAYS", K_STYLE, 1, PO(ext) + EXT_STYLE }, { "SPEED", K_SPEED, 1, PO(spd) } },
     { { "KICK", K_LEN, 3, PO(lfull) }, { "PAD", K_LEN, 3, PO(lfull) }, { "MELODY", K_LEN, 3, PO(lfull) }, { "BASS", K_LEN, 3, PO(lfull) } },
-    { { "MOOD", K_MOOD, 0, PO(mood) }, { "DRIFT", K_PCT, 0, PO(drift) }, { "MOVEMENT", K_PCT, 0, PO(move) }, { "AGE", K_PCT, 0, PO(age) } },
+    { { "SPEED", K_MOOD, 0, PO(mood) }, { "MOVEMENT", K_PCT, 0, PO(move) }, { "AGE", K_PCT, 0, PO(age) }, { "DRIFT", K_PCT, 0, PO(drift) } },   /* (the siblings' order: MOOD, ACTIVITY, EVOLVE, DRIFT; the owner's: DRIFT on the right, and MOOD called SPEED) */
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "LOOP", K_BARS, 0, PO(bars) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "TEMPO MOVES", K_FOLLOW, 2, SO(follow) }, { "CC IN", K_ONOFF, 2, SO(cc_in) }, { "BRIGHT", K_PCT, 2, SO(bright) } },
     { { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
@@ -306,9 +306,23 @@ static int page_has_trk(int pg) { return pg == PG_TRACK || pg == PG_TRACK2; }
 #define C_RULE RGB(40, 40, 48)
 #define C_WELL RGB(30, 30, 36)
 #define C_RED RGB(255, 90, 78)
-/* the tracks' colours: the owner's sketch, outside in: pink, red, yellow, blue */
-static const uint8_t TRK_RGB[NTRK][3] = { { 232, 110, 192 }, { 216, 90, 80 }, { 234, 176, 70 }, { 80, 143, 168 } };
+/* the tracks' colours: the patch's palette (patch.c WV_PALETTES: 0 the owner's sketch, pink, red, yellow, blue, outside in),
+ * a new one each REC; the screen moving to it as the new tape starts printing, over half a second */
+static float TRK_RGB[NTRK][3];
 static uint16_t TRK_C[NTRK];
+static int pal_shown = -1; static float pal_from[NTRK][3], pal_k = 1.0f;
+static void colours_step(float dt)
+{
+    int want = (eng.prints ? eng.pp.ext[EXT_PAL] : set.cur.ext[EXT_PAL]) % WV_NPAL;
+    if (pal_shown < 0) { pal_shown = want; pal_k = 1.0f; }
+    if (want != pal_shown) { memcpy(pal_from, TRK_RGB, sizeof pal_from); pal_shown = want; pal_k = 0.0f; }
+    pal_k = fm_minf(pal_k + dt * 2.0f, 1.0f);
+    float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
+    for (int t = 0; t < NTRK; t++) {
+        for (int c = 0; c < 3; c++) TRK_RGB[t][c] = pal_k >= 1.0f ? (float)WV_PALETTES[pal_shown][t][c] : pal_from[t][c] + ((float)WV_PALETTES[pal_shown][t][c] - pal_from[t][c]) * pal_k;
+        TRK_C[t] = RGB((int)(TRK_RGB[t][0] * br), (int)(TRK_RGB[t][1] * br), (int)(TRK_RGB[t][2] * br));
+    }
+}
 
 static struct {
     uint32_t btn, keys;
@@ -403,6 +417,7 @@ static void knob_text(int pg, int k, char *s)
         break; }
     case K_PAN: if (v >= 49 && v <= 51) text_cat(s, "C"); else { text_cat(s, v < 50 ? "L" : "R"); int_text(v < 50 ? 50 - v : v - 50, s + 1); } break;
     case K_SPEED: text_cat(s, SPEED_NAME[v % NUM_SPEEDS]); break;
+    case K_STYLE: text_cat(s, style_name(ui.sel, set.cur.drone, v)); break;
     case K_LEN: int_text(v * eng.T.L0 / (set.cur.bars * 16), s); break;
     case K_KEY: text_cat(s, NOTE_NAME[v % 12]); break;
     case K_SCALE: text_cat(s, SCALES[v % NUM_SCALES].name); break;
@@ -434,6 +449,7 @@ static float knob_frac(int pg, int k)
     case K_REC: return (float)(v & 1);
     case K_SOUND: return (float)sound_pos(ui.sel) / (float)(sound_n(ui.sel) - 1);
     case K_SPEED: return (float)v / (NUM_SPEEDS - 1);
+    case K_STYLE: { int n = style_n(ui.sel, set.cur.drone); return (float)(v % n) / (float)(n - 1); }
     case K_LEN: return (float)(v - 4) / 92.0f;
     case K_KEY: return (float)v / 11.0f;
     case K_SCALE: return (float)v / (NUM_SCALES - 1);
@@ -638,6 +654,7 @@ static void knob_turn(int k, int d)
     case K_PAN: step = 2; break;
     case K_MOOD: step = 1; break;
     case K_SPEED: hi = NUM_SPEEDS - 1; step = 1; break;
+    case K_STYLE: v %= style_n(ui.sel, set.cur.drone); hi = style_n(ui.sel, set.cur.drone) - 1; step = 1; wrap = 1; break;
     case K_LEN: lo = 4; hi = 96; step = 1; break;
     case K_KEY: hi = 11; step = 1; wrap = 1; break;
     case K_SCALE: hi = NUM_SCALES - 1; step = 1; wrap = 1; break;
@@ -655,7 +672,7 @@ static void knob_turn(int k, int d)
     /* what it changes on the tape: a sound's TONE, WEIGHT, ATTACK, RELEASE that track printed again; the key, the scale,
      * the loop, the tempo every track (the loop laid out anew); the rest the play heads take as they go */
     if (ui.page == PG_TRACK && (k == 1 || k == 2)) print_soon(1u << ui.sel, 0);
-    if (ui.page == PG_TRACK2 && k < 2) print_soon(1u << ui.sel, 0);
+    if (ui.page == PG_TRACK2 && k < 3) print_soon(1u << ui.sel, 0);   /* (ATTACK, RELEASE, PLAYS: that track printed again) */
     if (ui.page == PG_SCALE && !(k == 3 && CLK_IN)) print_soon(0xFu, 1);
     if (kn->where == 2) { autosave_at = plat_ms() + AUTOSAVE_MS; settings_apply(); }
     else changed();
@@ -673,8 +690,7 @@ static void settings_apply(void)
         }
     }
     plat_usb_audio_full(set.usb_full & 1);
-    float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
-    for (int t = 0; t < NTRK; t++) TRK_C[t] = RGB((int)(TRK_RGB[t][0] * br), (int)(TRK_RGB[t][1] * br), (int)(TRK_RGB[t][2] * br));
+    colours_step(0.0f);
 }
 
 /* HOME: K1-K4 the tracks' levels; HOME held, their speeds */
@@ -836,7 +852,7 @@ static void vrings_step(int vis_h)
         g->cx = cx0 + mv * (9.0f * sine_c(t * 0.11f + WP[i][0]) + 1.5f * sine_c(t * 1.45f + WP[i][1]));
         g->cy = cy0 + mv * (7.0f * sine_c(t * 0.084f + WP[i][1]) + 1.5f * sine_c(t * 1.8f + WP[i][2]));
         g->wa = mv * 0.06f; g->wph = t * 0.37f + WP[i][2];
-        float bl = 0.5f * ag * (0.5f + 0.5f * sine_c(t * 0.2f + (float)i * 0.25f));
+        float bl = 0.35f * ag * (0.5f + 0.5f * sine_c(t * 0.2f + (float)i * 0.25f));
         g->col = mixc(i, (i + 1) % NTRK, bl, br);
         g->cut = eng.ui_ph[i];                   /* (a turn of the loop: clockwise as it plays forwards) */
     }
@@ -871,8 +887,9 @@ static uint32_t dot_h(int x, int y) { uint32_t h = (uint32_t)x * 73856093u ^ (ui
 static void draw_rings(int top, int h, int vh)
 {
     float ag = (float)set.cur.age * 0.01f, t = ui.t;
-    /* AGE: solid till ~30, then wearing into dots (all dots by ~70), the dots thinning as it goes on */
-    float wear = clamp01((ag - 0.3f) / 0.4f), solid = 1.0f - wear;
+    /* AGE: solid till ~45, then a texture of dots over the ring dimming under them (never below 40%: the rings stay
+     * rings, the owner's "AGE destroys the visuals too much"), a few dots worn away at the most */
+    float wear = clamp01((ag - 0.45f) / 0.55f), solid = 1.0f - 0.6f * wear;
     for (int y = top; y < top + h && y < vh; y++) {
         float fy = (float)y + 0.5f;
         for (int i = 0; i < NTRK; i++) {         /* outside in: each disc over the one outside it */
@@ -884,7 +901,7 @@ static void draw_rings(int top, int h, int vh)
     }
     if (wear > 0.0f) {                           /* the dots: a grid every 4 px, each the colour of the ring it's in, worn
                                                   * away (each its own threshold, drifting slowly: a shimmer) */
-        float rad = 2.6f - 1.2f * wear;
+        float rad = 2.6f - 0.5f * wear;
         for (int y = (top / 4) * 4 + 2; y < top + h && y < vh; y += 4) {
             for (int x = 2; x < 240; x += 4) {
                 int in = -1;
@@ -900,11 +917,48 @@ static void draw_rings(int top, int h, int vh)
                 if (in < 0) continue;
                 uint32_t hh = dot_h(x, y);
                 float th = 0.5f + 0.5f * sine_c((float)(hh & 1023u) * (1.0f / 1024.0f) + t * (0.05f + 0.08f * (float)(hh >> 10 & 255u) / 255.0f));
-                if (th < 0.45f * wear) continue;
+                if (th < 0.25f * wear) continue;
                 int rr = (int)(rad * (0.75f + 0.25f * th) + 0.5f);
                 cv_rect(x - rr / 2, y - rr / 2, rr > 0 ? rr : 1, rr > 0 ? rr : 1, vrings[in].col);
             }
         }
+    }
+    /* REC printing: a ring being printed winds on round from 12 o'clock as its record head writes it (as the opening
+     * does): the tape not yet written a dark shade of its colour, filled row by row (two cross products a pixel: which
+     * side of 12 o'clock and of the record head it lies), the record head a bright line */
+    for (int i = 0; i < NTRK; i++) {
+        float pr = eng.ui_rec[i];
+        if (pr < 0.0f || pr >= 1.0f) continue;
+        const VRing *g = &vrings[i];
+        uint16_t blank = dimc(g->col, 0.16f);
+        float ux = sine_c(pr), uy = -sine_c(pr + 0.25f);   /* the record head's direction (clockwise from 12, y down) */
+        int big = pr > 0.5f;                     /* written more than half: what's left a wedge under 180 degrees */
+        for (int y = top; y < top + h && y < vh; y++) {
+            float dy = (float)y + 0.5f - g->cy;
+            if (dy * dy >= g->ro * g->ro) continue;
+            float xo = fm_sqrtf(g->ro * g->ro - dy * dy), xi = dy * dy < g->ri * g->ri ? fm_sqrtf(g->ri * g->ri - dy * dy) : 0.0f;
+            for (int side = 0; side < 2; side++) {
+                int xa = (int)(side ? g->cx + xi : g->cx - xo), xb = (int)(side ? g->cx + xo : g->cx - xi);
+                if (xa < 0) xa = 0;
+                if (xb > 239) xb = 239;
+                int run = -1;
+                for (int x = xa; x <= xb + 1; x++) {
+                    int in = 0;
+                    if (x <= xb) {
+                        float dx = (float)x + 0.5f - g->cx;
+                        /* (V = 12 o'clock (0, -1), U the head; cross(a, b) > 0: b clockwise of a) */
+                        float cvp = dx, cpu = dx * uy - dy * ux, cup = ux * dy - uy * dx, cpv = -dx;
+                        in = big ? (cup >= 0.0f && cpv >= 0.0f) : !(cvp >= 0.0f && cpu >= 0.0f);
+                    }
+                    if (in && run < 0) run = x;
+                    else if (!in && run >= 0) { cv_rect(run, y, x - run, 1, blank); run = -1; }
+                }
+            }
+        }
+        float aa = pr - 0.25f, c = sine_c(aa + 0.25f), sn = sine_c(aa);
+        float ro = vring_edge(g, g->ro, aa, 1), ri = vring_edge(g, g->ri, aa, 0);
+        int xa = (int)(g->cx + ri * c), ya = (int)(g->cy + ri * sn), xb = (int)(g->cx + ro * c), yb = (int)(g->cy + ro * sn);
+        cv_line(xa, ya, xb, yb, C_WHITE); cv_line(xa + 1, ya, xb + 1, yb, C_WHITE);
     }
     /* the cuts: each ring's loop point, a thin black line across its own ribbon only */
     for (int i = 0; i < NTRK; i++) {
@@ -1037,7 +1091,7 @@ static void draw_panel_rows(int y0)
         cv_text(x + 10, y0 + 20, &FONT_M, v, pc);
     } else {
         static const char *const HINT[NPAGES] = { "", "SELECT CHOOSES THE TRACK", "SELECT CHOOSES THE TRACK", "EACH LOOP AT DRIFT 100, STEPS",
-            "THE TAPE: SPEED, DRIFT, WOBBLE, WEAR", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "" };
+            "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dimc(C_SUB, 0.8f));
     }
@@ -1159,6 +1213,7 @@ void app_frame(void)
         float dt = (float)(now - ui.last_view) / 1000.0f;
         if (dt > 0.2f) dt = 0.2f;
         ui.last_view = now; ui.t += dt;
+        colours_step(dt);
         draw_view();
     }
     if (save_pending && (gain_now < 0.004f || now - save_t > 250u)) { store_now(save_pending - 1); save_pending = 0; save_hold = 0; }
@@ -1184,6 +1239,8 @@ int app_expect(const char *what, int *got)
     if (!strcmp(what, "sameseed")) { *got = set.cur.seed == mark_p.seed; return 1; }
     if (!strcmp(what, "samephrases")) { *got = set.cur.ph_seed == mark_p.ph_seed && !memcmp(set.cur.ext + 60, mark_p.ext + 60, 4); return 1; }
     if (!strcmp(what, "samesounds")) { *got = !memcmp(set.cur.eng, mark_p.eng, sizeof mark_p.eng) && !memcmp(set.cur.tone, mark_p.tone, sizeof mark_p.tone) && set.cur.snd_seed == mark_p.snd_seed; return 1; }
+    if (!strcmp(what, "samepal")) { *got = set.cur.ext[EXT_PAL] == mark_p.ext[EXT_PAL]; return 1; }
+    if (!strncmp(what, "style", 5)) { *got = set.cur.ext[EXT_STYLE + (atoi(what + 5) & 3)]; return 1; }
     if (!strcmp(what, "samelengths")) { *got = !memcmp(set.cur.lfull, mark_p.lfull, sizeof mark_p.lfull); return 1; }
     if (!strcmp(what, "drifted")) { int k = 0; for (int i = 0; i < NTRK; i++) k += eng.T.len_steps[i] != eng.T.L0; *got = k; return 1; }
     if (!strcmp(what, "clockbpm")) { *got = (int)(eng.bpm + 0.5f); return 1; }

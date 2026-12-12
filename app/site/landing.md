@@ -15,13 +15,16 @@ wearing down. Made to sync with [After Images](https://TheGrizard.github.io/Afte
 
 - **Four tape loops:** a low soft kick (its first downbeat at the tape's start) or a low drone, a warm pad, a falling
   melody of a few simple notes, a simple bass line, each printed onto its own track of 16 kHz, 4-bit tape.
-- **REC prints:** four new loops from the next bar; held, new phrases; SEL held, one track anew; EDIT held, new
+- **Every REC different:** new sounds from a wide choice, new chords, new colours on the screen, and a way of playing
+  for each track (the kick four-on-the-floor or half-time, the pad still or pulsing, the melody falling, rising or
+  sparse, the bass a pedal or a walk...).
+- **REC prints:** four new loops from the next bar, the rings winding on as the tape is written; held, new phrases; SEL held, one track anew; EDIT held, new
   sounds; SEQ held, new drift lengths.
 - **Real tape:** each track's speed x2, x1, x1/2, x1/4 or reversed, the pitch moving with it; STOP winds the reels
   down, PLAY spins them up.
 - **DRIFT:** the loops stretched and shrunk apart, step by step, so the rhythm comes apart on the clock; back to 0,
   they realign at the bar.
-- **MOVEMENT and AGE:** wow, flutter and chorus; hiss, dropouts, a softening top, crosstalk, the old recording under
+- **SPEED, MOVEMENT and AGE:** the whole tape's speed through a stop into reverse; wow, flutter and chorus; hiss, dropouts, a softening top, crosstalk, the old recording under
   the new, glue.
 - **Balanced:** the four tracks pink-noise balanced after every print, the bass mono, a soft limiter.
 - **The recipe, not the audio:** sixteen saved patches, each printed again when loaded.

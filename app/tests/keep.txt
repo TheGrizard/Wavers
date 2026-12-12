@@ -5,7 +5,7 @@ tap REC
 wait 16000
 tap GLO
 wait 100
-turn K3 10
+turn K2 10
 wait 200
 expect move 50
 tap SAVE

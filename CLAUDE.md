@@ -54,7 +54,7 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
 - Keep the manual, README and site up to date with every feature.
 - Explain things in plain words; the owner is a musician, not a programmer.
 
-## The design as built (v0.1, December 2026)
+## The design as built (v0.1-v0.2, December 2026)
 
 - `app/dsp/tape.c`: four tracks of 16 kHz IMA ADPCM, 64-sample blocks of 35 bytes, each with its first sample and step
   (independent: any direction, any speed), a 4-block decode cache per track, Hermite reads. The tape is every byte of
@@ -89,6 +89,20 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   Expectation Reality's `drums.c` (808/THUD/TAPE, renamed DRUM_* beside After Images' engines, behind `kick.c`).
 - The browser emulator (the site's) compiles app.c into one file with base/web/emu/emu_web.c: no file-scope name of
   ours may meet one of its (v0.1's `ring_r` did; the site failed). tests/run_tests.sh checks it with clang.
+- MACROS (GLO): K1-K4 SPEED (the owner renamed MOOD), MOVEMENT, AGE, DRIFT (DRIFT on the right, as the siblings'
+  MOOD, ACTIVITY, EVOLVE, DRIFT); CC 20-23 the same order. The Patch field is still `mood`.
+- v0.2 (the owner: "all coming out sounding quite similar"): wider sound families per role, each sound's WEIRD and
+  sweep dealt; how each track plays (`EXT_STYLE`: kick 1 AND 3 / FOUR / HALF TIME / HEARTBEAT / DOTTED; drone ROOT
+  FIFTH / OCTAVES / LOW AND HIGH / FOLLOWS; pad HELD / STILL / PULSE / ARPEGGIO / SWELLS; melody FALL / RISE / SPARSE /
+  ARPEGGIO / MOTIF / WANDER; bass ROOT FIFTH / PEDAL / PULSE / WALK / SYNCOPATED / SPARSE), TRACK 2's PLAYS knob; 8 more
+  chord progressions (`EXT_PROG`), the melody's octave (`EXT_MOCT`), 58-96 BPM. All in `Patch.ext`, zero meaning
+  v0.1's: a v0.1 patch makes the same notes and sounds (checked on 200 random patches against v0.1's patch.c).
+- The screen's colours: `WV_PALETTES` (10; 0 the owner's sketch), a new one each REC (`EXT_PAL`), crossfaded as the
+  new print's synth starts. A print winds its rings on from 12 o'clock behind a white record-head line (`ui_rec`).
+  AGE's dots (the owner: "destroys the visuals too much"): from AGE 45, the solid dimming to no less than 40%, a
+  quarter of the dots worn at most.
+- A track silent at a print's start (its first note later) still moves its head (v0.1 froze it: the melody was late
+  through the first pass, then spliced into place).
 - `app/app.c`: Bubble Gardens' app made over. Settings v1 (`SET_MAGIC` "WAV1"), 16 saved patches, history of 12.
 - Measured (callgrind on tools/render, MOVEMENT and AGE 100): playing ~34 M instructions a second; printing adds
   ~58 M (the synth) and ~27 M (the record heads) for one pass, split over the two cores. Device % unmeasured yet.
