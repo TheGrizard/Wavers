@@ -172,5 +172,11 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   `patch_roll_fx` (sends, REVERB 15-49, SIZE 20-90, ECHO 10-60, TIME), nothing printed. v0.5's device build: free
   281,540 B, the tape 273,348 B (host `tape_ram` 273,300, render KB 267). SCATTER (`FX_SCATTER`) stays in the engine,
   on no key.
+- v0.6.1: the crash at every start (the owner's photo: SAFE MODE, PC 0201CF8C = `tape_mix` + 2, its prologue): the
+  render runs in the audio interrupt (`fm1_alnk0_irq`), on the interrupts' stack (~7.9 KB, the most `irq_stack`
+  allows). v0.5 put 3 KB more of buffers on it (the keys' sends) beside the keys' 4 KB: it overflowed as `tape_mix`
+  began. Now the keys' tracks use `pbuf` (free once the tracks are printed), the sends and `tape_mix`'s `hl`/`hr`
+  are static. Rule: no block-sized arrays as locals on the audio path; check with `stack_check = true` (a debug branch's
+  CI run: the JieLi toolchain isn't reachable here) and name a crash's PC with `nm` on the CI's ELF.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

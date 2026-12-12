@@ -512,7 +512,8 @@ void tape_mix(Tape *T, float *L, float *R, int n)
     float cg0 = T->comp_g, cg1 = 1.0f;
     if (glue > 0.01f && T->comp_env > 0.18f) cg1 = fm_powf(0.18f / T->comp_env, 0.5f * glue);
     float dcg = (cg1 - cg0) * inv_m; T->comp_g = cg1;
-    float hl[HBLK], hr[HBLK], lv = 0, e_dry = 0, e_wet = 0;
+    static float hl[HBLK], hr[HBLK];             /* (static: not on the audio interrupt's small stack) */
+    float lv = 0, e_dry = 0, e_wet = 0;
     float srv[NTRK], sec[NTRK], rv0 = T->rv_now, ec0 = T->ec_now, dy0 = T->dry_now;
     T->rv_now += (T->rv_amt - T->rv_now) * 0.05f; T->ec_now += (T->ec_amt - T->ec_now) * 0.05f;   /* (glided a block at a time,) */
     T->dry_now += (T->rv_dry - T->dry_now) * 0.05f;

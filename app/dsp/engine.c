@@ -429,7 +429,10 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
         } else for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on && e->kv_trk[i] == t && e->kv[i].note == note && e->kv[i].hold > 0.0f) voice_release(&e->kv[i]);
     }
     {
-        float kb[NTRK][BLKN], kl[BLK], kr[BLK];
+        /* (v0.6.1: the render runs in the audio interrupt, on its ~7.9 KB stack: v0.5's 7 KB of buffers here overflowed
+         * it as tape_mix began, a crash at every start. The keys' tracks in the print's buffers, free by now; the sends
+         * static) */
+        float (*kb)[BLKN] = e->pbuf, kl[BLK], kr[BLK];
         int any[NTRK] = { 0 };
         for (int k = 0; k < n; k += BLK) {
             for (int i = 0; i < KEY_POLY; i++) {
@@ -451,7 +454,7 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
         /* each track's notes at its level and pan (muted with it), and (v0.5) into the reverb and the echo by its sends:
          * gathered here, taken down to the tracks' rate ([1 3 3 1]/8 a pair: the space keeps under 4 kHz anyway) for
          * the next block's mix */
-        float sl[BLKN], sr[BLKN], se[BLKN]; int sends = 0;
+        static float sl[BLKN], sr[BLKN], se[BLKN]; int sends = 0;
         for (int t = 0; t < NTRK; t++) {
             float pg = ((float)((int)e->p->pan[t] - 50) * 0.02f + 1.0f) * 0.125f, g = 0.55f * u(e->p->level[t]) * T->mute_now[t];
             float gl = g * sine_c(0.25f + pg), gr = g * sine_c(pg), dl = (gl - e->kgl[t]) / (float)n, dr = (gr - e->kgr[t]) / (float)n;
