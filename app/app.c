@@ -1023,12 +1023,13 @@ static void draw_rings(int top, int h, int vh)
         /* (v0.5, the owner's: "too extreme ... it doesn't move, maybe make it blur and look more faded") the rings blur
          * and fade like an old print: their edges soft, their colours paler and dimmer, worn patches lighter and darker
          * that travel round with each loop as it plays (the wear is on the tape), no holes */
-        float s = 1.0f + 6.0f * ag * ag, rag = 0.5f + 2.0f * ag * ag, wear = 0.36f * ag;
+        /* (v0.5b, the owner's: "just make it go blurry and blend everything together": no wear, no breakup) */
+        float s = 1.0f + 16.0f * ag * ag, rag = 0.0f, wear = 0.0f;
         float cr[NTRK][3], rc[NTRK], rs[NTRK];
         for (int i = 0; i < NTRK; i++) {
             rc[i] = sine_c(0.25f - vrings[i].cut); rs[i] = sine_c(-vrings[i].cut);   /* (turning back by the loop's place) */
             uint16_t c = vrings[i].col; float v[3] = { (float)(c >> 11 & 31u) * 8.22f, (float)(c >> 5 & 63u) * 4.05f, (float)(c & 31u) * 8.22f };
-            float grey = (v[0] + v[1] + v[2]) * (1.0f / 3.0f), sat = 1.0f - 0.55f * ag, dim = 1.0f - 0.28f * ag;
+            float grey = (v[0] + v[1] + v[2]) * (1.0f / 3.0f), sat = 1.0f, dim = 1.0f;
             for (int k = 0; k < 3; k++) cr[i][k] = (grey + (v[k] - grey) * sat) * dim;   /* (faded: paler and dimmer) */
         }
         /* the colour worked out every 2 px (a grid), each pixel eased between its four corners: smooth, never blocks */
@@ -1056,7 +1057,7 @@ static void draw_rings(int top, int h, int vh)
                         float dx = fx - g->cx, dy = fy - g->cy, d = fm_sqrtf(dx * dx + dy * dy), an = cheap_ang(dx, dy);
                         if (d > g->ro * (1.0f + g->wa) + s + rag) continue;
                         /* the wear, fixed to the tape: the noise turned with the ring's loop point, so it goes round */
-                        float n = wnoise((dx * rc[i] - dy * rs[i]) * 0.07f + (float)i * 9.0f, (dx * rs[i] + dy * rc[i]) * 0.07f);
+                        float n = wear > 0.0f ? wnoise((dx * rc[i] - dy * rs[i]) * 0.07f + (float)i * 9.0f, (dx * rs[i] + dy * rc[i]) * 0.07f) : 0.5f;
                         float cov = clamp01((vring_edge(g, g->ro, an, 1) - d - (n - 0.5f) * 2.0f * rag) / s + 0.5f);
                         if (cov <= 0.0f) continue;
                         float sh = 1.0f - wear * (1.0f - n) * 1.4f;   /* (the worn patches: down to ~50% at the most) */

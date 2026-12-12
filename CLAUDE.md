@@ -154,8 +154,8 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   0.00018), the head's place set as if never moved and spliced once there. WOBBLE/WEAR/SCATTER `fx_env`: up in ~0.1 s,
   down over a bar. SPEED fully left -x2 (25-50 as before; -2 in the quantised set). The kick 3 dB over the balance
   (`Tape.lift_db`). AGE's sound: the top `1 - (0.45 a^2 + 0.47 a^4) DULL`, down to 500 Hz; hiss `0.0007 a^2 + 0.0026
-  a^4`. AGE's look: faded (paler, dimmer), soft edges, wear noise turned with each loop, a 2 px grid eased per pixel; no
-  holes. Track pages: four track blobs by the name, no page dots.
+  a^4`. AGE's look (v0.5b, the owner's: "just blurry, blend everything together"): only the edges' softness, 1 + 16
+  AGE^2 px, on a 2 px grid eased per pixel; no fading, no wear, no holes (`wear`, `rag` 0, `wnoise` unused then). Track pages: four track blobs by the name, no page dots.
 - The tape's grain (v0.5, the owner's "faint crunchy aliasing"): each ADPCM block had started afresh at its exact first
   sample, the error jumping back every 64 samples: a 250 Hz buzz and sidebands on every bright sound (a 3.3 kHz tone:
   -4.8 dB of junk). Now the encoder carries its value and step block to block (`rpred`/`rstep`, the fold its own

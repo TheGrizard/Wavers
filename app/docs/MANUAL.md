@@ -107,8 +107,8 @@ faster or slower with the speed. At DRIFT 0 the four cuts line up into one strai
 
 - **DRIFT** changes each ring's width with its loop's length, and the cuts slip apart.
 - **MOVEMENT** makes the rings wander off centre and their edges waver until they overlap.
-- **AGE** fades the rings like an old print: as it goes up their edges blur into each other, their colours grow paler
-  and dimmer, and worn patches, lighter and darker, travel round with each loop as it plays (the wear is on the tape).
+- **AGE** blurs the rings: as it goes up their edges soften and their colours blend into each other, until at the top
+  the four run together in one soft glow.
 
 Each REC deals **new colours**, four clearly different ones each time (your sketch's pink, red, yellow and blue are the first set), and the screen moves to them
 as the new tape starts printing. While a print runs, each ring being printed **winds on round from 12 o'clock**
