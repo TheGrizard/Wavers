@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # REC: four new loops printed from the next bar; held, new phrases on the same sounds; SEL held + REC the chosen track
-# alone; EDIT held + REC new sounds on the same phrases (the page not changed); SEQ held + REC new DRIFT lengths, nothing
-# printed; HOME held + OCT- back through what REC replaced
+# alone, EDIT held + REC the same (v0.6; the page not changed); FX held + REC new sends, reverb and echo, nothing
+# printed; SEQ held + REC new DRIFT lengths, nothing printed; HOME held + OCT- back through what REC replaced
 wav rec.wav
 wait 10500
 expect printed 1
@@ -69,10 +69,19 @@ release EDIT
 wait 300
 expect page 0
 expect samesounds 0
-expect samephrases 1
+expect samephrases 0
 wait 16000
 expect printed 5
+expect prints 5
 expect markall 0
+press FX
+tap REC
+release FX
+wait 300
+expect page 0
+expect ext40 >15
+expect ext40 <51
+expect pstate 0
 expect prints 5
 press SEQ
 tap REC

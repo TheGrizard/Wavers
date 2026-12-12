@@ -9,13 +9,25 @@ static float wrapf(float x, float m) { float k = x - m * fm_floorf(x / m); retur
 /* MOOD: the whole tape's speed. 12 o'clock x1; right, up to x2; left, down through x1/2 and x1/4 to a stop at a quarter
  * and on into reverse, -x1 at the end. Following or leading a clock it steps through the clock's own divisions (no
  * stop); on its own clock (INT) a smooth sweep */
-float mood_speed(int mood, int quant)
+float mood_speed(int mood, int quant, int mode)
 {
     /* (v0.5, the owner's: fully left -x2, as fully right is x2; 25 to 50 as it was, so saved patches there sound the same) */
     float s;
     if (mood >= 50) s = fm_exp2f((float)(mood - 50) * 0.02f);
     else if (mood >= 25) s = 1.0f - (float)(50 - mood) * 0.04f;
     else { float k = (float)(25 - mood) * 0.04f; s = -2.0f * k * fm_sqrtf(k); }
+    if (mode == 1) {                             /* NOTES (v0.6, the owner's: in tune to play along): whole semitones */
+        float a = fm_fabsf(s);
+        if (a < 0.06f) return 0.0f;
+        float st = fm_floorf(12.0f * fm_log2f(a) + 0.5f);
+        return (s < 0 ? -1.0f : 1.0f) * fm_exp2f(st * (1.0f / 12.0f));
+    }
+    if (mode == 2) {                             /* OCTAVES: x2, x1, x1/2, x1/4 and reversed */
+        float a = fm_fabsf(s);
+        if (a < 0.125f) return 0.0f;
+        float o = fm_floorf(fm_log2f(a) + 0.5f);
+        return (s < 0 ? -1.0f : 1.0f) * fm_exp2f(o);
+    }
     if (quant) {
         static const float Q[8] = { -2.0f, -1.0f, -0.5f, -0.25f, 0.25f, 0.5f, 1.0f, 2.0f };
         float best = 1.0f, bd = 99.0f;
@@ -75,6 +87,8 @@ int engine_speed_now(const Engine *e, int trk)
     return i < 0 ? 0 : i >= NUM_SPEEDS ? NUM_SPEEDS - 1 : i;
 }
 
+void engine_freeze(Engine *e) { e->frz_req = 1; }
+
 void engine_all_off(Engine *e)
 {
     for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on) voice_release(&e->kv[i]);
@@ -97,6 +111,8 @@ static void print_synth_start(Engine *e, float synth_at, int n)
         e->pv_last[t] = -1; e->poff[t] = 0; e->pret[t] = 0;   /* (a speed key's step: gone with the new print) */
         e->T.t[t].pre = t == TR_KICK && !e->rc.drone ? 1.0f : 2.2f;   /* (into the tape: After Images' voices ~ -20 dBFS) */
     }
+    for (int t = 0; t < NTRK; t++) if (e->pmask >> t & 1u) tape_freeze(&e->T, t, 0);   /* (a print: not frozen) */
+    if (e->pmask == 0xFu) { e->frozen = 0; e->frz_rel = 0; }
     e->T.lift_db[TR_KICK] = e->rc.drone ? 0.0f : 3.0f;   /* (the owner's: the kicks too soft under the balance) */
     print_begin(&e->T, e->pmask, 0.22f * u(e->pp.age) * u(patch_char(&e->pp, EXT_BLEED, 50)) * 2.0f, relayout);
     e->psmp = -(int32_t)((synth_at - e->step) * (float)e->pstep_s * SR);
@@ -263,12 +279,18 @@ void engine_block_begin(Engine *e, int n)
             T->snd_ec[i] = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i]));
         }
     }
-    for (int i = 0; i < NTRK; i++) T->mute[i] = (float)(p->ext[EXT_MUTE] >> i & 1u);
+    if (e->frz_req) {                            /* FREEZE pressed: held at once; pressed again, let go at the loop's start */
+        e->frz_req = 0;
+        if (!e->frozen) { e->frozen = 1; e->frz_rel = 0; for (int i = 0; i < NTRK; i++) if (!T->t[i].locked) tape_freeze(T, i, 1); }
+        else e->frz_rel = !e->frz_rel;           /* (pressed a third time before then: stays) */
+    }
+    /* the kick (not a drone) out while frozen: a drone has no beat */
+    for (int i = 0; i < NTRK; i++) T->mute[i] = (float)((p->ext[EXT_MUTE] >> i & 1u) | (e->frozen && i == TR_KICK && !p->drone));
     /* what DRIFT does (FX's DRIFT DOES): 0 the loops' lengths (v0.3's), 100 each track's level and pan wandering apart,
      * 12 o'clock both */
     int does = patch_char(p, EXT_DDOES, 0);
     float d_len = T->drift * fm_minf((float)(100 - does) * 0.02f, 1.0f), d_lp = T->drift * fm_minf((float)does * 0.02f, 1.0f);
-    e->mood_spd = mood_speed(p->mood, e->quant);
+    e->mood_spd = mood_speed(p->mood, e->quant, p->ext[EXT_SPDQ] % 3);
     for (int i = 0; i < NTRK; i++) {
         int si = engine_speed_now(e, i);
         float s = SPEED_VAL[si] * e->mood_spd;
@@ -341,6 +363,10 @@ void engine_block_begin(Engine *e, int n)
         else e->tp[i] = wrapf(e->tp[i] + 0.0f, (float)T->len_steps[i]);
         /* a speed key's step: back at the loop's start (the shared loop, as at x1) a bar or more on */
         e->pel[i] += dsteps;
+        if (e->frozen && e->frz_rel && looped && i == 0) {   /* FREEZE let go: at the loop's start, every head back in time */
+            e->frozen = 0; e->frz_rel = 0;
+            for (int k = 0; k < NTRK; k++) { tape_freeze(T, k, 0); e->resync[k] = 1; }
+        }
         if (e->poff[i] && e->pel[i] >= 16.0f && e->playing && looped) {
             e->poff[i] = 0; e->pret[i] = 1; e->resync[i] = 1;
             e->tp[i] = wrapf(mpos, (float)T->len_steps[i]);   /* (its place as if never moved: in phase with the loop again) */
@@ -349,7 +375,7 @@ void engine_block_begin(Engine *e, int n)
     for (int i = 0; i < NTRK; i++) {
         Track *t = &T->t[i];
         if (t->locked || !e->playing) continue;
-        int held = (fx >> i & 1u) || (fx >> (4 + i) & 1u) || (fx & FX_STOP);
+        int held = (fx >> i & 1u) || (fx >> (4 + i) & 1u) || (fx & FX_STOP) || T->t[i].frz;
         if (held) { t->corr = 0; continue; }     /* (an effect held: the head goes its own way) */
         if (e->resync[i]) {                      /* let go: once the reel's back up to speed, spliced to where the clock is */
             float want = T->spd[i] * T->ratio, lim = 0.06f * fm_maxf(fm_fabsf(want), 0.25f);

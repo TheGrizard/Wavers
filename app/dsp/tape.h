@@ -41,6 +41,7 @@ typedef struct {
     TCache c[NCACHE]; int cn, clast;
     Head h, gh;                          /* the head, and a ghost fading out after a splice */
     float corr;                          /* the clock's nudge on the speed, this block (staying locked) */
+    int frz; int32_t frz_a; float frz_run; uint32_t frz_rng;   /* FREEZE (v0.6): held round frz_a, a drone; how far since */
     float mv;                            /* MOVEMENT as it glides (a WOBBLE key jumps it: the read point mustn't)
                                           */
     float glide;                         /* how quickly its reel takes a new speed (a sample's share): 0.0022 ~20 ms; STOP's brake slower */
@@ -124,6 +125,7 @@ void tape_mix(Tape *T, float *L, float *R, int n);
 void tape_set_len(Tape *T, int i, int steps);
 void tape_steer(Tape *T, int i, float want_steps, int m);
 int tape_jump(Tape *T, int i, float at_steps);          /* 1: spliced (0: a crossfade under way, try again) */           /* a splice to there (realigning) */
+void tape_freeze(Tape *T, int i, int on);                  /* FREEZE: the head held round where it is (a drone), or let go */
 void tape_start(Tape *T, int i, int32_t wait);             /* its head at the tape's start after wait HR samples (a print's downbeat) */
 float tape_pos_steps(const Tape *T, int i);              /* where its head is, steps into its loop */
 #endif

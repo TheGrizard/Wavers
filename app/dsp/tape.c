@@ -120,16 +120,28 @@ static inline void head_move(Head *h, float inc)
 /* a splice: the head as it was keeps going and fades out while the new one fades in (equal power, 40 ms). One at a
  * time: the next waits till this one is done */
 #define SPLICE_N ((int32_t)(0.04f * HR))
-static int splice(Track *t, int32_t ip, float fp, int32_t len)
+static int splice_n(Track *t, int32_t ip, float fp, int32_t len, int32_t n)
 {
     if (t->gh.on || t->h.left > 0) return 0;
     t->gh = t->h; t->gh.on = 1;
-    t->gh.g = 1.0f; t->gh.gd = -1.0f / (float)SPLICE_N; t->gh.left = SPLICE_N;
+    t->gh.g = 1.0f; t->gh.gd = -1.0f / (float)n; t->gh.left = n;
     while (ip >= len) ip -= len;
     while (ip < 0) ip += len;
     t->h.ip = ip; t->h.fp = fp; t->h.len = len;
-    t->h.g = 0.0f; t->h.gd = 1.0f / (float)SPLICE_N; t->h.left = SPLICE_N;
+    t->h.g = 0.0f; t->h.gd = 1.0f / (float)n; t->h.left = n;
     return 1;
+}
+static int splice(Track *t, int32_t ip, float fp, int32_t len) { return splice_n(t, ip, fp, len, SPLICE_N); }
+
+/* FREEZE (v0.6, the owner's: "latching into a drone"): each head kept on the half second of tape it was at, going back
+ * to (near) its start each time it has run that far, through a long, slow crossfade: the sound held as a drone */
+#define FRZ_W (0.45f * TAPE_SR)                  /* (the tape it holds, at x1) */
+#define FRZ_X ((int32_t)(0.16f * HR))            /* (each return's crossfade) */
+void tape_freeze(Tape *T, int i, int on)
+{
+    Track *t = &T->t[i];
+    if (on && !t->frz) { t->frz_a = t->h.ip; t->frz_run = 0; t->frz_rng = 0x9E3779B9u * (uint32_t)(i + 1); }
+    t->frz = on;
 }
 
 void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
@@ -440,6 +452,18 @@ void tape_track(Tape *T, int i, int m)
         t->mv += (mv_t - t->mv) * 0.0005f;       /* (~90 ms) */
         float d = 0.0f;
         if (t->mv > 1e-4f) d = (t->wow_v * 0.0045f * t->mv * t->mv * T->k_wow + sine_c(t->fl_ph) * 0.00028f * t->mv * T->k_flutter) * (float)TAPE_SR * sp;
+        if (t->frz) {                            /* frozen: back to near where it froze each time it has run its half second
+                                                    (before this sample's reads: spliced after them, the old head counted twice) */
+            t->frz_run += fm_fabsf(t->h.spd * inc);
+            if (t->frz_run >= FRZ_W && splice_n(t, t->frz_a, 0.0f, t->h.len, FRZ_X)) {
+                t->frz_rng = t->frz_rng * 1664525u + 1013904223u;
+                int32_t jit = (int32_t)((float)(t->frz_rng >> 20) * (1.0f / 4096.0f) * 0.12f * FRZ_W);
+                t->h.ip = t->frz_a + (t->h.spd >= 0.0f ? -jit : jit);   /* (a little before or after: never the same loop twice) */
+                while (t->h.ip < 0) t->h.ip += t->h.len;
+                while (t->h.ip >= t->h.len) t->h.ip -= t->h.len;
+                t->frz_run = 0;
+            }
+        }
         float x = head_read(t, &t->h, d);
         if (t->h.left > 0) { x *= sine_c(t->h.g * 0.25f); t->h.g += t->h.gd; t->h.left--; }
         head_move(&t->h, t->h.spd * inc);

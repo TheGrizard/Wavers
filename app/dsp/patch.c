@@ -163,6 +163,18 @@ void patch_roll_phrases(Patch *p, uint32_t seed)
     for (int t = 0; t < NTRK; t++) patch_send_deal(p, t, rng_u32(&g));
 }
 
+/* FX + REC (v0.6, the owner's): the space dealt anew: each track's sends, the reverb's mix (under 50) and size, the echo's
+ * level and time; nothing printed */
+void patch_roll_fx(Patch *p, uint32_t seed)
+{
+    Rng g; rng_seed(&g, seed ^ 0xF00Du);
+    for (int t = 0; t < NTRK; t++) patch_send_deal(p, t, rng_u32(&g));
+    patch_char_set(p, EXT_REVERB, 15 + rng_int(&g, 35));
+    patch_char_set(p, EXT_SIZE, 20 + rng_int(&g, 71));
+    patch_char_set(p, EXT_ECHO, 10 + rng_int(&g, 51));
+    patch_char_set(p, EXT_ETIME, 1 + rng_int(&g, NUM_ETIMES - 1));
+}
+
 void patch_send_deal(Patch *p, int t, uint32_t r)
 {
     Rng g; rng_seed(&g, r ^ 0x5EEDu);

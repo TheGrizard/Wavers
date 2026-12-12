@@ -66,6 +66,7 @@ struct Engine {
     /* the performance (v0.5, the owner's: "drift back to unity to align with the loop so they fade out"): the speed
      * keys' steps on top of each track's own speed, back to it at the first loop point a bar or more after the last
      * press, the reel easing there; the macro keys' strengths, fading over a bar once let go */
+    volatile int frz_req; int frozen, frz_rel;   /* FREEZE (v0.6): a key's press asked; held now; let go at the loop's start */
     volatile int8_t poff[NTRK]; float pel[NTRK], mpos; uint8_t pret[NTRK]; float fx_env[4];
     /* the keys: the chosen track's sound in the scale */
     Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next; float kd_prev[3];
@@ -85,11 +86,12 @@ float engine_fit_s(const Engine *e);     /* the seconds of tape a track has */
 void engine_print(Engine *e, uint32_t mask, int relayout);
 void engine_key(Engine *e, int on, int trk, int note, int vel);
 void engine_perf_speed(Engine *e, int trk, int dir);   /* a speed key: one step down (-1) or up (+1), for a while */
-int engine_speed_now(const Engine *e, int trk);         /* a track's speed with the keys' steps (SPEED_VAL's index) */   /* the FM-1's keys (the UI loop): a note on a track's sound */
+void engine_freeze(Engine *e);                          /* the FREEZE key: held on, or (pressed again) let go at the loop's start */
+int engine_speed_now(const Engine *e, int trk);         /* a track's speed with the keys' steps (SPEED_VAL's index) */
 void engine_block_begin(Engine *e, int n);
 void engine_block_track(Engine *e, int i, int n);
 void engine_block_mix(Engine *e, float *L, float *R, int n);
 void engine_all_off(Engine *e);
-float mood_speed(int mood, int quant);
+float mood_speed(int mood, int quant, int mode);   /* mode: 0 free (clock-friendly steps when a clock's followed or led), 1 semitones, 2 octaves */
 extern void (*wv_print_hook)(int t, float *buf, int n, int32_t at, int32_t loop_end);   /* (tools/render's torture test: sines in place of the synth) */
 #endif

@@ -163,5 +163,14 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   6.9), the play heads' top a 4-pole Butterworth at 0.31 x 16 kHz x speed, and the space's sends low-passed at 3.8 kHz
   before its half rate (aliasing there was audible). A lookahead encoder was tried: +0.3 dB once the blocks joined,
   not kept.
+- v0.6 (the owner's): SPEED's STEPS (`EXT_SPDQ` 44: 0 FREE as before, 1 NOTES semitones, 2 OCTAVES; `mood_speed(mood,
+  quant, mode)`), on GLO's third page (`PG_TUNE`: STEPS, SPEED). FREEZE in SCATTER's key place (latching:
+  `engine_freeze`, `frozen`/`frz_rel`; `tape_freeze`: each head round `frz_a`, 0.45 s of tape, returned by a 160 ms
+  splice (`splice_n`) jittered by up to 12%; the kick (not drone) muted while frozen; not steered; pressed again, let go
+  at the shared loop's start with every head resynced). The freeze's splice is done before the sample's reads (after
+  them it counted the old head twice: +23 dB clicks). EDIT + REC the chosen track (as SEL + REC); FX + REC
+  `patch_roll_fx` (sends, REVERB 15-49, SIZE 20-90, ECHO 10-60, TIME), nothing printed. v0.5's device build: free
+  281,540 B, the tape 273,348 B (host `tape_ram` 273,300, render KB 267). SCATTER (`FX_SCATTER`) stays in the engine,
+  on no key.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

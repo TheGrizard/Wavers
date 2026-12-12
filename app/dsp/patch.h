@@ -62,12 +62,14 @@ typedef struct {
 #define EXT_ECHO 42                      /* the echo's level and repeats (30) */
 #define EXT_ETIME 43                     /* the echo's time: ECHO_STEPS[] (2: a dotted eighth) */
 #define NUM_ETIMES 5
+#define EXT_SPDQ 44                      /* SPEED's steps (v0.6): 0 FREE (v0.5's), 1 NOTES (semitones), 2 OCTAVES */
 extern const uint8_t ECHO_STEPS[NUM_ETIMES];
 extern const char *const ECHO_NAME[NUM_ETIMES];
 extern const uint8_t SEND_DEF[2][4];     /* the sends a patch without them has: [0] reverb, [1] echo; by track */
 static inline int patch_char(const Patch *p, int idx, int dflt) { return p->ext[idx] ? p->ext[idx] - 1 : dflt; }
 static inline void patch_char_set(Patch *p, int idx, int v) { p->ext[idx] = (uint8_t)(v + 1); }
-void patch_send_deal(Patch *p, int t, uint32_t r);   /* a track's reverb and echo sends, dealt */
+void patch_send_deal(Patch *p, int t, uint32_t r);
+void patch_roll_fx(Patch *p, uint32_t seed);          /* FX + REC: the sends, reverb and echo dealt anew */   /* a track's reverb and echo sends, dealt */
 #define EXT_SALT 60                      /* [4] each track's phrase salt (SEL + REC) */
 #define WV_NPAL 10
 extern const uint8_t WV_PALETTES[WV_NPAL][4][3];

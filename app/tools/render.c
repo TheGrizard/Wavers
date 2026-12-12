@@ -39,7 +39,7 @@ int main(int argc, char **argv)
     const char *sc = argv[1];
     dsp_init();
     patch_default(&pat);
-    float fit = (float)(envi("KB", 271) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
+    float fit = (float)(envi("KB", 267) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
     if (getenv("SEED")) patch_roll(&pat, (uint32_t)strtoul(getenv("SEED"), 0, 0), 1, 1, fit);
     if (getenv("DRONE")) pat.drone = (uint8_t)envi("DRONE", 0);
     if (getenv("BPM")) pat.tempo = (uint8_t)(envi("BPM", 80) - 40);
@@ -54,7 +54,7 @@ int main(int argc, char **argv)
     if (getenv("SINEMUL")) sine_mul = (float)atof(getenv("SINEMUL"));
     if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }
     if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;
-    engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 271) * 1024u);
+    engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 267) * 1024u);
     char nm[32]; patch_name(pat.seed, nm);
     fprintf(stderr, "%s: %s %s, %d BPM, %d bars; %s, pad %s, melody %s, bass %s; %.2f s of tape a track\n", nm,
             (const char *[]){ "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }[pat.key], SCALES[pat.scale].name,
@@ -96,12 +96,14 @@ int main(int argc, char **argv)
                         ENGINE_NAME[pat.eng[1]], style_name(1, 0, pat.ext[EXT_STYLE + 1]), ENGINE_NAME[pat.eng[2]], style_name(2, 0, pat.ext[EXT_STYLE + 2]),
                         ENGINE_NAME[pat.eng[3]], style_name(3, 0, pat.ext[EXT_STYLE + 3])); }
         } else if (!strcmp(sc, "perform")) {     /* the black keys (v0.5): speed steps pressed, each drifting back at the
-                                                  * loop's start; WOBBLE, WEAR, SCATTER held, fading over a bar */
+                                                  * loop's start; WOBBLE, WEAR held, fading over a bar; FREEZE */
             static const struct { float at; int trk, dir; } S[] = { { 12, 2, -1 }, { 12.4f, 2, -1 }, { 16, 3, 1 }, { 20, 1, -1 },
                 { 20.3f, 1, -1 }, { 20.6f, 1, -1 }, { 21, 1, -1 }, { 26, 0, 1 }, { 30, 3, -1 }, { 30.3f, 3, -1 }, { 30.6f, 3, -1 } };
             static unsigned next;
             while (next < sizeof S / sizeof S[0] && t >= (double)S[next].at) { engine_perf_speed(&eng, S[next].trk, S[next].dir); next++; }
-            static const struct { float at, len; uint32_t fx; } P[] = { { 38, 4, FX_WOBBLE }, { 46, 4, FX_WEAR }, { 54, 5, FX_SCATTER } };
+            static const struct { float at, len; uint32_t fx; } P[] = { { 38, 4, FX_WOBBLE }, { 46, 4, FX_WEAR } };
+            static int fz;   /* FREEZE pressed at 54 s, pressed again at 60 s (let go at the loop's start) */
+            if ((fz == 0 && t >= 54) || (fz == 1 && t >= 60)) { engine_freeze(&eng); fz++; }
             uint32_t fx = 0;
             for (unsigned q = 0; q < sizeof P / sizeof P[0]; q++) if (t >= (double)P[q].at && t < (double)(P[q].at + P[q].len)) fx |= P[q].fx;
             eng.fx = fx;

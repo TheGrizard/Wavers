@@ -103,3 +103,20 @@ expect keyson2 0
 key w0 up
 wait 300
 expect keyson3 0
+tap GLO
+tap GLO
+tap GLO
+expect page 15
+turn K1 1
+expect ext44 1
+turn K2 5
+wait 100
+expect moodspd 1059
+turn K2 5
+wait 100
+expect moodspd 1122
+turn K1 1
+expect ext44 2
+wait 100
+expect moodspd 1000
+shot speed_steps.png

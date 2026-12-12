@@ -39,7 +39,8 @@ stays on the beat.
 | REC | four new loops, printed from the next bar line |
 | REC held (about a second) | new phrases on the same sounds |
 | SEL held + REC | the chosen track alone: a new sound and a new phrase |
-| EDIT held + REC | new sounds playing the same phrases |
+| EDIT held + REC | the chosen track alone, the same as SEL held + REC |
+| FX held + REC | new effects: each track's reverb and echo sends, the reverb's mix and size, the echo's level and time (nothing printed) |
 | SEQ held + REC | new DRIFT lengths (nothing printed) |
 | HOME held + OCT- / OCT+ | back and forward through what REC replaced |
 | SEL, SELECT | the chosen track (the TRACK pages) |
@@ -49,9 +50,9 @@ stays on the beat.
 | PLAY | stop (the tape winds down) / start (it spins up) |
 | OCT- / OCT+ | the white keys' octave |
 | white keys | the chosen track's sound (SEL) in the scale |
-| black keys | each track's speed down / up a step per press (on into reverse); then WOBBLE, WEAR, SCATTER held, as hard as you strike them |
+| black keys | each track's speed down / up a step per press (on into reverse); then WOBBLE and WEAR held, as hard as you strike them; FREEZE pressed on, pressed again off at the loop's start |
 | EDIT, SEQ, GLO, FX, LFO, ARP | the pages (pressed again: the next of its pages) |
-| GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT |
+| GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT (GLO again: SCALE; a third time: SPEED's STEPS) |
 | FX K1-K4 | REVERB: each track's send; FX again, ECHO: each track's send; a third time, SPACE: REVERB, SIZE, ECHO, TIME |
 | LFO K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; LFO again, WEAR: BLEED, DULL, NOISE, GLUE |
 | EDIT a third time (TRACK 3) | the chosen track's GLIDE (melody and bass) |
@@ -145,14 +146,15 @@ above it so it's felt. It listens as an ear does:
 the octaves from 1 to 4 kHz count for more, as they sound louder than they measure, and where a part is piercing up
 there it turns that part down or gently takes some of its top off.
 
-A print plays on at the pitch it was printed at, so REC (and REC held, EDIT + REC) sets **SPEED** and every track's
-speed back to **x1**; SEL + REC sets only the chosen track's speed back. DRIFT stays where you left it.
+A print plays on at the pitch it was printed at, so REC (and REC held) sets **SPEED** and every track's
+speed back to **x1**; SEL + REC and EDIT + REC set only the chosen track's speed back. DRIFT stays where you left it.
 
 The held-button versions print just a part:
 
 - **REC held**: new phrases, the same four sounds.
 - **SEL held + REC**: the chosen track alone, with a new sound and a new phrase; the other three keep playing.
-- **EDIT held + REC**: new sounds, the same phrases.
+- **EDIT held + REC**: the same: the chosen track anew.
+- **FX held + REC**: new effects (sends, reverb, echo), dealt anew; nothing printed, so they change at once.
 - **SEQ held + REC**: new DRIFT lengths; nothing is printed.
 
 **HOME held + OCT-** goes back to the patch REC replaced (printing it again), **OCT+** forward again.
@@ -180,6 +182,12 @@ K1 to K4: **SPEED**, **MOVEMENT**, **AGE**, **DRIFT** (where the siblings have M
 
 GLO again: **SCALE**: **KEY**, **SCALE** (Aeolian, Dorian, minor or major pentatonic, Lydian, Mixolydian), **LOOP**
 (bars) and **TEMPO**. Changing any of them prints the tape again once you let go of the knob.
+
+GLO a third time: **SPEED** (the page): **STEPS** (K1) says how the SPEED macro moves, and K2 is SPEED itself.
+**FREE**: a smooth sweep (when you follow or lead a clock, the clock-friendly steps). **NOTES**: whole semitones only,
+so the tape stays in tune with other instruments: +7 is a fifth up, -12 an octave down (the screen shows it in
+semitones; reversed it says REV). **OCTAVES**: x2, x1, x1/2, x1/4 and the same reversed, the pitch always an octave
+apart, so the loop stays in its key.
 
 ## 8. EDIT: a track's sound
 
@@ -274,7 +282,7 @@ The **black keys**, left to right:
 | 7 and 8 | **MELODY**: down and up |
 | 9 | **WOBBLE**, held: MOVEMENT turned up |
 | 10 | **WEAR**, held: AGE turned up |
-| 11 | **SCATTER**, held: DRIFT turned up, the loops flying apart |
+| 11 | **FREEZE**: press once and the tape holds where it is as a drone; press again and it plays on when the loop comes round |
 
 Each press of a speed key's **down** halves the track's speed (an octave lower), each **up** doubles it, through x2,
 x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2). It's a performance: the track stays there until the
@@ -282,10 +290,15 @@ x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2). It's a performa
 reel easing there over about a second, and lands **in time with the loop** as if it had never moved. (For a speed that
 stays, hold HOME and turn the track's knob.)
 
-WOBBLE, WEAR and SCATTER **follow how hard you strike them**: a light touch nudges the macro a little way up from where
-the knob is, a hard strike takes it all the way. Let go and it **fades back over a bar** (SCATTER's loops then lining
-up again at the bar line). (These three are on the keyboard's top row,
-which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
+WOBBLE and WEAR **follow how hard you strike them**: a light touch nudges the macro a little way up from where the
+knob is, a hard strike takes it all the way. Let go and it **fades back over a bar**. (They're on the keyboard's top
+row, which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
+
+**FREEZE** latches: press it and each track holds the half second of tape it was on, going round it again and again
+through slow crossfades, a little differently each time, so the loop becomes a **drone** (the kick, if it's a kick,
+drops out; a drone has no beat). Its key stays lit. Press it again and the key dims: when the loop next comes round to
+its start, everything plays on **in time**, as if the tape had kept running underneath. (Press a third time before
+then and it stays frozen.) You can still turn every knob while it's frozen: SPEED, AGE and MOVEMENT play the drone.
 
 ## 13. PLAY and STOP
 

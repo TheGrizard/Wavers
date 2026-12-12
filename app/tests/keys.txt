@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # the keys (the owner's): the white keys the melody's sound in the scale (the default patch E minor pentatonic: E G A B
 # D); the black keys, left to right: each track DOWN and UP (a pair a track), a step along the speeds each press (on into
-# reverse), kept; then WOBBLE, WEAR, SCATTER held, every head back in time with the clock when let go
+# reverse), drifting back; then WOBBLE, WEAR held; FREEZE latching, every head back in time when let go
 wav keys.wav
 wait 10500
 key w0 down 100
@@ -69,15 +69,26 @@ key b3 up
 wait 100
 expect pspd3 0
 key b10 down 100
-wait 1500
-expect drifted >2
-shot scatter.png
+wait 100
 key b10 up
-wait 1500
-expect drifted >0
-wait 6000
-expect drifted 0
+wait 200
+expect frozen 10
+expect tfrz2 1
+expect tmute0 0
+shot freeze.png
+wait 2000
+expect frozen 10
+key b10 down 100
+wait 100
+key b10 up
+wait 100
+expect frozen 11
+wait 8000
+expect frozen 0
+expect tfrz2 0
+expect tmute0 100
 expect syncerr0 <15
+expect syncerr2 <15
 wait 2500
 expect pspd3 1
 expect pspd2 1
