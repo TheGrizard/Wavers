@@ -95,7 +95,8 @@ jobs:
         if [ -x "$TC/bin/objdump" ]; then "$TC/bin/objdump" -d --start-address=0x0201cf40 --stop-address=0x0201cfc0 "$ELF" | tail -60 || true; fi
         echo "=== the stacks' static worst ==="
         echo 'stack_check = true' >> app/fm1.toml
-        ./build.sh --release 0.6 2>&1 | grep -i -E "stack|error" | head -60 || true
+        rm -rf app/build
+        ./build.sh --release 0.6 2>&1 | grep -i -E "stack|error|irq|main|worst" | head -80 || true
         cp app/build/wavers.bin build/release-assets/ || true
       test: |
         true
