@@ -74,6 +74,7 @@ typedef struct {
     float pan_amt, pan_ph, pan_dp;       /* the note's wandering in the stereo field */
     float pm;                            /* the pitch's wandering now (WARBLE): a multiplier, set each block */
     float freq_t, ff, glide_k;           /* the pitch; ff the filter's own pitch, gliding after it (a block's share) */
+    float pg_k;                          /* (Wavers) the pitch's own glide to freq_t, a block's share (1: at once) */
     float sweep, sw, sw_k, reso;         /* the filter's sweep: how far, where it is (0 closed .. 1 open), its pace */
     OnePole sl[2];                       /* SWEEP's own filter, for the engines without one */
     uint32_t seed; float ix;             /* the note's seed (its settings again, the same: voice_retune); DX's index */
@@ -86,6 +87,8 @@ void voice_start(Voice *v, const Sound *s, int note, float vel, float dur, float
 void voice_release(Voice *v);
 /* legato: the note playing moves to a new pitch, its envelope not started again (the filter glides after it) */
 void voice_legato(Voice *v, int note, float vel, float dur);
+/* (Wavers) legato with the pitch sliding there: k a block's share of the way (portamento) */
+void voice_glide(Voice *v, int note, float vel, float dur, float k);
 /* add n samples (n <= BLK) into L and R */
 extern float g_voice_floor;              /* a released voice ends below this (raised under load: tails cut sooner) */
 void voice_skip(Voice *v, int n);

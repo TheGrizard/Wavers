@@ -15,57 +15,57 @@ key w1 up
 key w0 up
 wait 200
 expect keyson2 0
-key b5 down 100
+key b7 down 100
 wait 100
-key b5 up
+key b7 up
 wait 100
 expect spd2 0
-key b4 down 100
+key b6 down 100
 wait 100
-key b4 up
+key b6 up
 wait 100
-key b4 down 100
+key b6 down 100
 wait 100
-key b4 up
+key b6 up
 wait 100
-key b4 down 100
+key b6 down 100
 wait 100
-key b4 up
+key b6 up
 wait 100
-key b4 down 100
+key b6 down 100
 wait 100
-key b4 up
+key b6 up
 wait 100
 expect spd2 4
-key b4 down 100
+key b6 down 100
 wait 100
-key b4 up
+key b6 up
 wait 1500
 expect spd2 5
 expect headspd2 <-45
 expect headspd2 >-55
 expect syncerr2 <15
 shot reverse_melody.png
-key b2 down 100
+key b4 down 100
 wait 100
-key b2 up
+key b4 up
 wait 1500
 expect spd1 2
 expect headspd1 <55
 expect headspd1 >45
 expect syncerr1 <15
+key b5 down 100
+wait 100
+key b5 up
+wait 100
+expect spd1 1
 key b3 down 100
 wait 100
 key b3 up
 wait 100
-expect spd1 1
-key b7 down 100
+key b3 down 100
 wait 100
-key b7 up
-wait 100
-key b7 down 100
-wait 100
-key b7 up
+key b3 up
 wait 100
 expect spd3 0
 key b10 down 100

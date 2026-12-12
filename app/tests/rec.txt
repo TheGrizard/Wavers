@@ -6,7 +6,7 @@ wav rec.wav
 wait 10500
 expect printed 1
 press HOME
-turn K3 -3
+turn K4 -3
 wait 200
 release HOME
 tap GLO
@@ -44,8 +44,8 @@ wait 16000
 expect printed 3
 expect markall 0
 press HOME
-turn K3 -2
 turn K4 -2
+turn K2 -2
 wait 200
 release HOME
 expect spd2 3

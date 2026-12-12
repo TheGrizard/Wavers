@@ -103,8 +103,9 @@ int main(int argc, char **argv)
             eng.fx = fx;
         } else if (!strcmp(sc, "reprint") && t >= 15 && !reprinted) { reprinted = 1; patch_roll(&pat, 777u, 1, 0, fit); engine_print(&eng, 0xFu, 1); }
         block(L, R);
-        if (eng.printed != (uint32_t)printed) { printed = (int)eng.printed; fprintf(stderr, "  printed at %.2f s: balance %+.1f %+.1f %+.1f %+.1f dB\n", t,
-            (double)eng.T.t[0].bal_db, (double)eng.T.t[1].bal_db, (double)eng.T.t[2].bal_db, (double)eng.T.t[3].bal_db); }
+        if (eng.printed != (uint32_t)printed) { printed = (int)eng.printed; fprintf(stderr, "  printed at %.2f s: balance %+.1f %+.1f %+.1f %+.1f dB, top cuts %.1f %.1f %.1f %.1f dB\n", t,
+            (double)eng.T.t[0].bal_db, (double)eng.T.t[1].bal_db, (double)eng.T.t[2].bal_db, (double)eng.T.t[3].bal_db,
+            (double)eng.T.t[0].shelf_db, (double)eng.T.t[1].shelf_db, (double)eng.T.t[2].shelf_db, (double)eng.T.t[3].shelf_db); }
         for (int i = 0; i < BLKN && done + i < frames; i++) {
             float l = L[i], r = R[i];
             if (fm_fabsf(l) > peak) peak = fm_fabsf(l);

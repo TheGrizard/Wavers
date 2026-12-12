@@ -52,6 +52,8 @@ typedef struct {
 #define EXT_GLUE 24
 #define EXT_DDOES 25                     /* what DRIFT does: 0 the lengths (v0.3's), 50 lengths and level/pan, 100 level/pan */
 #define EXT_MUTE 26                      /* each track muted (bits; HOME held + the bottom four white keys) */
+#define EXT_MREG 27                      /* v0.4's melody register: notes kept at or under D6 (0: v0.1's, as high as they went) */
+#define EXT_GLIDE 28                     /* [4] each track's legato glide (0 none, as before; 1-100: 30 to 430 ms), dealt by REC to the melody and bass */
 static inline int patch_char(const Patch *p, int idx, int dflt) { return p->ext[idx] ? p->ext[idx] - 1 : dflt; }
 static inline void patch_char_set(Patch *p, int idx, int v) { p->ext[idx] = (uint8_t)(v + 1); }
 #define EXT_SALT 60                      /* [4] each track's phrase salt (SEL + REC) */

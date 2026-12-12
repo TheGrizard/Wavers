@@ -330,7 +330,7 @@ void voice_start(Voice *v, const Sound *s, int note, float vel, float dur, float
         v->gl = fm_cosf(t); v->gr = fm_sinf(t); v->gl_last = v->gl; v->gr_last = v->gr;
     }
     v->noise = seed | 1u;
-    v->freq_t = v->freq;                         /* the pitch: always at once (no portamento) */
+    v->freq_t = v->freq; v->pg_k = 1.0f;         /* the pitch: at once (voice_glide's slide only for a legato note) */
     if (v->pm <= 0.0f) v->pm = 1.0f;
     v->ff = v->freq;                             /* the filter's: glides (GLIDE), from the last note's */
     if (from_hz > 0 && s->glide > 0.001f) v->ff = from_hz;
@@ -371,6 +371,14 @@ void voice_legato(Voice *v, int note, float vel, float dur)
     if (v->sweep > 0.001f) v->sw *= 0.5f;                     /* the filter dips and opens again */
 }
 
+void voice_glide(Voice *v, int note, float vel, float dur, float k)
+{
+    if (!v->on) return;
+    float f = v->freq;
+    voice_legato(v, note, vel, dur);
+    v->freq = f; v->pg_k = clamp01(k);           /* (from where it was, sliding: voice_render) */
+}
+
 static inline float saw_bl(float ph, float dt) { return 2.0f * ph - 1.0f - blep(ph, dt); }
 
 float g_voice_floor = 0.001f;
@@ -398,6 +406,10 @@ void voice_skip(Voice *v, int n)
 void voice_render(Voice *v, float *L, float *R, int n)
 {
     if (!v->on) return;
+    if (v->freq != v->freq_t) {                  /* (Wavers) a legato note's pitch sliding there, evenly in octaves */
+        float r = v->freq_t / v->freq;
+        v->freq = (r > 0.9995f && r < 1.0005f) || v->pg_k >= 1.0f ? v->freq_t : v->freq * fm_exp2f(fm_log2f(r) * v->pg_k);
+    }
     v->ff += (v->freq - v->ff) * v->glide_k;                     /* the filter glides after the pitch */
     v->sw += (1.0f - v->sw) * v->sw_k;                           /* the filter's sweep opening */
     const float f = v->freq * v->pm, dt = f / SR;              /* (WARBLE: the pitch wandering, all its layer's notes as one) */

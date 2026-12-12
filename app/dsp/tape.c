@@ -139,7 +139,7 @@ void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
         t->gain = 0.0f;                          /* (nothing printed yet: silent) */
         t->fl_hz = 5.7f + 1.6f * (float)i;
         rng_seed(&t->rng, 0x7A9Eu + (uint32_t)i * 977u);
-        T->spd[i] = 1.0f; T->level[i] = 0.8f; T->mute_now[i] = 1.0f;
+        T->spd[i] = 1.0f; T->level[i] = 0.8f; T->mute_now[i] = 1.0f; T->t[i].shelf_g = 1.0f;
     }
     T->ratio = 1.0f; T->comp_g = 1.0f; T->inc0 = (float)TAPE_SR / HR;
     T->k_wow = T->k_flutter = T->k_chorus = T->k_bleed = T->k_dull = T->k_noise = T->k_glue = 1.0f;
@@ -263,13 +263,17 @@ int print_track(Tape *T, int i, const float *in, int n)
  * pink noise does (PINK_TILT dB an octave allowed, negative darker), none pushed out (each within 9 dB under and 6 dB
  * over the others' middle: a quiet, thin sound isn't hauled up to fill a gap), then the whole to one loudness. A small search: four numbers, a few hundred tries, once a print */
 #define PINK_TILT (-1.0f)
-static float mix_err(const float bd[NTRK][NBAND], const float *x)
+/* how loud each band sounds against how much it measures (the ear's: 1-4 kHz carries furthest, so a melody up there
+ * reads as louder than its meter says: the owner's "piercing"), and how much of a track's top cut each band feels */
+static const float LOUD_DB[NBAND] = { 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3.0f, 4.0f };
+static const float SHELF_F[NBAND] = { 0.0f, 0.0f, 0.0f, 0.08f, 0.3f, 0.6f, 0.85f };
+static float mix_err(const float bd[NTRK][NBAND], const float *x, const float *sh)
 {
     float m[NBAND], mean = 0;
     for (int b = 0; b < NBAND; b++) {
         float e = 1e-12f;
-        for (int i = 0; i < NTRK; i++) e += fm_exp2f((bd[i][b] + x[i]) * 0.33219f);
-        m[b] = 3.0103f * fm_log2f(e) - PINK_TILT * (float)b;
+        for (int i = 0; i < NTRK; i++) e += fm_exp2f((bd[i][b] + x[i] + sh[i] * SHELF_F[b]) * 0.33219f);
+        m[b] = 3.0103f * fm_log2f(e) + LOUD_DB[b] - PINK_TILT * (float)b;
         mean += m[b];
     }
     mean /= NBAND;
@@ -278,6 +282,7 @@ static float mix_err(const float bd[NTRK][NBAND], const float *x)
     for (int i = 0; i < NTRK; i++) xm += x[i];
     xm /= NTRK;
     for (int i = 0; i < NTRK; i++) { float d = x[i] - xm; err += 0.04f * d * d; if (d < -9.0f) err += (d + 9.0f) * (d + 9.0f) * 4.0f; if (d > 6.0f) err += (d - 6.0f) * (d - 6.0f) * 4.0f; }
+    for (int i = 0; i < NTRK; i++) err += 0.015f * sh[i] * sh[i];   /* (a top cut only where it earns its place) */
     return err;
 }
 
@@ -295,13 +300,17 @@ void print_end(Tape *T)
         x[i] = -3.0103f * fm_log2f(t->rms * t->rms + 1e-12f);
         t->locked = 0;
     }
-    float best = mix_err(bd, x);
+    float sh[NTRK] = { 0 };                     /* (each track's top cut, dB: 0 to -9, found with the levels) */
+    float best = mix_err(bd, x, sh);
     for (float st = 3.0f; st > 0.2f; st *= 0.5f)
         for (int it = 0; it < 12; it++) {
             int moved = 0;
             for (int i = 0; i < NTRK; i++) for (int s = -1; s <= 1; s += 2) {
-                x[i] += st * (float)s; float e = mix_err(bd, x);
+                x[i] += st * (float)s; float e = mix_err(bd, x, sh);
                 if (e < best) { best = e; moved = 1; } else x[i] -= st * (float)s;
+                float s0 = sh[i]; sh[i] = fm_minf(fm_maxf(sh[i] + st * (float)s, -9.0f), 0.0f);
+                e = mix_err(bd, x, sh);
+                if (e < best) { best = e; moved = 1; } else sh[i] = s0;
             }
             if (!moved) break;
         }
@@ -311,6 +320,7 @@ void print_end(Tape *T)
     for (int i = 0; i < NTRK; i++) {
         Track *t = &T->t[i];
         t->bal_db = x[i] + norm;
+        t->shelf_db = sh[i];
         t->gain = t->rms > 1e-5f ? fm_minf(fm_exp2f(t->bal_db * 0.5f * 0.33219f), 8.0f) : 0.0f;
     }
     T->printing = 0;
@@ -395,6 +405,8 @@ void tape_track(Tape *T, int i, int m)
         }
     }
     float hiss = (0.0009f * ag * ag * T->k_noise + 0.00004f) * 32000.0f;
+    float shg = t->shelf_g, shg1 = shg + (fm_exp2f(t->shelf_db * 0.16610f) - shg) * 0.05f, dshg = (shg1 - shg) / (float)m;   /* (glided) */
+    t->shelf_g = shg1;
     float spd_t = t->locked ? fm_minf(T->ratio, 1.0f) : T->spd[i] * T->ratio;
     float inc = T->inc0 * (1.0f + t->corr);
     float *o = t->out;
@@ -427,6 +439,7 @@ void tape_track(Tape *T, int i, int m)
             if (--t->gh.left <= 0) t->gh.on = 0;
         }
         x = svf_lp(&t->tone, x * (1.0f / 32000.0f)) * 32000.0f;
+        shg += dshg; t->sh_z += 0.35f * (x - t->sh_z); x = t->sh_z + shg * (x - t->sh_z);   /* (the top cut: ~1.5 kHz up) */
         t->dc += 0.0014f * (x - t->dc); x -= t->dc;   /* (DC out, ~5 Hz: a head slowing to a stop holds no step) */
         t->drop += ((1.0f - t->drop_t) - t->drop) * 0.003f;
         x *= t->drop;

@@ -17,17 +17,18 @@ const Scale SCALES[NUM_SCALES] = {
 
 /* the screen's colours, outside in: REC deals another each time (0: the owner's sketch). Each four apart in hue and
  * bright enough on black */
-const uint8_t WV_PALETTES[WV_NPAL][4][3] = {
+const uint8_t WV_PALETTES[WV_NPAL][4][3] = {   /* (v0.4, the owner's "more obvious, not all greens": four clear, far-apart
+                                                  * colours each, a green in two at most) */
     { { 232, 110, 192 }, { 216, 90, 80 }, { 234, 176, 70 }, { 80, 143, 168 } },    /* pink, red, yellow, blue (the sketch) */
-    { { 64, 178, 170 }, { 238, 120, 100 }, { 230, 200, 140 }, { 150, 90, 160 } },  /* teal, coral, sand, plum */
-    { { 150, 225, 180 }, { 120, 180, 235 }, { 190, 160, 235 }, { 240, 150, 175 } }, /* mint, sky, lavender, rose */
-    { { 240, 170, 50 }, { 190, 90, 60 }, { 238, 225, 195 }, { 90, 110, 170 } },    /* amber, rust, cream, slate */
-    { { 190, 225, 80 }, { 60, 170, 110 }, { 70, 200, 220 }, { 100, 90, 200 } },    /* lime, emerald, aqua, indigo */
-    { { 250, 180, 150 }, { 230, 110, 120 }, { 225, 190, 60 }, { 60, 190, 185 } },  /* peach, salmon, gold, turquoise */
-    { { 150, 90, 220 }, { 225, 70, 160 }, { 245, 130, 50 }, { 245, 215, 70 } },    /* violet, magenta, orange, yellow */
-    { { 170, 215, 240 }, { 200, 200, 210 }, { 225, 200, 130 }, { 220, 150, 170 } }, /* ice, silver, pale gold, dusty rose */
-    { { 80, 150, 90 }, { 150, 170, 80 }, { 215, 165, 60 }, { 200, 100, 70 } },     /* forest, moss, ochre, terracotta */
-    { { 60, 220, 240 }, { 70, 120, 240 }, { 160, 90, 240 }, { 240, 90, 200 } },    /* cyan, blue, violet, pink */
+    { { 245, 130, 40 }, { 60, 110, 235 }, { 245, 215, 60 }, { 220, 60, 160 } },    /* orange, blue, yellow, magenta */
+    { { 230, 55, 60 }, { 50, 190, 235 }, { 245, 200, 50 }, { 140, 80, 225 } },     /* red, cyan, gold, purple */
+    { { 230, 70, 180 }, { 245, 150, 40 }, { 80, 170, 245 }, { 170, 220, 60 } },    /* magenta, orange, sky, lime */
+    { { 245, 175, 40 }, { 150, 90, 235 }, { 245, 105, 90 }, { 40, 160, 205 } },    /* amber, violet, coral, ocean */
+    { { 70, 110, 245 }, { 245, 120, 180 }, { 235, 195, 50 }, { 220, 70, 55 } },    /* blue, pink, gold, red */
+    { { 150, 90, 225 }, { 230, 70, 160 }, { 245, 130, 50 }, { 245, 215, 70 } },    /* violet, magenta, orange, yellow */
+    { { 215, 50, 85 }, { 40, 205, 190 }, { 245, 225, 110 }, { 95, 85, 215 } },     /* crimson, turquoise, lemon, indigo */
+    { { 240, 120, 50 }, { 50, 185, 110 }, { 240, 110, 175 }, { 70, 120, 235 } },   /* orange, emerald, pink, blue */
+    { { 60, 220, 245 }, { 70, 120, 245 }, { 165, 90, 245 }, { 245, 90, 200 } },    /* cyan, blue, violet, pink */
 };
 
 /* how each track plays: track 1's kick, its drone; the pad; the melody; the bass (style 0 v0.1's) */
@@ -58,7 +59,8 @@ void patch_default(Patch *p)
     for (int i = 0; i < NTRK; i++) { p->level[i] = 80; p->pan[i] = 50; p->spd[i] = SP_X1; }
     p->pan[TR_PAD] = 25; p->pan[TR_MELODY] = 78;
     p->mood = 50; p->drift = 0; p->move = 30; p->age = 20;
-    patch_char_set(p, EXT_DDOES, 50);           /* (a new patch: DRIFT both: lengths, level and pan) */
+    patch_char_set(p, EXT_DDOES, 50);
+    p->ext[EXT_MREG] = 1;           /* (a new patch: DRIFT both: lengths, level and pan) */
     patch_roll_sounds(p, p->snd_seed);
     patch_roll_lengths(p, p->len_seed);
 }
@@ -148,6 +150,11 @@ void patch_roll_phrases(Patch *p, uint32_t seed)
     for (int t = 0; t < NTRK; t++) p->ext[EXT_STYLE + t] = (uint8_t)rng_int(&g, 6);   /* (wrapped by each track's count) */
     p->ext[EXT_MOCT] = (uint8_t)rng_int(&g, 3);
     p->ext[EXT_PROG] = (uint8_t)(1 + rng_int(&g, 8));
+    /* v0.4 (the owner's: "the lead melody is often very piercing"; "legato envelopes on the pitch as a roll"): the melody
+     * kept out of the ear's sharpest octave, and a glide dealt now and then (after the v0.3 dealing: its notes the same) */
+    p->ext[EXT_MREG] = 1;
+    static const float GL_P[NTRK] = { 0.0f, 0.0f, 0.45f, 0.35f };   /* (the melody and the bass: one note at a time; the drone and pad play chords) */
+    for (int t = 0; t < NTRK; t++) p->ext[EXT_GLIDE + t] = rng_chance(&g, GL_P[t]) ? (uint8_t)(10 + rng_int(&g, 80)) : 0;
 }
 
 void patch_roll_track(Patch *p, int t, uint32_t seed)
@@ -161,6 +168,8 @@ void patch_roll_track(Patch *p, int t, uint32_t seed)
      * of playing too) */
     p->ext[EXT_SALT + t] = (uint8_t)(p->ext[EXT_SALT + t] + 1u + (seed >> 9) % 250u);
     p->ext[EXT_STYLE + t] = (uint8_t)(seed >> 17 & 7u);
+    if (t >= TR_MELODY) p->ext[EXT_GLIDE + t] = (seed >> 21) % 100u < (t == TR_MELODY ? 45u : 35u) ? (uint8_t)(10u + (seed >> 3) % 80u) : 0;
+    if (t == TR_MELODY) p->ext[EXT_MREG] = 1;
 }
 
 void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s)
@@ -367,6 +376,8 @@ void phrases_make(Recipe *r, const Patch *p, int bars)
             break; }
         }
     }
+    if (p->ext[EXT_MREG])                        /* (v0.4: anything over D6, ~1.2 kHz, an octave down: not piercing) */
+        for (int i = 0; i < r->ph[2].n; i++) while (r->ph[2].ev[i].note > 86) r->ph[2].ev[i].note -= 12;
     /* 4: the bass */
     {
         int bbase = 36 + k12 - (k12 > 6 ? 12 : 0);

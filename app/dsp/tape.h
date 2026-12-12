@@ -54,6 +54,7 @@ typedef struct {
     float drop, drop_t, drop_left, hiss_lp, wow_v, wow_t, wow_left, fl_ph, fl_hz;
     float gain, gain_now;                /* its level: the pink balance (while printing, a running level match), and as it glides */
     float bal_db, rms, band_db[NBAND];
+    float shelf_db, shelf_g, sh_z;       /* the balance's top cut (a shelf from ~1.5 kHz, 0 to -9 dB): a piercing part tamed */
     float bleed_lp, dc;                  /* AGE's crosstalk (the mix's); the DC blocker's */
     /* its record head */
     float aa[2][2], rph, rprev;          /* anti-alias, resampler */

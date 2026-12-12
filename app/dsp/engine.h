@@ -32,7 +32,7 @@ struct Engine {
     Tape T;
     /* the print's synth: each track's voices (After Images'), the kick (Expectation Reality's) */
     Recipe rc;
-    Voice pv[NTRK][4]; int pv_next[NTRK];
+    Voice pv[NTRK][4]; int pv_next[NTRK]; int pv_last[NTRK];   /* (pv_last: the voice of the track's last note, -1 none: legato's) */
     Kick pk[2]; int pk_next;
     float pbuf[NTRK][BLKN];
     Patch pp;                            /* the recipe being printed (a copy: the knobs may move on meanwhile) */

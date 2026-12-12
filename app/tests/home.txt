@@ -19,16 +19,16 @@ press HOME
 wait 200
 turn K2 1
 wait 200
-expect spd1 0
+expect spd3 0
 shot speeds.png
 turn K2 -3
 wait 200
-expect spd1 3
+expect spd3 3
 turn K2 2
 wait 200
 release HOME
 wait 300
-expect spd1 1
+expect spd3 1
 expect page 0
 tap EDIT
 wait 200

@@ -76,6 +76,7 @@ static void print_synth_start(Engine *e, float synth_at, int n)
     phrases_make(&e->rc, &e->pp, e->T.L0 / 16);
     for (int t = 0; t < NTRK; t++) if (e->pmask >> t & 1u) {
         for (int v = 0; v < 4; v++) e->pv[t][v].on = 0;
+        e->pv_last[t] = -1;
         e->T.t[t].pre = t == TR_KICK && !e->rc.drone ? 1.0f : 2.2f;   /* (into the tape: After Images' voices ~ -20 dBFS) */
     }
     print_begin(&e->T, e->pmask, 0.22f * u(e->pp.age) * u(patch_char(&e->pp, EXT_BLEED, 50)) * 2.0f, relayout);
@@ -113,9 +114,19 @@ static void print_synth(Engine *e, int t, int n)
                 for (int j = off; j < BLK; j++) o[k + j] += tmp[j - off];
                 ((uint8_t *)kk)[sizeof(Kick) - 1] = 1;   /* (marks it begun this step: not rendered again below) */
             } else {
-                Voice *v = e->pv[t]; int s = e->pv_next[t]++ & 3;
-                for (int i = 0; i < 4; i++) if (!v[i].on) { s = i; break; }
-                voice_start(&v[s], &e->rc.snd[t], ph->ev[ev].note, vel, (float)ph->ev[ev].len * e->pstep_s, 0.0f, 0.0f, e->pp.seed * 31u + (uint32_t)ev);
+                Voice *v = e->pv[t]; int s = e->pv_next[t] & 3, gl = e->pp.ext[EXT_GLIDE + t], lg = e->pv_last[t];
+                float dur = (float)ph->ev[ev].len * e->pstep_s;
+                /* a glide dealt (the owner's legato): a note that comes while the last still sounds (or within a step of
+                 * its end) slides there on the same voice, its envelope carried on, not started again */
+                if (gl && t >= TR_MELODY && lg >= 0 && v[lg].on && v[lg].hold > -e->pstep_s && ph->ev[ev].note != v[lg].note) {
+                    s = lg;
+                    voice_glide(&v[s], ph->ev[ev].note, vel, dur, BLK_S * 3.0f / (0.03f + 0.004f * (float)gl));
+                } else {
+                    e->pv_next[t]++;
+                    for (int i = 0; i < 4; i++) if (!v[i].on) { s = i; break; }
+                    voice_start(&v[s], &e->rc.snd[t], ph->ev[ev].note, vel, dur, 0.0f, 0.0f, e->pp.seed * 31u + (uint32_t)ev);
+                }
+                e->pv_last[t] = s;
                 float L[BLK], R[BLK];
                 for (int j = 0; j < BLK; j++) L[j] = R[j] = 0;
                 voice_render(&v[s], L + off, R + off, BLK - off);

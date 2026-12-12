@@ -20,13 +20,13 @@ tap HOME
 expect page 0
 press HOME
 wait 100
+key w2 down 100
+wait 100
+key w2 up
+wait 100
 key w1 down 100
 wait 100
 key w1 up
-wait 100
-key w3 down 100
-wait 100
-key w3 up
 wait 100
 release HOME
 wait 300
@@ -37,9 +37,9 @@ expect tmute0 100
 shot mutes.png
 press HOME
 wait 100
-key w1 down 100
+key w2 down 100
 wait 100
-key w1 up
+key w2 up
 wait 100
 release HOME
 wait 300
@@ -56,3 +56,13 @@ wait 200
 expect fxamt1 >95
 expect tmovement >95
 key b8 up
+tap EDIT
+tap EDIT
+tap EDIT
+expect page 11
+expect glide2 0
+turn K1 10
+expect glide2 20
+wait 2500
+expect pstate >0
+shot glide.png
