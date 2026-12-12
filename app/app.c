@@ -26,9 +26,9 @@
 static Engine eng PLAT_POOL;
 
 /* the tape: on the FM-1 every byte of RAM nothing else is linked into (device/app_packed.ld: _pool_end .. _sram_end,
- * 8 KiB kept spare); in the simulator 270 KB, what that was reckoned to be (December 2026) */
+ * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track); the simulator the same */
 #ifdef PLAT_HOST
-static uint8_t tape_ram[270u * 1024u];
+static uint8_t tape_ram[320804u];
 static uint8_t *tape_mem(uint32_t *n) { *n = sizeof tape_ram; return tape_ram; }
 #else
 extern uint32_t _pool_end[], _sram_end[];

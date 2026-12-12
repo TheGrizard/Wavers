@@ -114,7 +114,7 @@ The held-button versions print just a part:
 
 **HOME held + OCT-** goes back to the patch REC replaced (printing it again), **OCT+** forward again.
 
-The loop is one to four bars, as long as fits on the tape at the tempo: at 80 BPM, two bars. Tap **HOME** at HOME to
+The loop is one to four bars, as long as fits on the tape at the tempo (about 9 seconds a track: at 80 BPM, up to three bars). Tap **HOME** at HOME to
 see how many seconds of tape a track has.
 
 ## 7. GLO: the macros and the scale
@@ -184,7 +184,7 @@ through every update.
 
 ## 14. How the tape works
 
-Each track is about 8 seconds of mono tape at 16 kHz, stored as 4-bit ADPCM in short blocks so it can be read forwards,
+Each track is about 9 seconds of mono tape at 16 kHz, stored as 4-bit ADPCM in short blocks so it can be read forwards,
 backwards and at any speed. The synth's notes stop at the loop's end and their tails are folded onto the loop's start,
 so the loop has no seam. A play head reads each track a few milliseconds behind the record head while it prints (as a
 real tape deck's playback head sits after its record head), so you hear the print as it happens and it carries

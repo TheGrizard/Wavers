@@ -59,8 +59,9 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
 - `app/dsp/tape.c`: four tracks of 16 kHz IMA ADPCM, 64-sample blocks of 35 bytes, each with its first sample and step
   (independent: any direction, any speed), a 4-block decode cache per track, Hermite reads. The tape is every byte of
   RAM nothing is linked into: `ram_layout = "packed"`, `_pool_end .. _sram_end` less 8 KiB (`app.c tape_mem`); the
-  simulator 270 KB (7.9 s a track). **Not yet seen on the device**: the first release's build log gives the real size
-  (build.py's "SRAM ... free" note).
+  v0.1's device build: SRAM 146,140 B used of 475,136, free 328,996 B, so the tape 320,804 B: 9.2 s a track (3 bars at
+  80 BPM). The simulator and tools/render use the same. Watch build.py's "SRAM ... free" note on each release: anything
+  added to RAM comes out of the tape.
 - The record head (`print_track`, per track, either core): anti-alias, resample, tape saturation, encode; the tail
   (2.5 s) folded onto the loop's start (decoded, added, encoded again) so the loop has no seam; AGE leaks the old
   recording under the new (`bleed`). The play heads trail it by `TAPE_LAG` (10 ms) and are `locked` (x1, the
@@ -86,6 +87,8 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   track's phrase salt for SEL + REC). Phrases from the seed: kick on beats 1 and 3 (downbeat at the tape's start), or a
   drone (root and fifth held); pad chords a bar; FALL melody cascades; bass root, fifth or octave. Track 1's kick is
   Expectation Reality's `drums.c` (808/THUD/TAPE, renamed DRUM_* beside After Images' engines, behind `kick.c`).
+- The browser emulator (the site's) compiles app.c into one file with base/web/emu/emu_web.c: no file-scope name of
+  ours may meet one of its (v0.1's `ring_r` did; the site failed). tests/run_tests.sh checks it with clang.
 - `app/app.c`: Bubble Gardens' app made over. Settings v1 (`SET_MAGIC` "WAV1"), 16 saved patches, history of 12.
 - Measured (callgrind on tools/render, MOVEMENT and AGE 100): playing ~34 M instructions a second; printing adds
   ~58 M (the synth) and ~27 M (the record heads) for one pass, split over the two cores. Device % unmeasured yet.
