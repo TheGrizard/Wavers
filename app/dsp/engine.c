@@ -186,12 +186,36 @@ void engine_block_begin(Engine *e, int n)
         int32_t wait = (int32_t)((e->porigin - s0) * (float)step_s * HR);
         for (int i = 0; i < NTRK; i++) if (e->pmask >> i & 1u) { tape_start(T, i, wait); e->tp[i] = 0; }
     }
-    /* the macros, the speeds, the levels */
-    T->drift = u(p->drift); T->movement = u(p->move); T->age = u(p->age);
+    /* the macros, the speeds, the levels; the black keys' effects held on top (the owner's: momentary, each track's
+     * DOWN or UP, both together REVERSED; STOP, WOBBLE, SCATTER), every head taken back to where the clock says when
+     * they're let go */
+    uint32_t fx = e->fx, fx_off = e->fx_was & ~fx;
+    e->fx_was = fx;
+    T->drift = (fx & FX_SCATTER) ? 1.0f : u(p->drift);
+    T->movement = (fx & FX_WOBBLE) ? 1.0f : u(p->move);
+    T->age = u(p->age);
     e->mood_spd = mood_speed(p->mood, e->quant);
     for (int i = 0; i < NTRK; i++) {
-        T->spd[i] = SPEED_VAL[p->spd[i] % NUM_SPEEDS] * e->mood_spd;
+        float s = SPEED_VAL[p->spd[i] % NUM_SPEEDS] * e->mood_spd;
+        e->base_spd[i] = s;
+        Track *t = &T->t[i];
+        int held = !t->locked && ((fx >> i & 1u) || (fx >> (4 + i) & 1u) || (fx & FX_STOP));
+        if (held) {
+            int dn = fx >> i & 1u, up = fx >> (4 + i) & 1u;
+            if (dn && up) s = -s; else if (dn) s *= 0.5f; else if (up) s *= 2.0f;
+            if (fx & FX_STOP) s = 0.0f;
+            e->resync[i] = 1;
+        }
+        T->spd[i] = s;
+        /* the reel: STOP brakes it over ~half a second; let go, it spins up over ~0.2 s; otherwise ~20 ms */
+        if ((fx & FX_STOP) && !t->locked) t->glide = 0.0004f;
+        else if (t->glide < 0.001f || ((fx_off & FX_STOP) && !t->locked)) t->glide = 0.0011f;
+        if (t->glide < 0.002f && !(fx & FX_STOP) && fm_fabsf(t->h.spd - s * T->ratio) < 0.05f) t->glide = 0.0022f;
         T->level[i] = u(p->level[i]); T->pan[i] = (float)((int)p->pan[i] - 50) * 0.02f;
+    }
+    if (fx_off & FX_SCATTER) {                   /* SCATTER let go: the loops back as DRIFT has them, every head in time */
+        for (int i = 0; i < NTRK; i++) e->resync[i] = 1;
+        if (p->drift == 0) e->realign = 2;
     }
     {   /* a followed clock's tempo against the print's: the tape varispeeds; stopped, the reels wind down */
         float want = e->playing ? e->bpm / e->print_bpm : 0.0f;
@@ -216,9 +240,9 @@ void engine_block_begin(Engine *e, int n)
     }
     if (e->drifting && !any) e->realign = 1;
     e->drifting = any;
-    if (e->realign && e->playing && (int32_t)(s1 / 16.0f) != (int32_t)(s0 / 16.0f)) {
-        float at = wrapf(s1 - e->porigin, (float)L0);
-        for (int i = 0; i < NTRK; i++) if (!T->t[i].locked) e->tp[i] = at;   /* (the heads steered there: a splice) */
+    if (e->realign && e->playing && (e->realign == 2 ? !any : (int32_t)(s1 / 16.0f) != (int32_t)(s0 / 16.0f))) {
+        float at = wrapf(s1 - e->porigin, (float)L0);   /* (at the bar; SCATTER let go, at once) */
+        for (int i = 0; i < NTRK; i++) if (!T->t[i].locked) { e->tp[i] = at; if (e->realign == 2) e->resync[i] = 1; }   /* (the heads steered there: a splice) */
         e->realign = 0;
     }
     /* where the clock says each head is (its own speed); the heads steered there as they play */
@@ -226,8 +250,21 @@ void engine_block_begin(Engine *e, int n)
         if (T->t[i].locked) e->tp[i] = s0 >= e->porigin ? wrapf(s0 - e->porigin, (float)L0) : 0.0f;
         else e->tp[i] = wrapf(e->tp[i] + 0.0f, (float)T->len_steps[i]);
     }
-    for (int i = 0; i < NTRK; i++) if (!T->t[i].locked && e->playing) tape_steer(T, i, e->tp[i], n / 2);
-    for (int i = 0; i < NTRK; i++) if (!T->t[i].locked) e->tp[i] = wrapf(e->tp[i] + dsteps * (float)T->spd[i], (float)T->len_steps[i]);
+    for (int i = 0; i < NTRK; i++) {
+        Track *t = &T->t[i];
+        if (t->locked || !e->playing) continue;
+        int held = (fx >> i & 1u) || (fx >> (4 + i) & 1u) || (fx & FX_STOP);
+        if (held) { t->corr = 0; continue; }     /* (an effect held: the head goes its own way) */
+        if (e->resync[i]) {                      /* let go: once the reel's back up to speed, spliced to where the clock is */
+            float want = T->spd[i] * T->ratio, lim = 0.06f * fm_maxf(fm_fabsf(want), 0.25f);
+            t->corr = 0;
+            if (fm_fabsf(t->h.spd - want) < lim && tape_jump(T, i, e->tp[i])) e->resync[i] = 0;
+            continue;
+        }
+        tape_steer(T, i, e->tp[i], n / 2);
+    }
+    /* (the clock's place for each head goes on at its own speed, the effects not counted: let go, it's in time) */
+    for (int i = 0; i < NTRK; i++) if (!T->t[i].locked) e->tp[i] = wrapf(e->tp[i] + dsteps * e->base_spd[i], (float)T->len_steps[i]);
     e->step = s1;
     if (e->step >= 3072.0f) { e->step -= 1536.0f; e->porigin -= 1536.0f; }   /* (kept small: single precision) */
 }

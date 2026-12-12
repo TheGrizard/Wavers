@@ -135,7 +135,7 @@ void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
         Track *t = &T->t[i];
         t->mem = mem + i * per; t->cap = per;
         for (int c = 0; c < NCACHE; c++) t->c[c].blk = -1;
-        t->h.spd = 1.0f; t->h.g = 1.0f; t->h.on = 1; t->h.len = TB; t->len0 = TB; t->fade = t->fade_t = 1.0f;
+        t->h.spd = 1.0f; t->h.g = 1.0f; t->h.on = 1; t->h.len = TB; t->len0 = TB; t->fade = t->fade_t = 1.0f; t->glide = 0.0022f;
         t->gain = 0.0f;                          /* (nothing printed yet: silent) */
         t->fl_hz = 5.7f + 1.6f * (float)i;
         rng_seed(&t->rng, 0x7A9Eu + (uint32_t)i * 977u);
@@ -351,12 +351,12 @@ void tape_steer(Tape *T, int i, float want_steps, int m)
     t->corr = c > lim ? lim : c < -lim ? -lim : c;
 }
 
-void tape_jump(Tape *T, int i, float at_steps)
+int tape_jump(Tape *T, int i, float at_steps)
 {
     Track *t = &T->t[i];
     float per = (float)t->len0 / (float)T->L0, want = wrapf(at_steps * per, (float)t->h.len);
     int32_t wi = (int32_t)want;
-    splice(t, wi, (float)(want - wi), t->h.len);
+    return splice(t, wi, (float)(want - wi), t->h.len);
 }
 
 void tape_start(Tape *T, int i, int32_t wait)
@@ -379,7 +379,7 @@ static inline float soft(float x)
 void tape_track(Tape *T, int i, int m)
 {
     Track *t = &T->t[i];
-    float mv = t->locked ? 0.0f : T->movement, ag = T->age;
+    float mv_t = t->locked ? 0.0f : T->movement, ag = T->age;   /* (MOVEMENT glided below: never a jump in the read point) */
     {   /* this block: the tone (the tape's top: with the speed; AGE softens it), wow's next wander, dropouts */
         float sp = fm_fabsf(t->h.spd);
         float top = 0.40f * TAPE_SR * fm_maxf(sp, 0.25f) * (1.0f - 0.72f * ag * ag);
@@ -393,7 +393,6 @@ void tape_track(Tape *T, int i, int m)
             t->drop_left = t->drop_t > 0 ? rng_range(&t->rng, 0.04f, 0.35f) : rng_range(&t->rng, 0.5f, 3.0f);
         }
     }
-    float wow_amt = 0.0045f * mv * mv * TAPE_SR, fl_amt = 0.00028f * mv * TAPE_SR;
     float hiss = (0.0009f * ag * ag + 0.00004f) * 32000.0f;
     float spd_t = t->locked ? fm_minf(T->ratio, 1.0f) : T->spd[i] * T->ratio;
     float inc = T->inc0 * (1.0f + t->corr);
@@ -402,22 +401,25 @@ void tape_track(Tape *T, int i, int m)
                                                      * with the clock, so it's in its place when they come */
         int j0 = 0;
         for (; j0 < m && t->wait > 0; j0++, t->wait--) o[j0] = 0;
-        for (int j = j0; j < m; j++) { t->h.spd += (spd_t - t->h.spd) * 0.0022f; head_move(&t->h, t->h.spd * inc); o[j] = 0; }
+        for (int j = j0; j < m; j++) { t->h.spd += (spd_t - t->h.spd) * t->glide; head_move(&t->h, t->h.spd * inc); o[j] = 0; }
         return;
     }
     int j0 = 0;
     for (; j0 < m && t->wait > 0; j0++, t->wait--) o[j0] = 0;   /* (a print's downbeat not yet: silence, the head waiting) */
     for (int j = j0; j < m; j++) {
-        t->h.spd += (spd_t - t->h.spd) * 0.0022f;            /* the reel's inertia: ~20 ms to a new speed (through zero to reverse) */
+        t->h.spd += (spd_t - t->h.spd) * t->glide;           /* the reel's inertia: ~20 ms to a new speed (through zero to reverse; a
+                                                             * STOP key's brake slower) */
         t->wow_v += (t->wow_t - t->wow_v) * 0.00008f;
         t->fl_ph += t->fl_hz * (1.0f / HR); if (t->fl_ph >= 1.0f) t->fl_ph -= 1.0f;
         float sp = t->h.spd < 0 ? -t->h.spd : t->h.spd;
-        float d = (t->wow_v * wow_amt + (fl_amt > 0 ? sine_c(t->fl_ph) * fl_amt : 0.0f)) * sp;
+        t->mv += (mv_t - t->mv) * 0.0005f;       /* (~90 ms) */
+        float d = 0.0f;
+        if (t->mv > 1e-4f) d = (t->wow_v * 0.0045f * t->mv * t->mv + sine_c(t->fl_ph) * 0.00028f * t->mv) * (float)TAPE_SR * sp;
         float x = head_read(t, &t->h, d);
         if (t->h.left > 0) { x *= sine_c(t->h.g * 0.25f); t->h.g += t->h.gd; t->h.left--; }
         head_move(&t->h, t->h.spd * inc);
         if (t->gh.on) {
-            t->gh.spd += (spd_t - t->gh.spd) * 0.0022f;
+            t->gh.spd += (spd_t - t->gh.spd) * t->glide;
             float y = head_read(t, &t->gh, d);
             x += y * sine_c(0.25f + (1.0f - t->gh.g) * 0.25f);
             t->gh.g += t->gh.gd; head_move(&t->gh, t->gh.spd * inc);
@@ -479,7 +481,9 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         T->comp_env += (lvl - T->comp_env) * (lvl > T->comp_env ? 0.0016f : 0.0001f);
         lv += lvl;
         cg0 += dcg; sl *= cg0; sr *= cg0;
-        if (mv > 0.01f) {                        /* chorus: MOVEMENT's third part, two modulated taps 7-13 ms */
+        T->ch_mv += (mv - T->ch_mv) * 0.0005f;   /* (glided: the chorus fading in and out, never switched) */
+        {                                        /* chorus: MOVEMENT's third part, two modulated taps 7-13 ms (always running,
+                                                  * so its line holds the sound when it comes in) */
             T->ch_buf[0][T->ch_w] = sl; T->ch_buf[1][T->ch_w] = sr;
             T->ch_ph += 0.43f / HR; if (T->ch_ph >= 1.0f) T->ch_ph -= 1.0f;
             float wet[2];
@@ -490,7 +494,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
                 wet[c] = T->ch_buf[c][a] + (T->ch_buf[c][b] - T->ch_buf[c][a]) * f;
             }
             T->ch_w = (T->ch_w + 1) & 511;
-            float mm = 0.5f * mv;
+            float mm = 0.5f * T->ch_mv;
             sl = sl * (1.0f - 0.3f * mm) + wet[1] * mm; sr = sr * (1.0f - 0.3f * mm) + wet[0] * mm;
         }
         /* the bass mono and centred: the sides high-passed at ~120 Hz (two one-poles) */

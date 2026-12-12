@@ -14,6 +14,14 @@
 #define KEY_POLY 8
 #define UI_Q 32
 #define FADE_S 0.03f                     /* the old tape dipping out before a new print's line */
+/* the black keys' effects, held (Engine.fx bits): 0-3 each track DOWN (half speed, an octave down), 4-7 each track UP
+ * (double speed, an octave up), both a track's together REVERSED; then STOP (the whole tape braking), WOBBLE (MOVEMENT
+ * full), SCATTER (DRIFT full) */
+#define FX_DOWN(t) (1u << (t))
+#define FX_UP(t) (1u << (4 + (t)))
+#define FX_STOP (1u << 8)
+#define FX_WOBBLE (1u << 9)
+#define FX_SCATTER (1u << 10)
 
 typedef struct { uint8_t trk, note, vel; } UiNote;
 
@@ -48,6 +56,8 @@ struct Engine {
     /* each track's place, steps into its loop, where the clock says */
     float tp[NTRK];
     int drifting, realign;
+    volatile uint32_t fx; uint32_t fx_was;   /* the black keys' effects held (FX_*), and last block's */
+    float base_spd[NTRK]; int resync[NTRK];   /* each track's speed without them; to be put back in time once let go */
     /* the keys: the chosen track's sound in the scale */
     Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next;
     volatile uint32_t key_in[32]; volatile uint32_t key_w, key_r;

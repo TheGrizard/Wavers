@@ -88,6 +88,14 @@ int main(int argc, char **argv)
                         pat.drone ? ENGINE_NAME[pat.eng[0]] : KICK_NAME[pat.kick], style_name(0, pat.drone, pat.ext[EXT_STYLE]),
                         ENGINE_NAME[pat.eng[1]], style_name(1, 0, pat.ext[EXT_STYLE + 1]), ENGINE_NAME[pat.eng[2]], style_name(2, 0, pat.ext[EXT_STYLE + 2]),
                         ENGINE_NAME[pat.eng[3]], style_name(3, 0, pat.ext[EXT_STYLE + 3])); }
+        } else if (!strcmp(sc, "perform")) {     /* the black keys, held in turn over a loop */
+            static const struct { float at, len; uint32_t fx; } P[] = {
+                { 12, 2.5f, FX_DOWN(2) }, { 16, 2.5f, FX_UP(2) }, { 20, 3, FX_DOWN(2) | FX_UP(2) }, { 25, 2.5f, FX_DOWN(1) },
+                { 29, 2, FX_UP(3) }, { 32, 3, FX_DOWN(0) | FX_UP(0) | FX_DOWN(3) | FX_UP(3) }, { 37, 2.5f, FX_STOP },
+                { 42, 4, FX_WOBBLE }, { 48, 5, FX_SCATTER }, { 55, 3, FX_DOWN(1) | FX_DOWN(2) | FX_DOWN(3) | FX_DOWN(0) } };
+            uint32_t fx = 0;
+            for (unsigned q = 0; q < sizeof P / sizeof P[0]; q++) if (t >= (double)P[q].at && t < (double)(P[q].at + P[q].len)) fx |= P[q].fx;
+            eng.fx = fx;
         } else if (!strcmp(sc, "reprint") && t >= 15 && !reprinted) { reprinted = 1; patch_roll(&pat, 777u, 1, 0, fit); engine_print(&eng, 0xFu, 1); }
         block(L, R);
         if (eng.printed != (uint32_t)printed) { printed = (int)eng.printed; fprintf(stderr, "  printed at %.2f s: balance %+.1f %+.1f %+.1f %+.1f dB\n", t,

@@ -45,9 +45,9 @@ stays on the beat.
 | ALGORITHM | your saved patches |
 | SAVE | keep the patch |
 | PLAY | stop (the tape winds down) / start (it spins up) |
-| OCT- / OCT+ | the keys' octave (both melody and bass) |
+| OCT- / OCT+ | the white keys' octave |
 | white keys | the melody's sound in the scale |
-| black keys | the bass's sound in the scale |
+| black keys, held | each track down / up (both: reversed), STOP, WOBBLE, SCATTER |
 | EDIT, SEQ, GLO, ARP | the pages (pressed again: the next of its pages) |
 | GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT |
 
@@ -192,10 +192,24 @@ ARP again: **USB AUDIO** (the recording's level) and **BLUETOOTH** (OFF, FIND ME
 
 ## 11. The keys
 
-The **white keys** play the **melody's** sound and the **black keys** the **bass's**, both in the patch's key and scale:
-bottom to top, the scale's notes from the key's root, each at its track's own register (the bass where the tape's bass
-plays). It doesn't matter which track is chosen. **OCT-** and **OCT+** move both by octaves. Each plays at its track's
-pan and level, beside the tape: recording them onto a track is coming in a later version.
+The **white keys** play the **melody's** sound in the patch's key and scale: bottom to top, the scale's notes from the
+key's root. **OCT-** and **OCT+** move them by octaves. They play at the melody's pan and level, beside the tape
+(recording them onto a track is coming in a later version).
+
+The **black keys** are **effects on the tape, for as long as you hold them**. Left to right:
+
+| Black keys | While held |
+| --- | --- |
+| 1 and 2 | **KICK** (or DRONE): **down** (half speed, an octave lower) and **up** (double speed, an octave higher) |
+| 3 and 4 | **PAD**: down and up |
+| 5 and 6 | **MELODY**: down and up |
+| 7 and 8 | **BASS**: down and up |
+| 9 | **STOP**: the whole tape brakes to a halt; let go and it spins back up |
+| 10 | **WOBBLE**: MOVEMENT at full |
+| 11 | **SCATTER**: DRIFT at full, the loops flying apart |
+
+Hold a track's **down and up together** and it plays **reversed**. When you let go of any of them, the tape goes back
+to how it was **in time with the clock** (a short crossfade), so the loop never loses its place.
 
 ## 12. PLAY and STOP
 

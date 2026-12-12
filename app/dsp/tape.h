@@ -40,6 +40,9 @@ typedef struct {
     TCache c[NCACHE]; int cn, clast;
     Head h, gh;                          /* the head, and a ghost fading out after a splice */
     float corr;                          /* the clock's nudge on the speed, this block (staying locked) */
+    float mv;                            /* MOVEMENT as it glides (a WOBBLE key jumps it: the read point mustn't)
+                                          */
+    float glide;                         /* how quickly its reel takes a new speed (a sample's share): 0.0022 ~20 ms; STOP's brake slower */
     int locked;                          /* printing: its first pass and the tail's fold at x1, its loop the recording's, no wow
                                           * (its play head mustn't pass its record head) */
     int rec;                             /* its record head running */
@@ -77,7 +80,7 @@ typedef struct {
     int printing; float bleed; int32_t fold; float aa_c[5], bc[NBAND][5];
     /* the mix */
     float g_l[NTRK], g_r[NTRK], comp_env, comp_g;
-    float ch_buf[2][512]; int ch_w; float ch_ph;
+    float ch_buf[2][512]; int ch_w; float ch_ph, ch_mv;
     float ms_hp[2];
     float up[2][32]; int up_w;
     float out_lvl;
@@ -105,7 +108,7 @@ void tape_mix(Tape *T, float *L, float *R, int n);
  * should be (steps into its loop): the speed nudged to get there, or a splice if it's far */
 void tape_set_len(Tape *T, int i, int steps);
 void tape_steer(Tape *T, int i, float want_steps, int m);
-void tape_jump(Tape *T, int i, float at_steps);           /* a splice to there (realigning) */
+int tape_jump(Tape *T, int i, float at_steps);          /* 1: spliced (0: a crossfade under way, try again) */           /* a splice to there (realigning) */
 void tape_start(Tape *T, int i, int32_t wait);             /* its head at the tape's start after wait HR samples (a print's downbeat) */
 float tape_pos_steps(const Tape *T, int i);              /* where its head is, steps into its loop */
 #endif

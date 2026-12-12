@@ -21,7 +21,7 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 | GLO | SPEED (the tape's, through a stop into reverse), MOVEMENT, AGE, DRIFT; again: key, scale, loop, tempo |
 | EDIT | the chosen track's sound and how it plays (PLAYS); SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
 | PLAY | the tape winds down / spins up |
-| keys | white: the melody's sound in the scale; black: the bass's |
+| keys | white: the melody's sound in the scale; black, held: each track down / up (both: reversed), STOP, WOBBLE, SCATTER |
 | SAVE, ALGORITHM | sixteen patches, kept as recipes and printed again when loaded |
 
 ## How it works

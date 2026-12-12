@@ -20,6 +20,8 @@ wearing down. Made to sync with [After Images](https://TheGrizard.github.io/Afte
   sparse, the bass a pedal or a walk...).
 - **REC prints:** four new loops from the next bar, the rings winding on as the tape is written; held, new phrases; SEL held, one track anew; EDIT held, new
   sounds; SEQ held, new drift lengths.
+- **Black keys to play the tape:** hold one to drop a track an octave or lift it one, both to reverse it, or to stop
+  the whole tape, wobble it or scatter the loops; let go and it's back in time.
 - **Real tape:** each track's speed x2, x1, x1/2, x1/4 or reversed, the pitch moving with it; STOP winds the reels
   down, PLAY spins them up.
 - **DRIFT:** the loops stretched and shrunk apart, step by step, so the rhythm comes apart on the clock; back to 0,

@@ -18,7 +18,8 @@
  *   SAVE               keep the patch (the recipe: loading prints it again); PLAY start (the tape spinning up) / stop
  *                      (winding down); HOME held + OCT- / OCT+ back and forward through what REC replaced;
  *                      OCT- / OCT+ the keys' octave
- *   white keys         the melody's sound in the scale; black keys the bass's */
+ *   white keys         the melody's sound in the scale; black keys, held, left to right: each track DOWN and UP (a
+ *                      pair a track; both: reversed), STOP (the tape braking), WOBBLE, SCATTER; let go, back in time */
 #include "fastmath.h"
 #include "dsp/engine.h"
 #include "btdev.h"
@@ -713,28 +714,45 @@ static void page_to(int pg)
 }
 
 /* ------------------------------------------------------------------ the keys (the owner's): the white keys the
- * melody's sound, the black keys the bass's, both in the patch's key and scale, bottom to top its degrees from the
- * key's root, each at its track's register (OCT- / OCT+ both by octaves). Whichever track is chosen */
+ * melody's sound in the patch's key and scale, bottom to top its degrees from the key's root (OCT- / OCT+ by octaves);
+ * the black keys effects on the tape, held, left to right: each track's DOWN (half speed) and UP (double speed), a
+ * pair a track (both of a pair: that track REVERSED), then STOP (the tape braking), WOBBLE (MOVEMENT full), SCATTER
+ * (DRIFT full). Let go, every head back in time with the clock */
+static const uint32_t BLACK_FX[11] = { FX_DOWN(0), FX_UP(0), FX_DOWN(1), FX_UP(1), FX_DOWN(2), FX_UP(2), FX_DOWN(3), FX_UP(3),
+                                       FX_STOP, FX_WOBBLE, FX_SCATTER };
 static void keys_input(uint32_t keys)
 {
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
     const Scale *sc = &SCALES[set.cur.scale % NUM_SCALES];
-    for (int i = 0; i < 27; i++) {
-        int black = i >= 16, deg = black ? i - 16 : i, kk = black ? BK[deg] : WK[deg];
-        uint32_t b = 1u << kk;
+    for (int i = 0; i < 16; i++) {
+        int kk = WK[i]; uint32_t b = 1u << kk;
         if (kk >= NKEYS) continue;
         int down = (keys & b) && !(ui.keys & b), up = !(keys & b) && (ui.keys & b);
-        int trk = black ? TR_BASS : TR_MELODY;
         if (down) {
             int vel = touch_vel((uint32_t)kk); if (vel <= 0) vel = 96;
-            int base = black ? 36 : 72, k12 = set.cur.key % 12;
-            if (black && k12 > 6) base -= 12;    /* (the bass where the tape's plays: patch.c's register) */
-            int note = base + k12 + 12 * (deg / sc->n + ui.oct) + sc->st[deg % sc->n];
+            int note = 72 + set.cur.key % 12 + 12 * (i / sc->n + ui.oct) + sc->st[i % sc->n];
             note = note < 12 ? 12 : note > 108 ? 108 : note;
             ui.key_note[kk] = (int8_t)note;
-            engine_key(&eng, 1, trk, note, vel); key_events++;
-        } else if (up) engine_key(&eng, 0, trk, ui.key_note[kk], 0);
+            engine_key(&eng, 1, TR_MELODY, note, vel); key_events++;
+        } else if (up) engine_key(&eng, 0, TR_MELODY, ui.key_note[kk], 0);
     }
+    uint32_t fx = 0;
+    for (int i = 0; i < 11; i++) {
+        int kk = BK[i]; uint32_t b = 1u << kk;
+        if (kk >= NKEYS || !(keys & b)) continue;
+        fx |= BLACK_FX[i];
+        if (!(ui.keys & b)) {                    /* (just pressed: its name, briefly) */
+            static const char *const W[3] = { "STOP", "WOBBLE", "SCATTER" };
+            if (i < 8) {
+                int t = i / 2, both = (fx & FX_DOWN(t)) && (fx & FX_UP(t));
+                pop(both ? "REVERSE" : i & 1 ? "UP" : "DOWN", trk_name(t), TRK_C[t]);
+            }
+            else pop("HOLD", W[i - 8], C_TXT);
+            ui.pop_until = plat_ms() + 900u;
+            key_events++;
+        }
+    }
+    eng.fx = fx;
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1249,6 +1267,14 @@ int app_expect(const char *what, int *got)
     if (!strcmp(what, "kvon")) { int k = 0; for (int i = 0; i < KEY_POLY; i++) k += eng.kv[i].on; *got = k; return 1; }
     if (!strncmp(what, "keyson", 6)) { int t = atoi(what + 6) & 3, k = 0; for (int i = 0; i < KEY_POLY; i++) k += eng.kv[i].on && eng.kv[i].hold > 0.0f && eng.kv_trk[i] == t; *got = k; return 1; }
     if (!strncmp(what, "keynote", 7)) { int t = atoi(what + 7) & 3, k = -1; for (int i = 0; i < KEY_POLY; i++) if (eng.kv[i].on && eng.kv[i].hold > 0.0f && eng.kv_trk[i] == t) k = eng.kv[i].note; *got = k; return 1; }
+    if (!strcmp(what, "fx")) { *got = (int)eng.fx; return 1; }
+    if (!strncmp(what, "headspd", 7)) { *got = (int)(eng.T.t[atoi(what + 7) & 3].h.spd * 100.0f); return 1; }
+    if (!strncmp(what, "syncerr", 7)) {          /* (how far a head is from where the clock says, ms) */
+        int i = atoi(what + 7) & 3; const Track *t = &eng.T.t[i];
+        float per = (float)t->len0 / (float)eng.T.L0, len = (float)t->h.len, want = eng.tp[i] * per, have = (float)t->h.ip + t->h.fp, d = want - have;
+        if (d > len * 0.5f) d -= len; else if (d < -len * 0.5f) d += len;
+        *got = (int)(fm_fabsf(d) / (float)TAPE_SR * 1000.0f); return 1;
+    }
     if (!strcmp(what, "samepal")) { *got = set.cur.ext[EXT_PAL] == mark_p.ext[EXT_PAL]; return 1; }
     if (!strncmp(what, "style", 5)) { *got = set.cur.ext[EXT_STYLE + (atoi(what + 5) & 3)]; return 1; }
     if (!strcmp(what, "samelengths")) { *got = !memcmp(set.cur.lfull, mark_p.lfull, sizeof mark_p.lfull); return 1; }
