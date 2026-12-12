@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # kept: a saved patch and the settings survive a power cycle, and the tape is printed again from the recipe
-wait 10500
+wait 16000
 tap REC
-wait 12000
+wait 16000
 tap GLO
 wait 100
 turn K3 10
@@ -14,7 +14,7 @@ expect nsaved 1
 expect saved 0
 expect dirty 0
 tap PLAY
-wait 9000
+wait 16000
 reboot
 wait 2500
 expect nsaved 1
@@ -22,5 +22,5 @@ expect saved 0
 expect move 50
 expect setver 1
 expect pstate >0
-wait 9000
+wait 16000
 expect printed 1

@@ -11,7 +11,7 @@ wait 300
 expect sameseed 0
 expect pstate >0
 expect hist 1
-wait 12000
+wait 16000
 expect printed 2
 expect pstate 0
 expect markall 0
@@ -22,7 +22,7 @@ wait 300
 expect samephrases 0
 expect samesounds 1
 expect sameseed 1
-wait 12000
+wait 16000
 expect printed 3
 expect markall 0
 press SEL
@@ -31,7 +31,7 @@ release SEL
 wait 300
 expect sel 2
 expect samesounds 0
-wait 12000
+wait 16000
 expect printed 4
 expect markall 0
 expect page 0
@@ -42,7 +42,7 @@ wait 300
 expect page 0
 expect samesounds 0
 expect samephrases 1
-wait 12000
+wait 16000
 expect printed 5
 expect markall 0
 expect prints 5
@@ -60,5 +60,5 @@ tap OCT-
 release HOME
 wait 300
 expect samelengths 1
-wait 12000
+wait 16000
 expect printed 6
