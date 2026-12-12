@@ -21,7 +21,7 @@ stays on the beat.
 7. GLO: SPEED, MOVEMENT, AGE, DRIFT; the scale
 8. EDIT: a track's sound
 9. SEQ: the drift lengths
-10. FX: the character of MOVEMENT, AGE and DRIFT
+10. FX and LFO: the reverb, the echo, and the character of MOVEMENT, AGE and DRIFT
 11. ARP: MIDI, USB audio, Bluetooth
 12. The keys
 13. PLAY and STOP
@@ -48,12 +48,13 @@ stays on the beat.
 | SAVE | keep the patch |
 | PLAY | stop (the tape winds down) / start (it spins up) |
 | OCT- / OCT+ | the white keys' octave |
-| white keys | the melody's sound in the scale |
+| white keys | the chosen track's sound (SEL) in the scale |
 | black keys | each track's speed down / up a step per press (on into reverse); then WOBBLE, WEAR, SCATTER held, as hard as you strike them |
-| EDIT, SEQ, GLO, FX, ARP | the pages (pressed again: the next of its pages) |
+| EDIT, SEQ, GLO, FX, LFO, ARP | the pages (pressed again: the next of its pages) |
 | GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT |
-| FX K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; FX again, WEAR: BLEED, DULL, NOISE, GLUE; a third time, SPACE: REVERB, SIZE, ECHO, TIME |
-| EDIT a third time (TRACK 3) | the chosen track's GLIDE (melody and bass), REVERB and ECHO sends |
+| FX K1-K4 | REVERB: each track's send; FX again, ECHO: each track's send; a third time, SPACE: REVERB, SIZE, ECHO, TIME |
+| LFO K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; LFO again, WEAR: BLEED, DULL, NOISE, GLUE |
+| EDIT a third time (TRACK 3) | the chosen track's GLIDE (melody and bass) |
 | EDIT K4 | the chosen track's PAN |
 
 ## 2. The first five minutes
@@ -106,8 +107,8 @@ faster or slower with the speed. At DRIFT 0 the four cuts line up into one strai
 
 - **DRIFT** changes each ring's width with its loop's length, and the cuts slip apart.
 - **MOVEMENT** makes the rings wander off centre and their edges waver until they overlap.
-- **AGE** softens the rings' edges: as it goes up they blur and bleed into each other like wet ink, ragged where the
-  tape is worn, and towards the top they **break up**, soft patches of black spreading through them.
+- **AGE** fades the rings like an old print: as it goes up their edges blur into each other, their colours grow paler
+  and dimmer, and worn patches, lighter and darker, travel round with each loop as it plays (the wear is on the tape).
 
 Each REC deals **new colours**, four clearly different ones each time (your sketch's pink, red, yellow and blue are the first set), and the screen moves to them
 as the new tape starts printing. While a print runs, each ring being printed **winds on round from 12 o'clock**
@@ -139,7 +140,8 @@ them; the kick and bass stay near the middle.
 Pressing **REC** deals a new patch and **prints** it: the old tape dips out just before the next bar line and the new
 phrases are played onto the tape from that bar line, once round the loop. Each print is **level-matched**: when it
 finishes, Wavers measures each track's sound across the octaves and sets the four so the mix sits close to pink noise
-(an even spread of energy from the bass to the top), the bass kept mono and in the middle. It listens as an ear does:
+(an even spread of energy from the bass to the top), the bass kept mono and in the middle, and the kick set a little
+above it so it's felt. It listens as an ear does:
 the octaves from 1 to 4 kHz count for more, as they sound louder than they measure, and where a part is piercing up
 there it turns that part down or gently takes some of its top off.
 
@@ -165,7 +167,7 @@ see how many seconds of tape a track has.
 K1 to K4: **SPEED**, **MOVEMENT**, **AGE**, **DRIFT** (where the siblings have MOOD, ACTIVITY, EVOLVE, DRIFT).
 
 - **SPEED** (K1): the whole tape's speed (and so its pitch). 12 o'clock is x1; to the right up to x2; to the left down through x1/2 and x1/4
-  to a stop, then into reverse, -x1 at the far left. On its own clock (INT) it sweeps smoothly; following or leading a
+  to a stop, then into reverse, -x2 at the far left. On its own clock (INT) it sweeps smoothly; following or leading a
   MIDI clock it steps through the clock-friendly speeds only.
 - **DRIFT** (K4): at 0 every loop is the same length, locked together. Turning it up stretches some loops and shrinks
   others, a step at a time, so they phase against each other and the rhythm disintegrates, still on the clock. Back
@@ -186,9 +188,9 @@ GLO again: **SCALE**: **KEY**, **SCALE** (Aeolian, Dorian, minor or major pentat
 **SEL** or **SELECT** chooses the track. **TRACK**: **SOUND** (After Images' sound engines; on track 1 the kick's
 three, 808, THUD and TAPE, then the engines as a drone), **TONE**, **WEIGHT**, **PAN**. **TRACK 2**: **ATTACK**,
 **RELEASE**, **PLAYS** (how it plays: the table in section 3), **SPEED**. **TRACK 3**: **GLIDE** (the melody's or the
-bass's notes sliding into each other, from 30 ms to nearly half a second; OFF for none), **REVERB** and **ECHO** (how
-much of the track goes to the reverb and the tape echo, section 10). A change to the sound, to PLAYS or to GLIDE
-prints that track again a moment after you let go.
+bass's notes sliding into each other, from 30 ms to nearly half a second; OFF for none). A change to the sound, to PLAYS
+or to GLIDE prints that track again a moment after you let go. Beside the track's name, four blobs in the tracks'
+colours show which one is chosen.
 
 ## 9. SEQ: the drift lengths
 
@@ -197,14 +199,19 @@ prints that track again a moment after you let go.
 Each track's loop length at DRIFT 100, in steps (sixteenths). DRIFT moves each loop from the shared length towards
 its own, step by step.
 
-## 10. FX: the character of MOVEMENT, AGE and DRIFT
+## 10. FX and LFO: the reverb, the echo, and the character of MOVEMENT, AGE and DRIFT
 
-![MOTION](img/fx_motion.png) ![WEAR](img/fx_wear.png)
+**FX** is the space: **REVERB** (each track's send into the reverb, K1-K4 kick, bass, pad, melody), FX again **ECHO**
+(each track's send into the tape echo), and a third time **SPACE** (below). REC deals the sends: the pad and the melody
+in the room, the kick a little, the bass dry so the low end stays clean, the melody often echoed; never more than
+halfway.
 
-The macros on GLO say **how much**; the **FX** pages say **what kind**. Every knob here is at **12 o'clock** for the
-sound of earlier versions (patches saved before keep that sound).
+![REVERB sends](img/fx_reverb.png) ![MOTION](img/fx_motion.png) ![WEAR](img/fx_wear.png)
 
-**MOTION** (FX):
+**LFO** is the character of the macros: GLO's say **how much**, these say **what kind**. Every knob here is at
+**12 o'clock** for the sound of earlier versions (patches saved before keep that sound).
+
+**MOTION** (LFO):
 
 - **WOW** (K1): how much of MOVEMENT is the slow, seasick pitch wander.
 - **FLUTTER** (K2): how much is the fast, fluttery wobble.
@@ -214,25 +221,27 @@ sound of earlier versions (patches saved before keep that sound).
   wander slowly, on their own. **12 o'clock, BOTH**: both at once, each at full. In between, more of one than the
   other. New patches start at BOTH; patches saved before start at LENGTHS.
 
-**WEAR** (FX again), the parts of AGE:
+**WEAR** (LFO again), the parts of AGE:
 
 - **BLEED** (K1): crosstalk between the tracks, and the ghost of the old recording under a new print.
-- **DULL** (K2): how much the top end rolls off.
-- **NOISE** (K3): hiss and dropouts.
+- **DULL** (K2): how much the top end rolls off (towards the top of AGE, a long way: an old, muffled tape).
+- **NOISE** (K3): hiss and dropouts (far more towards the top of AGE).
 - **GLUE** (K4): tape compression and saturation holding the tracks together.
 
 Turn one fully left to take that part out of AGE altogether; fully right doubles it.
 
 **SPACE** (FX a third time): a **reverb** and a **tape echo**.
 
-- **REVERB** (K1): how loud the reverb is. Each track's own share goes in on TRACK 3 (REC deals them: the pad and the
-  melody in the room, the kick a little, the bass dry so the low end stays clean).
+- **REVERB** (K1): the reverb's mix. Up to 12 o'clock it comes up under the tracks, each by its own send. Past
+  12 o'clock every track goes into it fully and the dry sound fades away: fully right is **all reverb**, kept as
+  loud as the dry was. REC deals the mix too, always under 12 o'clock: going past is yours to do.
 - **SIZE** (K2): how long it rings, from a small room to a long wash, the longer the darker.
 - **ECHO** (K3): how loud the echo is and how many times it repeats; each repeat darker and softer, as on a tape echo.
 - **TIME** (K4): the echo's time, in step with the tempo: 1/16, 1/8, 1/8 DOT, 1/4, 1/4 DOT. Changing it bends the
   repeats' pitch on the way, as a tape echo does.
 
 The reverb and the echo take some of the tape's memory, so each track has about 8 seconds of tape where it had 9.
+Notes you play on the keys go into the reverb and the echo by their track's sends too, and are muted with their track.
 
 ## 11. ARP: MIDI, USB audio, Bluetooth
 
@@ -249,8 +258,10 @@ ARP again: **USB AUDIO** (the recording's level) and **BLUETOOTH** (OFF, FIND ME
 
 ## 12. The keys
 
-The **white keys** play the **melody's** sound in the patch's key and scale: bottom to top, the scale's notes from the
-key's root. **OCT-** and **OCT+** move them by octaves. They play at the melody's pan and level, beside the tape
+The **white keys** play the **chosen track's** sound (choose it with **SEL** or **SELECT**) in the patch's key and
+scale: bottom to top, the scale's notes from the key's root, each track in its own register (the bass and drone low,
+the pad in the middle, the melody above; the kick tuned up the scale). **OCT-** and **OCT+** move them by octaves.
+They play at that track's pan and level, beside the tape
 (recording them onto a track is coming in a later version).
 
 The **black keys**, left to right:
@@ -265,12 +276,15 @@ The **black keys**, left to right:
 | 10 | **WEAR**, held: AGE turned up |
 | 11 | **SCATTER**, held: DRIFT turned up, the loops flying apart |
 
-The speed keys **stay where you leave them**: each press of **down** halves the track's speed (an octave lower), each
-**up** doubles it, through x2, x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2), the same steps as HOME
-held + its knob. The track stays **in time with the clock** (a short crossfade once its reel is up to speed).
+Each press of a speed key's **down** halves the track's speed (an octave lower), each **up** doubles it, through x2,
+x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2). It's a performance: the track stays there until the
+**loop comes round to its start** (at least a bar after your last press), then **drifts back** to its own speed, the
+reel easing there over about a second, and lands **in time with the loop** as if it had never moved. (For a speed that
+stays, hold HOME and turn the track's knob.)
 
 WOBBLE, WEAR and SCATTER **follow how hard you strike them**: a light touch nudges the macro a little way up from where
-the knob is, a hard strike takes it all the way. Let go and it's back. (These three are on the keyboard's top row,
+the knob is, a hard strike takes it all the way. Let go and it **fades back over a bar** (SCATTER's loops then lining
+up again at the bar line). (These three are on the keyboard's top row,
 which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
 
 ## 13. PLAY and STOP

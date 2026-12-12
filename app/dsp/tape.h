@@ -50,7 +50,7 @@ typedef struct {
     int32_t wait;                        /* HR samples of silence before its head starts (a print's first downbeat, exactly) */
     float fade, fade_t;                  /* its level into the mix: the old recording dipping out before a new print */
     int snap;                            /* (its gains taken at once, not glided: it was silent, a print's downbeat comes in whole) */
-    Svf tone;                            /* the tape's top: with the speed and AGE */
+    Svf tone, tone2;                     /* the tape's top: with the speed and AGE (two in a row: 24 dB an octave, v0.5) */
     Rng rng;                             /* its own noises (hiss, dropouts, wow): no core shares it */
     float drop, drop_t, drop_left, hiss_lp, wow_v, wow_t, wow_left, fl_ph, fl_hz;
     float gain, gain_now;                /* its level: the pink balance (while printing, a running level match), and as it glides */
@@ -61,7 +61,7 @@ typedef struct {
     float aa[2][2], rph, rprev;          /* anti-alias, resampler */
     int16_t rblk[TB]; int rbn;           /* the block being filled */
     int32_t rn;                          /* tape samples written */
-    int rstep;                           /* the ADPCM's step carried block to block */
+    int rstep, rpred, fstep, fpred;      /* the ADPCM's step and value carried block to block (the fold's its own) */
     float ss, be[NBAND]; int32_t nss; float bz[NBAND][2];
     float old_lp;                        /* the old recording's leak (AGE's bleed at the print) */
     float pre;                           /* its level into the tape */
@@ -92,10 +92,16 @@ typedef struct {
     Space sp;
     float snd_rv[NTRK], snd_ec[NTRK];    /* each track's sends, 0..1 */
     float rv_amt, ec_amt, ec_fb, ec_d;   /* the reverb's and the echo's levels, the echo's repeats, its time (HR samples) */
-    float rv_now, ec_now;                /* (glided) */
+    float rv_dry, rv_push;               /* the dry tracks' level (1, down to 0 as REVERB goes to full wet); how far past 50 */
+    float env_dry, env_wet;              /* (their levels, slowly: full wet made as loud as the dry was) */
+    float rv_now, ec_now, dry_now;       /* (glided) */
+    float key_rv[2][HBLK], key_ec[HBLK];   /* the keys' notes into the reverb and the echo (the last block's, HR; v0.5) */
+    float lift_db[NTRK];                 /* each track's place over the pink balance (v0.5: the kick 3 dB up, the owner's) */
 } Tape;
 
-void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx);
+/* pred: the decoder's value before this block (the last one's end), carried so the block starts where that one left
+ * off (v0.5: a fresh start every block buzzed at 250 Hz, its 64 samples' rate); NULL: the block starts at in[0] exactly */
+void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx, int *pred);
 void adpcm_dec_block(const uint8_t *in, int16_t *out);
 
 void tape_init(Tape *T, uint8_t *mem, uint32_t bytes);

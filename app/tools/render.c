@@ -10,13 +10,14 @@
 #include "engine.h"
 
 static Engine eng;
+static float sine_mul = 1.0f;
 static void sines(int t, float *buf, int n, int32_t at, int32_t loop_end)
 {
     static const float hz[4] = { 110.0f, 164.81f, 220.0f, 329.63f };
     for (int j = 0; j < n; j++) {
         int32_t s = at + j; float x = (float)s / SR;
         float env = s < 0 ? 0.0f : clamp01(x / 0.005f) * clamp01((float)(loop_end - s) / (0.03f * SR) + 1.0f);   /* (a release like a note's) */
-        buf[j] = 0.05f * env * sine_c(hz[t] * x);
+        buf[j] = 0.05f * env * sine_c(hz[t] * sine_mul * x);
     }
 }
 static Patch pat;
@@ -50,6 +51,7 @@ int main(int argc, char **argv)
             s = strchr(c, ','); if (!s) break; s++; }
     }
     int torture = !strcmp(sc, "torture");
+    if (getenv("SINEMUL")) sine_mul = (float)atof(getenv("SINEMUL"));
     if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }
     if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;
     engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 271) * 1024u);
@@ -93,11 +95,13 @@ int main(int argc, char **argv)
                         pat.drone ? ENGINE_NAME[pat.eng[0]] : KICK_NAME[pat.kick], style_name(0, pat.drone, pat.ext[EXT_STYLE]),
                         ENGINE_NAME[pat.eng[1]], style_name(1, 0, pat.ext[EXT_STYLE + 1]), ENGINE_NAME[pat.eng[2]], style_name(2, 0, pat.ext[EXT_STYLE + 2]),
                         ENGINE_NAME[pat.eng[3]], style_name(3, 0, pat.ext[EXT_STYLE + 3])); }
-        } else if (!strcmp(sc, "perform")) {     /* the black keys, held in turn over a loop */
-            static const struct { float at, len; uint32_t fx; } P[] = {
-                { 12, 2.5f, FX_DOWN(2) }, { 16, 2.5f, FX_UP(2) }, { 20, 3, FX_DOWN(2) | FX_UP(2) }, { 25, 2.5f, FX_DOWN(1) },
-                { 29, 2, FX_UP(3) }, { 32, 3, FX_DOWN(0) | FX_UP(0) | FX_DOWN(3) | FX_UP(3) }, { 37, 2.5f, FX_STOP },
-                { 42, 4, FX_WOBBLE }, { 48, 5, FX_SCATTER }, { 55, 3, FX_DOWN(1) | FX_DOWN(2) | FX_DOWN(3) | FX_DOWN(0) } };
+        } else if (!strcmp(sc, "perform")) {     /* the black keys (v0.5): speed steps pressed, each drifting back at the
+                                                  * loop's start; WOBBLE, WEAR, SCATTER held, fading over a bar */
+            static const struct { float at; int trk, dir; } S[] = { { 12, 2, -1 }, { 12.4f, 2, -1 }, { 16, 3, 1 }, { 20, 1, -1 },
+                { 20.3f, 1, -1 }, { 20.6f, 1, -1 }, { 21, 1, -1 }, { 26, 0, 1 }, { 30, 3, -1 }, { 30.3f, 3, -1 }, { 30.6f, 3, -1 } };
+            static unsigned next;
+            while (next < sizeof S / sizeof S[0] && t >= (double)S[next].at) { engine_perf_speed(&eng, S[next].trk, S[next].dir); next++; }
+            static const struct { float at, len; uint32_t fx; } P[] = { { 38, 4, FX_WOBBLE }, { 46, 4, FX_WEAR }, { 54, 5, FX_SCATTER } };
             uint32_t fx = 0;
             for (unsigned q = 0; q < sizeof P / sizeof P[0]; q++) if (t >= (double)P[q].at && t < (double)(P[q].at + P[q].len)) fx |= P[q].fx;
             eng.fx = fx;

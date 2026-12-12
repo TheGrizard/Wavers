@@ -1,8 +1,28 @@
 # SPDX-License-Identifier: MPL-2.0
-# the FX pages (the owner's): MOTION (WOW, FLUTTER, CHORUS, DRIFT DOES) and WEAR (BLEED, DULL, NOISE, GLUE), 12 o'clock
-# the v0.3 sound; HOME held + the bottom four white keys mute the tracks; the macro keys as hard as they're struck
+# FX (v0.5, the owner's): each track's reverb send, its echo send, then SPACE; LFO: MOTION (WOW, FLUTTER, CHORUS,
+# DRIFT DOES) and WEAR (BLEED, DULL, NOISE, GLUE), 12 o'clock the v0.3 sound; HOME held + the bottom four white keys
+# mute the tracks; the macro keys as hard as they're struck
 wait 10500
 tap FX
+expect page 13
+turn K3 5
+expect char33 55
+shot fx_reverb.png
+tap FX
+expect page 14
+turn K4 5
+expect char38 55
+shot fx_echo.png
+tap FX
+expect page 12
+turn K1 10
+expect char40 55
+turn K4 1
+expect char43 3
+shot space.png
+tap FX
+expect page 13
+tap LFO
 expect page 9
 expect char18 -1
 expect char25 50
@@ -11,7 +31,7 @@ expect char18 60
 turn K4 -25
 expect char25 0
 shot fx_motion.png
-tap FX
+tap LFO
 expect page 10
 turn K4 -10
 expect char24 30
@@ -50,9 +70,9 @@ wait 200
 expect fxamt1 <35
 expect tmovement <80
 key b8 up
-wait 300
+wait 4000
 key b8 down 127
-wait 200
+wait 600
 expect fxamt1 >95
 expect tmovement >95
 key b8 up
@@ -66,15 +86,20 @@ expect glide2 20
 wait 2500
 expect pstate >0
 shot glide.png
-turn K2 5
-expect ext34 51
-shot track3.png
-tap FX
-tap FX
-tap FX
-expect page 12
-turn K1 10
-expect char40 55
-turn K4 1
-expect char43 3
-shot space.png
+tap HOME
+wait 200
+press SEL
+release SEL
+wait 100
+expect sel 0
+press SEL
+release SEL
+wait 100
+expect sel 3
+key w0 down 100
+wait 100
+expect keyson3 1
+expect keyson2 0
+key w0 up
+wait 300
+expect keyson3 0

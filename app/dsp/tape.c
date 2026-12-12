@@ -25,9 +25,14 @@ static inline int ad_step(int code, int *pred, int *idx)
     return *pred;
 }
 
-void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx)
+void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx, int *pred_io)
 {
     int pred = in[0], idx = *step_idx;
+    if (pred_io) {                               /* sample 0 coded from where the last block ended, as one long stream */
+        int p = *pred_io, best = 0; float be = 1e30f;
+        for (int c = 0; c < 16; c++) { int pp = p, ix = idx; float e = (float)(ad_step(c, &pp, &ix) - in[0]); if (e * e < be) { be = e * e; best = c; } }
+        pred = p; ad_step(best, &pred, &idx);
+    }
     out[0] = (uint8_t)(pred & 255); out[1] = (uint8_t)((pred >> 8) & 255); out[2] = (uint8_t)idx;
     for (int i = 0; i < 32; i++) out[3 + i] = 0;
     for (int i = 1; i < TB; i++) {
@@ -41,6 +46,7 @@ void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx)
         out[3 + (k >> 1)] |= (uint8_t)(code << ((k & 1) * 4));
     }
     *step_idx = idx;
+    if (pred_io) *pred_io = pred;
 }
 
 void adpcm_dec_block(const uint8_t *in, int16_t *out)
@@ -130,6 +136,7 @@ void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
 {
     memset(T, 0, sizeof *T);
     space_init(&T->sp);
+    T->rv_dry = T->dry_now = 1.0f;
     int32_t per = (int32_t)(bytes / NTRK);
     per -= per % TBB;
     for (int i = 0; i < NTRK; i++) {
@@ -175,7 +182,7 @@ static inline float bq(const float *c, float *z, float x)
 void print_begin(Tape *T, uint32_t mask, float bleed, int relayout)
 {
     (void)relayout;
-    bq_lp(T->aa_c, 0.43f * TAPE_SR, SR);
+    bq_lp(T->aa_c, 0.33f * TAPE_SR, SR);         /* (v0.5: 5.3 kHz, was 6.9: less for the 4-bit grain to crunch on) */
     for (int b = 0; b < NBAND; b++) {            /* octave band-passes, 63 Hz .. 4 kHz, at the tape's rate */
         float fc = 62.5f * (float)(1 << b), w = TWO_PI_F * fc / TAPE_SR, al = fm_sinf(w) / (2.0f * 1.41f), a0 = 1.0f + al;
         T->bc[b][0] = al / a0; T->bc[b][1] = 0; T->bc[b][2] = -al / a0; T->bc[b][3] = -2.0f * fm_cosf(w) / a0; T->bc[b][4] = (1.0f - al) / a0;
@@ -186,7 +193,7 @@ void print_begin(Tape *T, uint32_t mask, float bleed, int relayout)
         Track *t = &T->t[i];
         if (!(mask >> i & 1u)) continue;
         t->rec = 1;
-        memset(t->aa, 0, sizeof t->aa); t->rph = 0; t->rprev = 0; t->rbn = 0; t->rn = 0; t->rstep = 20;
+        memset(t->aa, 0, sizeof t->aa); t->rph = 0; t->rprev = 0; t->rbn = 0; t->rn = 0; t->rstep = 20; t->rpred = 0;
         t->ss = 0; t->nss = 0; memset(t->be, 0, sizeof t->be); memset(t->bz, 0, sizeof t->bz); t->old_lp = 0;
         t->written = 0;
         if (t->pre <= 0) t->pre = 1.0f;
@@ -215,9 +222,10 @@ static void put_block(Tape *T, Track *t, int32_t b, int fold, float fd0, float f
         else if (T->bleed > 0.0f) { t->old_lp += 0.25f * ((float)old[k] - t->old_lp); x += T->bleed * t->old_lp; }
         out[k] = (int16_t)(x > 32767.f ? 32767 : x < -32768.f ? -32768 : x);
     }
-    int si = t->rstep;
-    adpcm_enc_block(out, dst, &si);
-    if (!fold) t->rstep = si;
+    /* the stream carried: the record head's from block to block; the fold's from the loop's end on through its blocks */
+    if (!fold && b == 0) t->rpred = out[0];      /* (the tape's first block: from its own first sample) */
+    if (!fold) { adpcm_enc_block(out, dst, &t->rstep, &t->rpred); t->fstep = t->rstep; t->fpred = t->rpred; }
+    else adpcm_enc_block(out, dst, &t->fstep, &t->fpred);
     for (int c = 0; c < NCACHE; c++) if (t->c[c].blk == b) t->c[c].blk = -1;   /* (the play head reads it fresh) */
 }
 
@@ -320,7 +328,7 @@ void print_end(Tape *T)
     float norm = -3.0103f * fm_log2f(tot + 1e-12f) + 2.0f * 3.0103f * fm_log2f(0.17f);
     for (int i = 0; i < NTRK; i++) {
         Track *t = &T->t[i];
-        t->bal_db = x[i] + norm;
+        t->bal_db = x[i] + norm + T->lift_db[i];
         t->shelf_db = sh[i];
         t->gain = t->rms > 1e-5f ? fm_minf(fm_exp2f(t->bal_db * 0.5f * 0.33219f), 8.0f) : 0.0f;
     }
@@ -394,9 +402,12 @@ void tape_track(Tape *T, int i, int m)
     float mv_t = t->locked ? 0.0f : T->movement, ag = T->age;   /* (MOVEMENT glided below: never a jump in the read point) */
     {   /* this block: the tone (the tape's top: with the speed; AGE softens it), wow's next wander, dropouts */
         float sp = fm_fabsf(t->h.spd);
-        float top = 0.40f * TAPE_SR * fm_maxf(sp, 0.25f) * fm_maxf(1.0f - 0.72f * ag * ag * T->k_dull, 0.08f);
-        top = fm_minf(fm_maxf(top, 900.0f), 0.42f * HR);
-        svf_set(&t->tone, top * 2.0f, 0.62f);    /* (svf_set's rate is SR: twice the cutoff at half the rate) */
+        /* (v0.5, the owner's: AGE more extreme at its top, the top end going much further) */
+        float top = 0.31f * TAPE_SR * fm_maxf(sp, 0.25f) * fm_maxf(1.0f - (0.45f * ag * ag + 0.47f * ag * ag * ag * ag) * T->k_dull, 0.06f);
+        top = fm_minf(fm_maxf(top, 500.0f), 0.42f * HR);
+        svf_set(&t->tone, top * 2.0f, 0.54f);    /* (svf_set's rate is SR: twice the cutoff at half the rate) */
+        svf_set(&t->tone2, top * 2.0f, 1.31f);   /* (with the first, a Butterworth's four poles: the grain above the
+                                                    recording's top taken away, v0.5, the owner's "faint crunchy aliasing") */
         t->wow_left -= (float)m / HR;
         if (t->wow_left <= 0) { t->wow_t = rng_bi(&t->rng); t->wow_left = 0.6f + 1.4f * rng_f(&t->rng); }
         t->drop_left -= (float)m / HR;
@@ -405,7 +416,7 @@ void tape_track(Tape *T, int i, int m)
             t->drop_left = t->drop_t > 0 ? rng_range(&t->rng, 0.04f, 0.35f) : rng_range(&t->rng, 0.5f, 3.0f);
         }
     }
-    float hiss = (0.0009f * ag * ag * T->k_noise + 0.00004f) * 32000.0f;
+    float hiss = ((0.0007f * ag * ag + 0.0026f * ag * ag * ag * ag) * T->k_noise + 0.00004f) * 32000.0f;   /* (v0.5: far more at the top) */
     float shg = t->shelf_g, shg1 = shg + (fm_exp2f(t->shelf_db * 0.16610f) - shg) * 0.05f, dshg = (shg1 - shg) / (float)m;   /* (glided) */
     t->shelf_g = shg1;
     float spd_t = t->locked ? fm_minf(T->ratio, 1.0f) : T->spd[i] * T->ratio;
@@ -439,7 +450,7 @@ void tape_track(Tape *T, int i, int m)
             t->gh.g += t->gh.gd; head_move(&t->gh, t->gh.spd * inc);
             if (--t->gh.left <= 0) t->gh.on = 0;
         }
-        x = svf_lp(&t->tone, x * (1.0f / 32000.0f)) * 32000.0f;
+        x = svf_lp(&t->tone2, svf_lp(&t->tone, x * (1.0f / 32000.0f))) * 32000.0f;
         shg += dshg; t->sh_z += 0.35f * (x - t->sh_z); x = t->sh_z + shg * (x - t->sh_z);   /* (the top cut: ~1.5 kHz up) */
         t->dc += 0.0014f * (x - t->dc); x -= t->dc;   /* (DC out, ~5 Hz: a head slowing to a stop holds no step) */
         t->drop += ((1.0f - t->drop_t) - t->drop) * 0.003f;
@@ -477,10 +488,11 @@ void tape_mix(Tape *T, float *L, float *R, int n)
     float cg0 = T->comp_g, cg1 = 1.0f;
     if (glue > 0.01f && T->comp_env > 0.18f) cg1 = fm_powf(0.18f / T->comp_env, 0.5f * glue);
     float dcg = (cg1 - cg0) * inv_m; T->comp_g = cg1;
-    float hl[HBLK], hr[HBLK], lv = 0;
-    float srv[NTRK], sec[NTRK], rv0 = T->rv_now, ec0 = T->ec_now;
+    float hl[HBLK], hr[HBLK], lv = 0, e_dry = 0, e_wet = 0;
+    float srv[NTRK], sec[NTRK], rv0 = T->rv_now, ec0 = T->ec_now, dy0 = T->dry_now;
     T->rv_now += (T->rv_amt - T->rv_now) * 0.05f; T->ec_now += (T->ec_amt - T->ec_now) * 0.05f;   /* (glided a block at a time,) */
-    float drv = (T->rv_now - rv0) * inv_m, dec = (T->ec_now - ec0) * inv_m;                         /* (ramped through it) */
+    T->dry_now += (T->rv_dry - T->dry_now) * 0.05f;
+    float drv = (T->rv_now - rv0) * inv_m, dec = (T->ec_now - ec0) * inv_m, ddy = (T->dry_now - dy0) * inv_m;   /* (ramped through it) */
     for (int i = 0; i < NTRK; i++) { srv[i] = T->snd_rv[i]; sec[i] = T->snd_ec[i]; }
     for (int j = 0; j < m; j++) {
         float sl = 0, sr = 0, rl = 0, rr = 0, ein = 0;
@@ -505,9 +517,10 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         cg0 += dcg; sl *= cg0; sr *= cg0;
         {   /* the space: the sends (after the glue, before the bus squeeze) into the reverb and the echo, back in here so
              * MOVEMENT's chorus and the bass-mono below take them too */
-            float ol, orr; rv0 += drv; ec0 += dec;
-            space_tick(&T->sp, rl * rv0, rr * rv0, ein * 0.5f * ec0, T->ec_d, T->ec_fb, &ol, &orr);
-            sl += ol; sr += orr;
+            float ol, orr; rv0 += drv; ec0 += dec; dy0 += ddy;
+            space_tick(&T->sp, (rl + T->key_rv[0][j]) * rv0, (rr + T->key_rv[1][j]) * rv0, (ein + T->key_ec[j]) * 0.5f * ec0, T->ec_d, T->ec_fb, &ol, &orr);
+            e_dry += sl * sl + sr * sr; e_wet += T->sp.wl * T->sp.wl + T->sp.wr * T->sp.wr;
+            sl = sl * dy0 + ol; sr = sr * dy0 + orr;   /* (REVERB past 50: the dry fading out, full wet at 100) */
         }
         T->ch_mv += (mv - T->ch_mv) * 0.0005f;   /* (glided: the chorus fading in and out, never switched) */
         {                                        /* chorus: MOVEMENT's third part, two modulated taps 7-13 ms (always running,
@@ -532,6 +545,12 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         hl[j] = mid + side; hr[j] = mid - side;
     }
     T->out_lvl = lv * inv_m;
+    {   /* REVERB past 50: its return brought up to where the dry tracks were (over ~0.6 s), so full wet is as loud as dry */
+        T->env_dry += (e_dry * inv_m - T->env_dry) * 0.01f; T->env_wet += (e_wet * inv_m - T->env_wet) * 0.01f;
+        float match = T->env_wet > 1e-9f ? fm_sqrtf(T->env_dry / T->env_wet) : 1.1f;
+        match = fm_minf(fm_maxf(match, 0.5f), 4.0f);
+        T->sp.ret = 1.1f + (match - 1.1f) * T->rv_push;
+    }
     for (int j = 0; j < m; j++) {
         int w = T->up_w = (T->up_w + 15) & 15;   /* (each input written twice, 16 apart: the last 16 in one run) */
         T->up[0][w] = T->up[0][w + 16] = hl[j]; T->up[1][w] = T->up[1][w + 16] = hr[j];

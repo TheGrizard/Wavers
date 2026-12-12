@@ -17,6 +17,9 @@ typedef struct {
     int16_t ap[2][SP_APTOT]; int ap_pos[4];
     float rv_g[SP_LINES], rv_lp[SP_LINES], rv_damp, rt60_now, hp[2];
     float rv_in[2], rv_prev[2], rv_out[2]; int rv_half;
+    float ret;                           /* the reverb's return (glided by space_tick) */
+    float aa_c[5], aa_z[3][2], o_lp[2];  /* (v0.5: the sends low-passed before the half rate, no aliasing; the return smoothed) */
+    float ret_now, wl, wr;               /* (wl, wr: the reverb's last output, before ret: for the mix's level match) */
     int16_t ec[SP_ECHO]; int ec_w, ec_half; float ec_acc, ec_d, ec_lp, ec_hp, ec_ph, ec_last;
 } Space;
 

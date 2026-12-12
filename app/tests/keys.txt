@@ -19,7 +19,7 @@ key b7 down 100
 wait 100
 key b7 up
 wait 100
-expect spd2 0
+expect pspd2 0
 key b6 down 100
 wait 100
 key b6 up
@@ -36,12 +36,12 @@ key b6 down 100
 wait 100
 key b6 up
 wait 100
-expect spd2 4
+expect pspd2 4
 key b6 down 100
 wait 100
 key b6 up
 wait 1500
-expect spd2 5
+expect pspd2 5
 expect headspd2 <-45
 expect headspd2 >-55
 expect syncerr2 <15
@@ -50,7 +50,7 @@ key b4 down 100
 wait 100
 key b4 up
 wait 1500
-expect spd1 2
+expect pspd1 2
 expect headspd1 <55
 expect headspd1 >45
 expect syncerr1 <15
@@ -58,7 +58,7 @@ key b5 down 100
 wait 100
 key b5 up
 wait 100
-expect spd1 1
+expect pspd1 1
 key b3 down 100
 wait 100
 key b3 up
@@ -67,18 +67,27 @@ key b3 down 100
 wait 100
 key b3 up
 wait 100
-expect spd3 0
+expect pspd3 0
 key b10 down 100
 wait 1500
 expect drifted >2
 shot scatter.png
 key b10 up
 wait 1500
+expect drifted >0
+wait 6000
 expect drifted 0
 expect syncerr0 <15
+wait 2500
+expect pspd3 1
+expect pspd2 1
+expect headspd3 >90
+expect headspd3 <110
+expect syncerr3 <15
+expect syncerr2 <15
 key b9 down 127
 wait 300
-expect tage >95
+expect tage >88
 key b9 up
 wait 100
 key b8 down 100

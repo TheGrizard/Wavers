@@ -3,6 +3,7 @@
 #include "engine.h"
 
 static float u(int v) { return (float)v * 0.01f; }
+#define RV_W 0.5f                         /* the reverb's send at REVERB 50 (35 sounds as v0.4's) */
 static float wrapf(float x, float m) { float k = x - m * fm_floorf(x / m); return k < 0 ? k + m : k >= m ? k - m : k; }
 
 /* MOOD: the whole tape's speed. 12 o'clock x1; right, up to x2; left, down through x1/2 and x1/4 to a stop at a quarter
@@ -10,11 +11,15 @@ static float wrapf(float x, float m) { float k = x - m * fm_floorf(x / m); retur
  * stop); on its own clock (INT) a smooth sweep */
 float mood_speed(int mood, int quant)
 {
-    float s = mood >= 50 ? fm_exp2f((float)(mood - 50) * 0.02f) : 1.0f - (float)(50 - mood) * 0.04f;
+    /* (v0.5, the owner's: fully left -x2, as fully right is x2; 25 to 50 as it was, so saved patches there sound the same) */
+    float s;
+    if (mood >= 50) s = fm_exp2f((float)(mood - 50) * 0.02f);
+    else if (mood >= 25) s = 1.0f - (float)(50 - mood) * 0.04f;
+    else { float k = (float)(25 - mood) * 0.04f; s = -2.0f * k * fm_sqrtf(k); }
     if (quant) {
-        static const float Q[7] = { -1.0f, -0.5f, -0.25f, 0.25f, 0.5f, 1.0f, 2.0f };
+        static const float Q[8] = { -2.0f, -1.0f, -0.5f, -0.25f, 0.25f, 0.5f, 1.0f, 2.0f };
         float best = 1.0f, bd = 99.0f;
-        for (int i = 0; i < 7; i++) { float d = fm_fabsf(Q[i] - s); if (d < bd) { bd = d; best = Q[i]; } }
+        for (int i = 0; i < 8; i++) { float d = fm_fabsf(Q[i] - s); if (d < bd) { bd = d; best = Q[i]; } }
         s = best;
     }
     return s;
@@ -57,6 +62,19 @@ void engine_key(Engine *e, int on, int trk, int note, int vel)
     e->key_w = w + 1u;
 }
 
+void engine_perf_speed(Engine *e, int trk, int dir)
+{
+    int t = trk & 3, i = (int)e->p->spd[t] % NUM_SPEEDS + e->poff[t] - dir;   /* (the index runs x2 .. -x2: up is down it) */
+    if (i < 0 || i >= NUM_SPEEDS) return;
+    e->poff[t] = (int8_t)(e->poff[t] - dir); e->pel[t] = 0; e->pret[t] = 0;
+}
+
+int engine_speed_now(const Engine *e, int trk)
+{
+    int i = (int)e->p->spd[trk & 3] % NUM_SPEEDS + e->poff[trk & 3];
+    return i < 0 ? 0 : i >= NUM_SPEEDS ? NUM_SPEEDS - 1 : i;
+}
+
 void engine_all_off(Engine *e)
 {
     for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on) voice_release(&e->kv[i]);
@@ -76,9 +94,10 @@ static void print_synth_start(Engine *e, float synth_at, int n)
     phrases_make(&e->rc, &e->pp, e->T.L0 / 16);
     for (int t = 0; t < NTRK; t++) if (e->pmask >> t & 1u) {
         for (int v = 0; v < 4; v++) e->pv[t][v].on = 0;
-        e->pv_last[t] = -1;
+        e->pv_last[t] = -1; e->poff[t] = 0; e->pret[t] = 0;   /* (a speed key's step: gone with the new print) */
         e->T.t[t].pre = t == TR_KICK && !e->rc.drone ? 1.0f : 2.2f;   /* (into the tape: After Images' voices ~ -20 dBFS) */
     }
+    e->T.lift_db[TR_KICK] = e->rc.drone ? 0.0f : 3.0f;   /* (the owner's: the kicks too soft under the balance) */
     print_begin(&e->T, e->pmask, 0.22f * u(e->pp.age) * u(patch_char(&e->pp, EXT_BLEED, 50)) * 2.0f, relayout);
     e->psmp = -(int32_t)((synth_at - e->step) * (float)e->pstep_s * SR);
     if (e->psmp < -n) e->psmp = -n;
@@ -207,9 +226,18 @@ void engine_block_begin(Engine *e, int n)
     e->fx_was = fx;
     /* the macro keys pushed towards full by how hard they're played (the owner's: velocity, and pressure held) */
     T->drift = u(p->drift); T->movement = u(p->move); T->age = u(p->age);
-    if (fx & FX_SCATTER) T->drift += (1.0f - T->drift) * e->fx_amt[2];
-    if (fx & FX_WOBBLE) T->movement += (1.0f - T->movement) * e->fx_amt[1];
-    if (fx & FX_WEAR) T->age += (1.0f - T->age) * e->fx_amt[3];
+    {   /* held: up to how hard it was struck in ~0.1 s; let go, back down over a bar (SCATTER's loops then realigning at
+         * the bar line as DRIFT going back to 0 does) */
+        static const uint32_t B[4] = { FX_STOP, FX_WOBBLE, FX_SCATTER, FX_WEAR };
+        float down = (float)n / SR / (16.0f * step_s);
+        for (int k = 1; k < 4; k++) {
+            if (fx & B[k]) e->fx_env[k] += (e->fx_amt[k] - e->fx_env[k]) * 0.05f;   /* (~0.1 s: AGE has no glide of its own) */
+            else e->fx_env[k] = fm_maxf(e->fx_env[k] - down, 0.0f);
+        }
+    }
+    T->drift += (1.0f - T->drift) * e->fx_env[2];
+    T->movement += (1.0f - T->movement) * e->fx_env[1];
+    T->age += (1.0f - T->age) * e->fx_env[3];
     /* FX: the character of MOVEMENT and AGE (each 12 o'clock as v0.3) */
     T->k_wow = u(patch_char(p, EXT_WOW, 50)) * 2.0f; T->k_flutter = u(patch_char(p, EXT_FLUTTER, 50)) * 2.0f;
     T->k_chorus = u(patch_char(p, EXT_CHORUS, 50)) * 2.0f; T->k_bleed = u(patch_char(p, EXT_BLEED, 50)) * 2.0f;
@@ -217,14 +245,21 @@ void engine_block_begin(Engine *e, int n)
     T->k_glue = u(patch_char(p, EXT_GLUE, 50)) * 2.0f;
     {   /* the space (v0.4) */
         float rv = u(patch_char(p, EXT_REVERB, 35)), sz = u(patch_char(p, EXT_SIZE, 55)), ec = u(patch_char(p, EXT_ECHO, 30));
-        T->rv_amt = 0.9f * rv; T->ec_amt = ec; T->ec_fb = 0.2f + 0.55f * ec;
+        /* REVERB (the owner's: "go to full wet"): up to 50 the reverb comes up under the tracks, each by its send; from
+         * 50 every send rises to full and the dry tracks fade out (equal power), all reverb at 100 */
+        float push = fm_maxf((rv - 0.5f) * 2.0f, 0.0f);
+        T->rv_amt = RV_W * fm_minf(rv * 2.0f, 1.0f);
+        T->rv_push = push;                       /* (tape_mix makes up the return's level: no more into its 16-bit lines) */
+        T->rv_dry = sine_c(0.25f + 0.25f * push);
+        T->ec_amt = ec; T->ec_fb = 0.2f + 0.55f * ec;
         space_set(&T->sp, 0.8f + 9.0f * sz * sz, 0.35f + 0.35f * sz);
         int ti = patch_char(p, EXT_ETIME, 2); ti = ti < 0 ? 0 : ti >= NUM_ETIMES ? NUM_ETIMES - 1 : ti;
         float d = (float)ECHO_STEPS[ti] * 15.0f / fm_maxf(e->bpm, 30.0f) * HR;   /* (a step: a sixteenth) */
         while (d > (float)(SP_ECHO - 8) * 2.0f) d *= 0.5f;   /* (longer than the line holds: half as long) */
         T->ec_d = d;
         for (int i = 0; i < NTRK; i++) {
-            T->snd_rv[i] = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i]));
+            float s = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i]));
+            T->snd_rv[i] = s + (1.0f - s) * push;
             T->snd_ec[i] = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i]));
         }
     }
@@ -235,11 +270,12 @@ void engine_block_begin(Engine *e, int n)
     float d_len = T->drift * fm_minf((float)(100 - does) * 0.02f, 1.0f), d_lp = T->drift * fm_minf((float)does * 0.02f, 1.0f);
     e->mood_spd = mood_speed(p->mood, e->quant);
     for (int i = 0; i < NTRK; i++) {
-        float s = SPEED_VAL[p->spd[i] % NUM_SPEEDS] * e->mood_spd;
-        if (p->spd[i] != e->last_spd[i]) {       /* (a track's speed changed: once the reel's there, spliced to the clock's
+        int si = engine_speed_now(e, i);
+        float s = SPEED_VAL[si] * e->mood_spd;
+        if (si != e->last_spd[i]) {              /* (a track's speed changed: once the reel's there, spliced to the clock's
                                                     place rather than steered for seconds; SPEED's sweeps still steered) */
             if (e->playing && !T->t[i].locked) e->resync[i] = 1;
-            e->last_spd[i] = p->spd[i];
+            e->last_spd[i] = (uint8_t)si;
         }
         e->base_spd[i] = s;
         Track *t = &T->t[i];
@@ -253,7 +289,10 @@ void engine_block_begin(Engine *e, int n)
         T->spd[i] = s;
         /* the reel: STOP brakes it over ~half a second; let go, it spins up over ~0.2 s; otherwise ~20 ms */
         if ((fx & FX_STOP) && !t->locked) t->glide = 0.00015f + 0.0006f * e->fx_amt[0];   /* (harder, a quicker stop) */
-        else if (t->glide < 0.001f || ((fx_off & FX_STOP) && !t->locked)) t->glide = 0.0011f;
+        else if (e->pret[i] && !t->locked) {     /* a speed key's step drifting back: the reel easing to its speed (~1 s) */
+            t->glide = 0.00018f;
+            if (fm_fabsf(t->h.spd - s * T->ratio) < 0.03f) e->pret[i] = 0;
+        } else if (t->glide < 0.001f || ((fx_off & FX_STOP) && !t->locked)) t->glide = 0.0011f;
         if (t->glide < 0.002f && !(fx & FX_STOP) && fm_fabsf(t->h.spd - s * T->ratio) < 0.05f) t->glide = 0.0022f;
         /* DRIFT's level and pan: each track wandering slowly (a new place every 3-9 s), up to 6 dB down or 3 up and
          * well across the stereo field (the kick and the bass, a little: the low end stays in the middle) */
@@ -264,10 +303,7 @@ void engine_block_begin(Engine *e, int n)
         float pn = (float)((int)p->pan[i] - 50) * 0.02f + e->lp_v[i][1] * d_lp * (i == TR_KICK || i == TR_BASS ? 0.25f : 0.7f);
         T->level[i] = lv; T->pan[i] = pn < -1.0f ? -1.0f : pn > 1.0f ? 1.0f : pn;
     }
-    if (fx_off & FX_SCATTER) {                   /* SCATTER let go: the loops back as DRIFT has them, every head in time */
-        for (int i = 0; i < NTRK; i++) e->resync[i] = 1;
-        if (p->drift == 0) e->realign = 2;
-    }
+    (void)fx_off;
     {   /* a followed clock's tempo against the print's: the tape varispeeds; stopped, the reels wind down */
         float want = e->playing ? e->bpm / e->print_bpm : 0.0f;
         /* (the owner's: STOP a tape slowing down, PLAY a tape speeding up. Stopping, the reels wind down over ~half a
@@ -297,9 +333,18 @@ void engine_block_begin(Engine *e, int n)
         e->realign = 0;
     }
     /* where the clock says each head is (its own speed); the heads steered there as they play */
+    float mpos = wrapf(s0 - e->porigin, (float)L0);   /* (the shared loop's place: back past its start, a loop point) */
+    int looped = mpos < e->mpos;
+    e->mpos = mpos;
     for (int i = 0; i < NTRK; i++) {
         if (T->t[i].locked) e->tp[i] = s0 >= e->porigin ? wrapf(s0 - e->porigin, (float)L0) : 0.0f;
         else e->tp[i] = wrapf(e->tp[i] + 0.0f, (float)T->len_steps[i]);
+        /* a speed key's step: back at the loop's start (the shared loop, as at x1) a bar or more on */
+        e->pel[i] += dsteps;
+        if (e->poff[i] && e->pel[i] >= 16.0f && e->playing && looped) {
+            e->poff[i] = 0; e->pret[i] = 1; e->resync[i] = 1;
+            e->tp[i] = wrapf(mpos, (float)T->len_steps[i]);   /* (its place as if never moved: in phase with the loop again) */
+        }
     }
     for (int i = 0; i < NTRK; i++) {
         Track *t = &T->t[i];
@@ -309,7 +354,8 @@ void engine_block_begin(Engine *e, int n)
         if (e->resync[i]) {                      /* let go: once the reel's back up to speed, spliced to where the clock is */
             float want = T->spd[i] * T->ratio, lim = 0.06f * fm_maxf(fm_fabsf(want), 0.25f);
             t->corr = 0;
-            if (fm_fabsf(t->h.spd - want) < lim && tape_jump(T, i, e->tp[i])) e->resync[i] = 0;
+            if (!e->pret[i] && fm_fabsf(t->h.spd - want) < lim && tape_jump(T, i, e->tp[i])) e->resync[i] = 0;   /* (a step
+                                                    drifting back: once the reel's there) */
             continue;
         }
         tape_steer(T, i, e->tp[i], n / 2);
@@ -376,13 +422,37 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
                 }
             }
         }
+        /* each track's notes at its level and pan (muted with it), and (v0.5) into the reverb and the echo by its sends:
+         * gathered here, taken down to the tracks' rate ([1 3 3 1]/8 a pair: the space keeps under 4 kHz anyway) for
+         * the next block's mix */
+        float sl[BLKN], sr[BLKN], se[BLKN]; int sends = 0;
         for (int t = 0; t < NTRK; t++) {
-            float pg = ((float)((int)e->p->pan[t] - 50) * 0.02f + 1.0f) * 0.125f, g = 0.55f * u(e->p->level[t]);
+            float pg = ((float)((int)e->p->pan[t] - 50) * 0.02f + 1.0f) * 0.125f, g = 0.55f * u(e->p->level[t]) * T->mute_now[t];
             float gl = g * sine_c(0.25f + pg), gr = g * sine_c(pg), dl = (gl - e->kgl[t]) / (float)n, dr = (gr - e->kgr[t]) / (float)n;
             float a = e->kgl[t], b = e->kgr[t];
-            if (any[t]) for (int j = 0; j < n; j++) { a += dl; b += dr; L[j] += kb[t][j] * a; R[j] += kb[t][j] * b; }
+            if (any[t]) {
+                float rv = T->snd_rv[t], ec = T->snd_ec[t];
+                if (!sends) { for (int j = 0; j < n; j++) sl[j] = sr[j] = se[j] = 0; sends = 1; }
+                for (int j = 0; j < n; j++) {
+                    a += dl; b += dr;
+                    float xl = kb[t][j] * a, xr = kb[t][j] * b;
+                    L[j] += xl; R[j] += xr; sl[j] += xl * rv; sr[j] += xr * rv; se[j] += (xl + xr) * ec;
+                }
+            }
             e->kgl[t] = gl; e->kgr[t] = gr;
         }
+        int m = n / 2;
+        if (sends) for (int j = 0; j < m; j++) {
+            int i0 = 2 * j;
+            float p0l = i0 > 0 ? sl[i0 - 1] : e->kd_prev[0], p0r = i0 > 0 ? sr[i0 - 1] : e->kd_prev[1], p0e = i0 > 0 ? se[i0 - 1] : e->kd_prev[2];
+            float n2l = i0 + 2 < n ? sl[i0 + 2] : sl[i0 + 1], n2r = i0 + 2 < n ? sr[i0 + 2] : sr[i0 + 1], n2e = i0 + 2 < n ? se[i0 + 2] : se[i0 + 1];
+            T->key_rv[0][j] = (p0l + 3.0f * (sl[i0] + sl[i0 + 1]) + n2l) * 0.125f;
+            T->key_rv[1][j] = (p0r + 3.0f * (sr[i0] + sr[i0 + 1]) + n2r) * 0.125f;
+            T->key_ec[j] = (p0e + 3.0f * (se[i0] + se[i0 + 1]) + n2e) * 0.125f;
+        }
+        else for (int j = 0; j < m; j++) T->key_rv[0][j] = T->key_rv[1][j] = T->key_ec[j] = 0;
+        if (sends) { e->kd_prev[0] = sl[n - 1]; e->kd_prev[1] = sr[n - 1]; e->kd_prev[2] = se[n - 1]; }
+        else e->kd_prev[0] = e->kd_prev[1] = e->kd_prev[2] = 0;
     }
     for (int i = 0; i < NTRK; i++) {             /* the screen's */
         const Track *t = &T->t[i];

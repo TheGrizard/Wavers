@@ -166,7 +166,7 @@ void patch_roll_phrases(Patch *p, uint32_t seed)
 void patch_send_deal(Patch *p, int t, uint32_t r)
 {
     Rng g; rng_seed(&g, r ^ 0x5EEDu);
-    static const uint8_t RLO[NTRK] = { 0, 25, 15, 0 }, RHI[NTRK] = { 25, 70, 60, 12 };
+    static const uint8_t RLO[NTRK] = { 0, 20, 15, 0 }, RHI[NTRK] = { 25, 50, 45, 12 };   /* (v0.5, the owner's: never over 50) */
     static const float EP[NTRK] = { 0.15f, 0.25f, 0.6f, 0.0f };
     static const uint8_t ELO[NTRK] = { 10, 10, 20, 0 }, EHI[NTRK] = { 30, 35, 70, 0 };
     patch_char_set(p, EXT_RVS + t, RLO[t] + rng_int(&g, RHI[t] - RLO[t] + 1));
@@ -214,6 +214,9 @@ void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s
     patch_roll_phrases(p, rng_u32(&g));
     patch_roll_sounds(p, rng_u32(&g));
     patch_roll_lengths(p, rng_u32(&g));
+    /* the reverb's mix (v0.5, the owner's: dealt, but only under 50: past it the dry fades towards full wet, which is
+     * for you to turn to) */
+    {   Rng h; rng_seed(&h, seed ^ 0xA11Eu); patch_char_set(p, EXT_REVERB, 15 + rng_int(&h, 35)); }
 }
 
 void patch_name(uint32_t seed, char *out)

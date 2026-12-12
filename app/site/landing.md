@@ -20,10 +20,13 @@ wearing down. Made to sync with [After Images](https://TheGrizard.github.io/Afte
   sparse, the bass a pedal or a walk...).
 - **REC prints:** four new loops from the next bar, the rings winding on as the tape is written; held, new phrases; SEL held, one track anew; EDIT held, new
   sounds; SEQ held, new drift lengths.
-- **Black keys to play the tape:** press to drop a track an octave or lift it one, on down into reverse; hold the last
-  three to wobble, wear or scatter the tape, as hard as you strike the key.
+- **Black keys to play the tape:** press to drop a track an octave or lift it one, on down into reverse, drifting
+  back in time at the loop's start; hold the last three to wobble, wear or scatter the tape, as hard as you strike
+  the key, fading back over a bar.
 - **Mutes:** hold HOME and the bottom four white keys light up: tap to mute.
-- **Reverb and tape echo:** a room for the pad and melody, an echo in time with the tempo, each repeat darker.
+- **Reverb and tape echo:** a room for the pad and melody that turns all the way to fully wet, an echo in time with
+  the tempo, each repeat darker.
+- **Play any track:** the white keys play whichever track you choose, in the scale.
 - **Glides:** now and then the melody or bass slides from note to note.
 - **Real tape:** each track's speed x2, x1, x1/2, x1/4 or reversed, the pitch moving with it; STOP winds the reels
   down, PLAY spins them up.

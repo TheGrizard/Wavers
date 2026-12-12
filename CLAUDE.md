@@ -143,5 +143,25 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   (`snd_rv`, `snd_ec` from `EXT_RVS` 32.., `EXT_ECS` 36..), SPACE page (FX x3): REVERB 40, SIZE 41, ECHO 42, TIME 43
   (`ECHO_STEPS`: 1, 2, 3, 4, 6 steps); defaults by `patch_char` (old patches get them too). Memory 39,244 B out of the
   tape (v0.4 device: free 285,300 B, the tape 277,108 B; host `tape_ram` 277,100: 7.9 s a track); callgrind ~11 M instructions a second (playback was ~34 M).
+- v0.5 (the owner's): FX the reverb sends (`PG_RVSEND`, `where` 3 by `ORD`), the echo sends (`PG_ECSEND`), then SPACE
+  (`page_rank` orders a button's pages; the enum and the tests' page numbers kept); MOTION and WEAR on LFO; TRACK 3
+  GLIDE alone. REVERB is a mix: up to 50 the sends as dealt (`RV_W` 0.5 at 50), past it every send pushed to full and
+  the dry faded (equal power, `rv_dry`), the return made up to the dry's level (`env_dry`/`env_wet`, `Space.ret`). REC
+  deals the mix 15-49 and sends at most 50. The white keys play the chosen track (`ui.sel`, `key_trk`; kick 57, drone
+  and bass 36, pad 60, melody 72); the keys' notes muted with their track and into the space by its sends (decimated
+  [1 3 3 1]/8 into `Tape.key_rv`/`key_ec`, a block late). The speed keys a performance (`engine_perf_speed`,
+  `Engine.poff`): back at the shared loop's start a bar or more after the last press, the reel easing (`pret`, glide
+  0.00018), the head's place set as if never moved and spliced once there. WOBBLE/WEAR/SCATTER `fx_env`: up in ~0.1 s,
+  down over a bar. SPEED fully left -x2 (25-50 as before; -2 in the quantised set). The kick 3 dB over the balance
+  (`Tape.lift_db`). AGE's sound: the top `1 - (0.45 a^2 + 0.47 a^4) DULL`, down to 500 Hz; hiss `0.0007 a^2 + 0.0026
+  a^4`. AGE's look: faded (paler, dimmer), soft edges, wear noise turned with each loop, a 2 px grid eased per pixel; no
+  holes. Track pages: four track blobs by the name, no page dots.
+- The tape's grain (v0.5, the owner's "faint crunchy aliasing"): each ADPCM block had started afresh at its exact first
+  sample, the error jumping back every 64 samples: a 250 Hz buzz and sidebands on every bright sound (a 3.3 kHz tone:
+  -4.8 dB of junk). Now the encoder carries its value and step block to block (`rpred`/`rstep`, the fold its own
+  `fpred`/`fstep` from the loop's end): -18.5 dB, the format and decoder unchanged. Also the record top 5.3 kHz (was
+  6.9), the play heads' top a 4-pole Butterworth at 0.31 x 16 kHz x speed, and the space's sends low-passed at 3.8 kHz
+  before its half rate (aliasing there was audible). A lookahead encoder was tried: +0.3 dB once the blocks joined,
+  not kept.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

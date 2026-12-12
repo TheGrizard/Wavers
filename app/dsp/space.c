@@ -17,7 +17,12 @@ void space_init(Space *s)
     for (int i = 0; i < SP_LINES; i++) { sp_rv_off[i] = o; o += SP_RV_LEN[i]; }
     o = 0;
     for (int i = 0; i < 4; i++) { sp_ap_off[i] = o; o += SP_AP_LEN[i]; }
-    s->ec_d = 0.3f * HR_RATE;
+    s->ec_d = 0.3f * HR_RATE; s->ret = s->ret_now = 1.1f;
+    {   /* a Butterworth low-pass at 3.8 kHz: what goes into the half-rate reverb and echo kept under their 5.5 kHz */
+        float w = 6.2831853f * 3800.0f / HR_RATE, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
+        s->aa_c[0] = (1.0f - cs) * 0.5f / a0; s->aa_c[1] = (1.0f - cs) / a0; s->aa_c[2] = s->aa_c[0];
+        s->aa_c[3] = -2.0f * cs / a0; s->aa_c[4] = (1.0f - al) / a0;
+    }
     space_set(s, 3.0f, 0.5f);
 }
 
@@ -28,6 +33,13 @@ void space_set(Space *s, float rt60, float damp)
     for (int i = 0; i < SP_LINES; i++) s->rv_g[i] = fm_exp2f(-9.9658f * (float)SP_RV_LEN[i] / (rt60 * HR_RATE * 0.5f));   /* (-60 dB in rt60) */
 }
 
+static inline float sp_bq(const float *c, float *z, float x)
+{
+    float y = c[0] * x + z[0];
+    z[0] = c[1] * x - c[3] * y + z[1];
+    z[1] = c[2] * x - c[4] * y;
+    return y;
+}
 static inline int16_t sp_to16(float x) { x *= 16384.0f; if (x > 32767.0f) x = 32767.0f; if (x < -32768.0f) x = -32768.0f; return (int16_t)x; }
 static inline float sp_soft(float x) { return x * (27.0f + x * x) / (27.0f + 9.0f * x * x); }   /* (a rational tanh) */
 
@@ -38,7 +50,7 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     s->hp[1] += 0.04f * (rr - s->hp[1]); rr -= s->hp[1];
     /* the reverb runs at half the rate (half the work, half the memory: its tail is dark anyway): each pair of samples
      * averaged in, its output eased between the two it made last */
-    s->rv_in[0] += rl; s->rv_in[1] += rr;
+    s->rv_in[0] += sp_bq(s->aa_c, s->aa_z[0], rl); s->rv_in[1] += sp_bq(s->aa_c, s->aa_z[1], rr);
     float wl, wr;
     if (!s->rv_half) {
         s->rv_half = 1;
@@ -99,12 +111,14 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     float back = el;
     s->ec_hp += 0.03f * (back - s->ec_hp); back -= s->ec_hp;        /* (~110 Hz out of the repeats) */
     s->ec_lp += 0.55f * (back - s->ec_lp); back = s->ec_lp;         /* (~3 kHz: each repeat darker) */
-    float w = sp_soft(ein + fb * back);
+    float w = sp_soft(sp_bq(s->aa_c, s->aa_z[2], ein) + fb * back);
     s->ec_acc += w;
     if (s->ec_half) {
         s->ec[s->ec_w] = sp_to16(s->ec_acc * 0.5f);
         s->ec_acc = 0; s->ec_w = s->ec_w + 1 >= SP_ECHO ? 0 : s->ec_w + 1;
     }
     s->ec_half ^= 1;
-    *ol = 1.1f * wl + el; *or_ = 1.1f * wr + er;
+    s->ret_now += (s->ret - s->ret_now) * 0.0005f; s->wl = wl; s->wr = wr;
+    s->o_lp[0] += 0.7f * (wl - s->o_lp[0]); s->o_lp[1] += 0.7f * (wr - s->o_lp[1]);   /* (~4.5 kHz: the half rate's images out) */
+    *ol = s->ret_now * s->o_lp[0] + el; *or_ = s->ret_now * s->o_lp[1] + er;
 }

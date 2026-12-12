@@ -63,8 +63,12 @@ struct Engine {
     Rng lp_rng;
     float base_spd[NTRK]; int resync[NTRK];   /* each track's speed without them; to be put back in time once let go */
     uint8_t last_spd[NTRK];                /* each track's speed as last seen (a change: resync) */
+    /* the performance (v0.5, the owner's: "drift back to unity to align with the loop so they fade out"): the speed
+     * keys' steps on top of each track's own speed, back to it at the first loop point a bar or more after the last
+     * press, the reel easing there; the macro keys' strengths, fading over a bar once let go */
+    volatile int8_t poff[NTRK]; float pel[NTRK], mpos; uint8_t pret[NTRK]; float fx_env[4];
     /* the keys: the chosen track's sound in the scale */
-    Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next;
+    Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next; float kd_prev[3];
     volatile uint32_t key_in[32]; volatile uint32_t key_w, key_r;
     float kgl[NTRK], kgr[NTRK];
     /* MIDI out */
@@ -79,7 +83,9 @@ float engine_fit_s(const Engine *e);     /* the seconds of tape a track has */
 /* a print: the patch's recipe onto the tape (mask: which tracks; relayout: the loop's length or tempo anew, every track).
  * Playing: from the next bar line; stopped: as it starts */
 void engine_print(Engine *e, uint32_t mask, int relayout);
-void engine_key(Engine *e, int on, int trk, int note, int vel);   /* the FM-1's keys (the UI loop): a note on a track's sound */
+void engine_key(Engine *e, int on, int trk, int note, int vel);
+void engine_perf_speed(Engine *e, int trk, int dir);   /* a speed key: one step down (-1) or up (+1), for a while */
+int engine_speed_now(const Engine *e, int trk);         /* a track's speed with the keys' steps (SPEED_VAL's index) */   /* the FM-1's keys (the UI loop): a note on a track's sound */
 void engine_block_begin(Engine *e, int n);
 void engine_block_track(Engine *e, int i, int n);
 void engine_block_mix(Engine *e, float *L, float *R, int n);
