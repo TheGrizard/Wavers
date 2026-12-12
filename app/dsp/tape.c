@@ -259,8 +259,8 @@ int print_track(Tape *T, int i, const float *in, int n)
 }
 
 /* the pink balance: each track's level chosen so the four together spread their energy evenly across the octaves, as
- * pink noise does (PINK_TILT dB an octave allowed, negative darker), none pushed out (each within 9 dB of the others'
- * middle), then the whole to one loudness. A small search: four numbers, a few hundred tries, once a print */
+ * pink noise does (PINK_TILT dB an octave allowed, negative darker), none pushed out (each within 9 dB under and 6 dB
+ * over the others' middle: a quiet, thin sound isn't hauled up to fill a gap), then the whole to one loudness. A small search: four numbers, a few hundred tries, once a print */
 #define PINK_TILT (-1.0f)
 static float mix_err(const float bd[NTRK][NBAND], const float *x)
 {
@@ -276,7 +276,7 @@ static float mix_err(const float bd[NTRK][NBAND], const float *x)
     for (int b = 0; b < NBAND; b++) { float d = m[b] - mean; err += (b == 0 ? 0.5f : 1.0f) * d * d; }
     for (int i = 0; i < NTRK; i++) xm += x[i];
     xm /= NTRK;
-    for (int i = 0; i < NTRK; i++) { float d = x[i] - xm; err += 0.04f * d * d; if (d < -9.0f) err += (d + 9.0f) * (d + 9.0f) * 4.0f; }
+    for (int i = 0; i < NTRK; i++) { float d = x[i] - xm; err += 0.04f * d * d; if (d < -9.0f) err += (d + 9.0f) * (d + 9.0f) * 4.0f; if (d > 6.0f) err += (d - 6.0f) * (d - 6.0f) * 4.0f; }
     return err;
 }
 

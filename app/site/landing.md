@@ -9,7 +9,7 @@ wearing down. Made to sync with [After Images](https://TheGrizard.github.io/Afte
 ![Wavers on the FM-1's screen: four coloured rings, each a tape loop, cut at its loop point](img/screen.png)
 
 **Version {{VERSION}}** · **[Install it](install/)** · **[User guide](manual/)** · [Play it in your browser](emu/) ·
-[Source](https://github.com/TheGrizard/wavers)
+[Source](https://github.com/TheGrizard/Wavers)
 
 ## What it does
 

@@ -7,8 +7,8 @@
   "tagline": "a generative tape-loop machine: four loops printed, drifting apart",
   "description": "Wavers is a generative tape-loop machine in the spirit of Eno's tape loops and Reels: press REC and a synth prints four loops onto 4-bit tape (a soft kick or a low drone, a warm pad, a falling melody, a simple bass line), then they loop from the tape. Varispeed and reverse are real tape; DRIFT stretches and shrinks the loops apart on the clock, MOVEMENT wobbles them, AGE wears them down. Sync by MIDI clock over USB, TRS or Bluetooth.",
   "tags": ["ambient", "generative", "sampler", "experimental"],
-  "install": "https://github.com/TheGrizard/wavers/releases/latest",
-  "source": "https://github.com/TheGrizard/wavers",
+  "install": "https://github.com/TheGrizard/Wavers/releases/latest",
+  "source": "https://github.com/TheGrizard/Wavers",
   "screenshot": "docs/screen.png",
   "hardware": {
     "models": ["FM-1"],

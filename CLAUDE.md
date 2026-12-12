@@ -53,3 +53,41 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
 - When a change affects how it sounds, render audio examples the owner can listen to before committing to it.
 - Keep the manual, README and site up to date with every feature.
 - Explain things in plain words; the owner is a musician, not a programmer.
+
+## The design as built (v0.1, December 2026)
+
+- `app/dsp/tape.c`: four tracks of 16 kHz IMA ADPCM, 64-sample blocks of 35 bytes, each with its first sample and step
+  (independent: any direction, any speed), a 4-block decode cache per track, Hermite reads. The tape is every byte of
+  RAM nothing is linked into: `ram_layout = "packed"`, `_pool_end .. _sram_end` less 8 KiB (`app.c tape_mem`); the
+  simulator 270 KB (7.9 s a track). **Not yet seen on the device**: the first release's build log gives the real size
+  (build.py's "SRAM ... free" note).
+- The record head (`print_track`, per track, either core): anti-alias, resample, tape saturation, encode; the tail
+  (2.5 s) folded onto the loop's start (decoded, added, encoded again) so the loop has no seam; AGE leaks the old
+  recording under the new (`bleed`). The play heads trail it by `TAPE_LAG` (10 ms) and are `locked` (x1, the
+  recording's loop, no wow) through the first pass and the fold. While printing, each track is level-matched as it
+  goes; at the end the pink balance (`print_end`: octave bands 63 Hz-4 kHz, PINK_TILT -1 dB/oct, each track within
+  -9/+6 dB of the others' middle).
+- The play heads (`tape_track`, at HR = 22.05 kHz): speed with the reel's inertia (~20 ms), wow and flutter displacing
+  the read point (never the timing), a tone filter following the speed and AGE, DC blocked, dropouts, hiss; splices
+  (40 ms equal power, one at a time) for DRIFT lengths, realigning and far clock corrections; loops longer than the
+  recording run on into its start, the seam crossfaded (`TAPE_SEAM` 50 ms). `tape_steer`: each block the head is
+  nudged (at most 3%, 6% when far) towards where the clock says (`engine.tp`), or spliced if 0.25 s off. `tape_mix`:
+  levels x pans (constant power) x balance, AGE's crosstalk and glue (saturation, a slow 2:1 bus compressor), MOVEMENT's
+  chorus, the sides high-passed at 120 Hz (bass mono), then a 31-tap halfband up to 44.1 kHz and a soft clip.
+- `app/dsp/engine.c`: the clock in steps (sixteenths), single precision only (the FM-1 has no doubles: the build
+  refuses soft-double), wrapped by 1536 steps. A print starts at the next bar line (`porigin`): the printed tracks dip
+  out over 30 ms first, the synth starts 10 ms early (`psmp`), the heads start exactly on the downbeat (`tape_start`
+  `wait`). One track can be printed while the others play (SEL + REC, a sound edit). STOP winds the tape down (the
+  ratio to 0 over ~0.5-1 s, then a fade), PLAY spins it up from the top (~0.15 s). MOOD (`mood_speed`): x1 at 50, x2 at
+  100, through a stop at 25 to -x1 at 0; quantised to -1, -1/2, -1/4, 1/4, 1/2, 1, 2 when a clock is followed or led.
+  A followed clock's tempo varispeeds the tape (`T.ratio`), or TEMPO MOVES REPRINT prints again after 2 s settled.
+- `app/dsp/patch.c`: the Patch (128 bytes: seeds for phrases, sounds and DRIFT lengths; key, scale, bars, tempo; kick
+  or drone; levels, pans, speeds; the macros; DRIFT 100's lengths; the sounds; `ext[64]` spare, `ext[60..63]` each
+  track's phrase salt for SEL + REC). Phrases from the seed: kick on beats 1 and 3 (downbeat at the tape's start), or a
+  drone (root and fifth held); pad chords a bar; FALL melody cascades; bass root, fifth or octave. Track 1's kick is
+  Expectation Reality's `drums.c` (808/THUD/TAPE, renamed DRUM_* beside After Images' engines, behind `kick.c`).
+- `app/app.c`: Bubble Gardens' app made over. Settings v1 (`SET_MAGIC` "WAV1"), 16 saved patches, history of 12.
+- Measured (callgrind on tools/render, MOVEMENT and AGE 100): playing ~34 M instructions a second; printing adds
+  ~58 M (the synth) and ~27 M (the record heads) for one pass, split over the two cores. Device % unmeasured yet.
+- Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
+  notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

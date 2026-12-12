@@ -7,8 +7,8 @@ clock, MOVEMENT wobbles them, AGE wears them down. Made to sync with
 [After Images](https://github.com/TheGrizard/After-Images), [Expectation Reality](https://github.com/TheGrizard/Expectation-Reality)
 and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 
-**[Install it](https://thegrizard.github.io/wavers/)** · **[User guide](app/docs/MANUAL.md)** ·
-[Play it in your browser](https://thegrizard.github.io/wavers/emu/)
+**[Install it](https://thegrizard.github.io/Wavers/)** · **[User guide](app/docs/MANUAL.md)** ·
+[Play it in your browser](https://thegrizard.github.io/Wavers/emu/)
 
 ![Wavers on the FM-1's screen](docs/screen.png)
 

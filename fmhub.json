@@ -4,8 +4,8 @@
   "kinds": [
     "synth"
   ],
-  "play": "https://thegrizard.github.io/wavers/emu/",
-  "cheat": "https://thegrizard.github.io/wavers/manual/",
+  "play": "https://thegrizard.github.io/Wavers/emu/",
+  "cheat": "https://thegrizard.github.io/Wavers/manual/",
   "image": "docs/screen.png",
   "color": "#E86EC0",
   "sounds": "none"
