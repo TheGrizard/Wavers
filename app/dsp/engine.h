@@ -62,6 +62,7 @@ struct Engine {
     float lp_v[NTRK][2], lp_t[NTRK][2], lp_left[NTRK];   /* DRIFT's level and pan wandering: where, where to, how long */
     Rng lp_rng;
     float base_spd[NTRK]; int resync[NTRK];   /* each track's speed without them; to be put back in time once let go */
+    uint8_t last_spd[NTRK];                /* each track's speed as last seen (a change: resync) */
     /* the keys: the chosen track's sound in the scale */
     Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next;
     volatile uint32_t key_in[32]; volatile uint32_t key_w, key_r;

@@ -34,6 +34,7 @@ void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_byt
     e->step = -(((float)TAPE_LAG / TAPE_SR + FADE_S) / e->pstep_s + 0.02f);
     rng_seed(&e->lp_rng, 0xD21F7u);
     for (int i = 0; i < 4; i++) e->fx_amt[i] = 1.0f;
+    for (int i = 0; i < NTRK; i++) e->last_spd[i] = p->spd[i];
 }
 
 void (*wv_print_hook)(int t, float *buf, int n, int32_t at, int32_t loop_end);
@@ -211,6 +212,11 @@ void engine_block_begin(Engine *e, int n)
     e->mood_spd = mood_speed(p->mood, e->quant);
     for (int i = 0; i < NTRK; i++) {
         float s = SPEED_VAL[p->spd[i] % NUM_SPEEDS] * e->mood_spd;
+        if (p->spd[i] != e->last_spd[i]) {       /* (a track's speed changed: once the reel's there, spliced to the clock's
+                                                    place rather than steered for seconds; SPEED's sweeps still steered) */
+            if (e->playing && !T->t[i].locked) e->resync[i] = 1;
+            e->last_spd[i] = p->spd[i];
+        }
         e->base_spd[i] = s;
         Track *t = &T->t[i];
         int held = !t->locked && ((fx >> i & 1u) || (fx >> (4 + i) & 1u) || (fx & FX_STOP));

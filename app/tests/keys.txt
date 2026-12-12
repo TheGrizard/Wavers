@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # the keys (the owner's): the white keys the melody's sound in the scale (the default patch E minor pentatonic: E G A B
-# D); the black keys effects held, left to right: each track DOWN and UP (a pair a track; both: REVERSED), STOP, WOBBLE,
-# SCATTER, every head back in time with the clock when let go
+# D); the black keys, left to right: each track DOWN and UP (a pair a track), a step along the speeds each press (on into
+# reverse), kept; then WOBBLE, WEAR, SCATTER held, every head back in time with the clock when let go
 wav keys.wav
 wait 10500
 key w0 down 100
@@ -15,45 +15,59 @@ key w1 up
 key w0 up
 wait 200
 expect keyson2 0
-key b4 down 100
 key b5 down 100
-wait 300
-expect fx 68
-expect headspd2 <-90
-expect headspd1 >90
-shot reverse_melody.png
-wait 1500
+wait 100
 key b5 up
+wait 100
+expect spd2 0
+key b4 down 100
+wait 100
 key b4 up
-wait 600
-expect fx 0
-expect headspd2 >90
+wait 100
+key b4 down 100
+wait 100
+key b4 up
+wait 100
+key b4 down 100
+wait 100
+key b4 up
+wait 100
+key b4 down 100
+wait 100
+key b4 up
+wait 100
+expect spd2 4
+key b4 down 100
+wait 100
+key b4 up
+wait 1500
+expect spd2 5
+expect headspd2 <-45
+expect headspd2 >-55
 expect syncerr2 <15
+shot reverse_melody.png
 key b2 down 100
-wait 300
+wait 100
+key b2 up
+wait 1500
+expect spd1 2
 expect headspd1 <55
 expect headspd1 >45
-wait 1000
-key b2 up
-wait 600
 expect syncerr1 <15
+key b3 down 100
+wait 100
+key b3 up
+wait 100
+expect spd1 1
 key b7 down 100
-wait 300
-expect headspd3 >190
-wait 1000
+wait 100
 key b7 up
-wait 600
-expect headspd3 <110
-expect syncerr3 <15
-key b8 down 100
-wait 1500
-expect headspd0 <10
-expect headspd3 <10
-key b8 up
-wait 1500
-expect headspd0 >90
-expect syncerr0 <15
-expect syncerr3 <15
+wait 100
+key b7 down 100
+wait 100
+key b7 up
+wait 100
+expect spd3 0
 key b10 down 100
 wait 1500
 expect drifted >2
@@ -62,10 +76,14 @@ key b10 up
 wait 1500
 expect drifted 0
 expect syncerr0 <15
-expect syncerr2 <15
-key b9 down 100
-wait 800
+key b9 down 127
+wait 300
+expect tage >95
 key b9 up
+wait 100
+key b8 down 100
+wait 800
+key b8 up
 tap OCT+
 wait 200
 key w0 down 100

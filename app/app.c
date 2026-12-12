@@ -19,8 +19,8 @@
  *   SAVE               keep the patch (the recipe: loading prints it again); PLAY start (the tape spinning up) / stop
  *                      (winding down); HOME held + OCT- / OCT+ back and forward through what REC replaced;
  *                      OCT- / OCT+ the keys' octave
- *   white keys         the melody's sound in the scale; black keys, held, left to right: each track DOWN and UP (a
- *                      pair a track; both: reversed), STOP (the tape braking), WOBBLE, SCATTER; let go, back in time */
+ *   white keys         the melody's sound in the scale; black keys, left to right: each track DOWN and UP (a pair
+ *                      a track, a step along the speeds each press, on into reverse), then WOBBLE, WEAR, SCATTER held */
 #include "fastmath.h"
 #include "dsp/engine.h"
 #include "btdev.h"
@@ -727,11 +727,10 @@ static void page_to(int pg)
 
 /* ------------------------------------------------------------------ the keys (the owner's): the white keys the
  * melody's sound in the patch's key and scale, bottom to top its degrees from the key's root (OCT- / OCT+ by octaves);
- * the black keys effects on the tape, held, left to right: each track's DOWN (half speed) and UP (double speed), a
- * pair a track (both of a pair: that track REVERSED), then STOP (the tape braking), WOBBLE (MOVEMENT full), SCATTER
- * (DRIFT full). Let go, every head back in time with the clock */
-static const uint32_t BLACK_FX[11] = { FX_DOWN(0), FX_UP(0), FX_DOWN(1), FX_UP(1), FX_DOWN(2), FX_UP(2), FX_DOWN(3), FX_UP(3),
-                                       FX_STOP, FX_WOBBLE, FX_SCATTER };
+ * the black keys, left to right: each track's DOWN and UP, a pair a track, each press a step along the speeds (as
+ * HOME held + K: x2 x1 x1/2 x1/4, then reversed), kept; then WOBBLE (MOVEMENT), WEAR (AGE), SCATTER (DRIFT), held,
+ * as hard as they're struck. Let go, every head back in time with the clock */
+static const uint32_t BLACK_FX[3] = { FX_WOBBLE, FX_WEAR, FX_SCATTER };   /* the last three black keys, held (the owner's: no STOP) */
 static void keys_input(uint32_t keys)
 {
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
@@ -761,22 +760,27 @@ static void keys_input(uint32_t keys)
     for (int i = 0; i < 11; i++) {
         int kk = BK[i]; uint32_t b = 1u << kk;
         if (kk >= NKEYS || !(keys & b)) continue;
-        fx |= BLACK_FX[i];
-        if (i >= 8) {                            /* the macro keys: as hard as they're struck, or pressed held (the owner's) */
-            static const uint8_t SLOT[3] = { 0, 1, 2 };
+        int fresh = !(ui.keys & b);
+        if (i < 8) {                             /* each track's DOWN and UP (the owner's): a press, one step along the
+                                                    speeds, x2 x1 x1/2 x1/4 then reversed -x1/4 -x1/2 -x1 -x2; it stays */
+            if (!fresh) continue;
+            int t = i / 2, v = (int)set.cur.spd[t] + (i & 1 ? -1 : 1);
+            if (v >= 0 && v < NUM_SPEEDS) { set.cur.spd[t] = (uint8_t)v; changed(); }
+            pop(set.cur.spd[t] >= 4 ? "REVERSED" : "SPEED", SPEED_NAME[set.cur.spd[t]], TRK_C[t]);
+            if (ann_on()) say_text(trk_name(t), SPEED_NAME[set.cur.spd[t]]);
+            ui.pop_until = plat_ms() + 900u; key_events++;
+            continue;
+        }
+        fx |= BLACK_FX[i - 8];
+        {   /* WOBBLE, WEAR, SCATTER: as hard as they're struck (the top row: no pressure there) */
+            static const uint8_t SLOT[3] = { 1, 3, 2 };
             float v = (float)touch_vel((uint32_t)kk) / 127.0f, pr = (float)touch_pressure((uint32_t)kk) / 127.0f;
             if (v <= 0.0f) v = 1.0f;
             eng.fx_amt[SLOT[i - 8]] = clampf(fm_maxf(v, pr), 0.15f, 1.0f);
         }
-        if (!(ui.keys & b)) {                    /* (just pressed: its name, briefly) */
-            static const char *const W[3] = { "STOP", "WOBBLE", "SCATTER" };
-            if (i < 8) {
-                int t = i / 2, both = (fx & FX_DOWN(t)) && (fx & FX_UP(t));
-                pop(both ? "REVERSE" : i & 1 ? "UP" : "DOWN", trk_name(t), TRK_C[t]);
-            }
-            else pop("HOLD", W[i - 8], C_TXT);
-            ui.pop_until = plat_ms() + 900u;
-            key_events++;
+        if (fresh) {
+            static const char *const W[3] = { "WOBBLE", "WEAR", "SCATTER" };
+            pop("HOLD", W[i - 8], C_TXT); ui.pop_until = plat_ms() + 900u; key_events++;
         }
     }
     eng.fx = fx;
@@ -1300,6 +1304,7 @@ int app_expect(const char *what, int *got)
     if (!strncmp(what, "fxamt", 5)) { *got = (int)(eng.fx_amt[atoi(what + 5) & 3] * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "tmute", 5)) { *got = (int)(eng.T.mute_now[atoi(what + 5) & 3] * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "char", 4)) { *got = patch_char(&set.cur, atoi(what + 4), -1); return 1; }
+    if (!strcmp(what, "tage")) { *got = (int)(eng.T.age * 100.0f + 0.5f); return 1; }
     if (!strcmp(what, "tmovement")) { *got = (int)(eng.T.movement * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "tlevel", 6)) { *got = (int)(eng.T.level[atoi(what + 6) & 3] * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "headspd", 7)) { *got = (int)(eng.T.t[atoi(what + 7) & 3].h.spd * 100.0f); return 1; }
