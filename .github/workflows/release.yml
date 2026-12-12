@@ -71,15 +71,28 @@ jobs:
         sudo apt-get install -y -qq libfribidi0
         mkdir -p build/release-assets
         ./build.sh --release 0.6
-        OBJDUMP=$(find / -path '*common/bin/objdump' -type f 2>/dev/null | head -1)
-        echo "objdump: $OBJDUMP"
         ELF=app/build/wavers.elf
-        ls -la app/build | head -40
-        "$OBJDUMP" -t "$ELF" | awk '$1 ~ /^0201/' | sort > build/syms.txt || true
-        echo "=== symbols around the crash's PC 0201CF8C ==="
-        awk '{ if ($1 <= "0201cf8c") last=$0; else if (!shown) { print "BEFORE: " last; print "AFTER:  " $0; shown=1 } }' build/syms.txt
-        echo "=== the code there ==="
-        "$OBJDUMP" -d --start-address=0x0201cf00 --stop-address=0x0201d000 "$ELF" | tail -80 || true
+        ls -la app/build | head -40 || true
+        echo "=== symbols around the crash's PC 0201CF8C (nm -n) ==="
+        nm -n "$ELF" > build/syms.txt 2>/dev/null || true
+        wc -l build/syms.txt || true
+        python3 - <<'PY' || true
+        pc = 0x0201CF8C
+        rows = []
+        for ln in open("build/syms.txt"):
+            p = ln.split()
+            if len(p) >= 3:
+                try: rows.append((int(p[0], 16), p[1], p[2]))
+                except ValueError: pass
+        rows.sort()
+        before = [r for r in rows if r[0] <= pc and r[1] in "tTwW"]
+        after = [r for r in rows if r[0] > pc and r[1] in "tTwW"]
+        for r in before[-6:]: print("before %08x %s %s (+0x%x)" % (r[0], r[1], r[2], pc - r[0]))
+        for r in after[:3]: print("after  %08x %s %s" % r)
+        PY
+        TC=$(dirname "$(dirname "$(find / -path '*common/bin/objdump' -type f 2>/dev/null | head -1 || true)")" 2>/dev/null || true)
+        echo "toolchain: $TC"
+        if [ -x "$TC/bin/objdump" ]; then "$TC/bin/objdump" -d --start-address=0x0201cf40 --stop-address=0x0201cfc0 "$ELF" | tail -60 || true; fi
         echo "=== the stacks' static worst ==="
         echo 'stack_check = true' >> app/fm1.toml
         ./build.sh --release 0.6 2>&1 | grep -i -E "stack|error" | head -60 || true
