@@ -3,7 +3,7 @@
 FM1_BASE ?= ../../base
 WERROR ?=
 CFLAGS = -O2 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wdouble-promotion -ffp-contract=off $(WERROR) -I$(FM1_BASE)/include -I../dsp
-SRC = ../dsp/voice.c ../dsp/drums.c ../dsp/kick.c ../dsp/tape.c ../dsp/patch.c ../dsp/engine.c
+SRC = ../dsp/voice.c ../dsp/drums.c ../dsp/kick.c ../dsp/space.c ../dsp/tape.c ../dsp/patch.c ../dsp/engine.c
 render: ../dsp/*.c ../dsp/*.h render.c
 	$(CC) $(CFLAGS) -o render render.c $(SRC) -lm
 clean-render:

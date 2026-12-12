@@ -16,13 +16,13 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 
 | | |
 | --- | --- |
-| K1-K4 | the tracks' levels; HOME held: their speeds (x2, x1, x1/2, x1/4, reversed); HOME held + the bottom four white keys: mutes |
+| K1-K4 | the tracks' levels (kick or drone, bass, pad, melody); HOME held: their speeds (x2, x1, x1/2, x1/4, reversed); HOME held + the bottom four white keys (lit): mutes |
 | REC | four new loops; held: new phrases; SEL + REC: one track; EDIT + REC: new sounds; SEQ + REC: new drift lengths |
 | GLO | SPEED (the tape's, through a stop into reverse), MOVEMENT, AGE, DRIFT; again: key, scale, loop, tempo |
-| EDIT | the chosen track's sound, pan and how it plays (PLAYS); SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
-| FX | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES (lengths, level and pan, or both); again, WEAR: BLEED, DULL, NOISE, GLUE |
+| EDIT | the chosen track's sound, pan and how it plays (PLAYS); a third time: GLIDE and its reverb and echo sends; SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
+| FX | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES (lengths, level and pan, or both); again, WEAR: BLEED, DULL, NOISE, GLUE; again, SPACE: REVERB, SIZE, ECHO, TIME |
 | PLAY | the tape winds down / spins up |
-| keys | white: the melody's sound in the scale; black, held: each track down / up (both: reversed), STOP, WOBBLE, SCATTER (as hard as you strike them) |
+| keys | white: the melody's sound in the scale; black: each track's speed down / up a step a press (on into reverse), then WOBBLE, WEAR, SCATTER held (as hard as you strike them) |
 | SAVE, ALGORITHM | sixteen patches, kept as recipes and printed again when loaded |
 
 ## How it works

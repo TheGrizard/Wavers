@@ -54,8 +54,20 @@ typedef struct {
 #define EXT_MUTE 26                      /* each track muted (bits; HOME held + the bottom four white keys) */
 #define EXT_MREG 27                      /* v0.4's melody register: notes kept at or under D6 (0: v0.1's, as high as they went) */
 #define EXT_GLIDE 28                     /* [4] each track's legato glide (0 none, as before; 1-100: 30 to 430 ms), dealt by REC to the melody and bass */
+/* the space (v0.4), all by patch_char (stored + 1; 0: the default) */
+#define EXT_RVS 32                       /* [4] each track's reverb send (default SEND_DEF) */
+#define EXT_ECS 36                       /* [4] each track's echo send */
+#define EXT_REVERB 40                    /* the reverb's level (35) */
+#define EXT_SIZE 41                      /* its size: how long it rings, how dark (55) */
+#define EXT_ECHO 42                      /* the echo's level and repeats (30) */
+#define EXT_ETIME 43                     /* the echo's time: ECHO_STEPS[] (2: a dotted eighth) */
+#define NUM_ETIMES 5
+extern const uint8_t ECHO_STEPS[NUM_ETIMES];
+extern const char *const ECHO_NAME[NUM_ETIMES];
+extern const uint8_t SEND_DEF[2][4];     /* the sends a patch without them has: [0] reverb, [1] echo; by track */
 static inline int patch_char(const Patch *p, int idx, int dflt) { return p->ext[idx] ? p->ext[idx] - 1 : dflt; }
 static inline void patch_char_set(Patch *p, int idx, int v) { p->ext[idx] = (uint8_t)(v + 1); }
+void patch_send_deal(Patch *p, int t, uint32_t r);   /* a track's reverb and echo sends, dealt */
 #define EXT_SALT 60                      /* [4] each track's phrase salt (SEL + REC) */
 #define WV_NPAL 10
 extern const uint8_t WV_PALETTES[WV_NPAL][4][3];

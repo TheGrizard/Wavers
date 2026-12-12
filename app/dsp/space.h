@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Wavers: the space (v0.4, the owner's "lets add reverb and delay"): a reverb (After Images' eight-line feedback delay
+ * network, made smaller: 11.025 kHz, 16-bit lines and all-passes) and a tape echo (one 16-bit line at half the rate,
+ * darkening and saturating as it repeats, its time in clock steps, gliding when the time changes as a tape echo's
+ * pitch bends). Both run in tape_mix at HR, after the tracks are summed. Their memory comes out of the tape's: ~39 KB. */
+#ifndef WV_SPACE_H
+#define WV_SPACE_H
+#include <stdint.h>
+
+#define SP_LINES 8
+#define SP_RVTOT 5584                    /* the eight lines' lengths summed (space.c's SP_RV_LEN; at HR/2) */
+#define SP_APTOT 316                     /* the four all-passes' (space.c's SP_AP_LEN) */
+#define SP_ECHO 13312                    /* the echo's line at HR/2: 1.21 s */
+
+typedef struct {
+    int16_t rv[SP_RVTOT]; int rv_pos[SP_LINES];
+    int16_t ap[2][SP_APTOT]; int ap_pos[4];
+    float rv_g[SP_LINES], rv_lp[SP_LINES], rv_damp, rt60_now, hp[2];
+    float rv_in[2], rv_prev[2], rv_out[2]; int rv_half;
+    int16_t ec[SP_ECHO]; int ec_w, ec_half; float ec_acc, ec_d, ec_lp, ec_hp, ec_ph, ec_last;
+} Space;
+
+void space_init(Space *s);
+/* rt60 seconds, damp 0..1 (darker); echo_d: the echo's time in HR samples (glided to it), fb 0..0.9 */
+void space_set(Space *s, float rt60, float damp);
+/* one sample: the reverb's send (stereo) and the echo's (mono) in, their returns out */
+void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb, float *ol, float *or_);
+#endif

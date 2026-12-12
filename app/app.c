@@ -28,9 +28,10 @@
 static Engine eng PLAT_POOL;
 
 /* the tape: on the FM-1 every byte of RAM nothing else is linked into (device/app_packed.ld: _pool_end .. _sram_end,
- * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track); the simulator the same */
+ * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track; v0.4 ~278 KB, 7.9 s, the space taking ~40 KB); the
+ * simulator the same */
 #ifdef PLAT_HOST
-static uint8_t tape_ram[320804u];
+static uint8_t tape_ram[278200u];            /* (v0.4: the reverb and echo, ~40 KB, out of it, as on the FM-1) */
 static uint8_t *tape_mem(uint32_t *n) { *n = sizeof tape_ram; return tape_ram; }
 #else
 extern uint32_t _pool_end[], _sram_end[];
@@ -281,10 +282,10 @@ static const char *const TRK_NAME[NTRK] = { "KICK", "PAD", "MELODY", "BASS" };
 static const char *trk_name(int t) { return t == TR_KICK && set.cur.drone ? "DRONE" : TRK_NAME[t & 3]; }
 
 /* ------------------------------------------------------------------ the pages */
-enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
-static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3" };
-static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_EDIT };
-enum { K_NONE, K_PCT, K_GLIDE, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
+enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
+static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "SPACE" };
+static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_EDIT, B_FX };
+enum { K_NONE, K_PCT, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
        K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
@@ -304,8 +305,17 @@ static const Knob PAGES[NPAGES][4] = {
     { { "WOW", K_CHAR, 0, PO(ext) + EXT_WOW }, { "FLUTTER", K_CHAR, 0, PO(ext) + EXT_FLUTTER }, { "CHORUS", K_CHAR, 0, PO(ext) + EXT_CHORUS }, { "DRIFT DOES", K_DDOES, 0, PO(ext) + EXT_DDOES } },
     { { "BLEED", K_CHAR, 0, PO(ext) + EXT_BLEED }, { "DULL", K_CHAR, 0, PO(ext) + EXT_DULL }, { "NOISE", K_CHAR, 0, PO(ext) + EXT_NOISE }, { "GLUE", K_CHAR, 0, PO(ext) + EXT_GLUE } },
     /* TRACK 3 (EDIT a third time; the owner's legato): the melody's or the bass's notes sliding into each other */
-    { { "GLIDE", K_GLIDE, 1, PO(ext) + EXT_GLIDE }, { "", K_NONE, 1, 0 }, { "", K_NONE, 1, 0 }, { "", K_NONE, 1, 0 } },
+    { { "GLIDE", K_GLIDE, 1, PO(ext) + EXT_GLIDE }, { "REVERB", K_CHAR, 1, PO(ext) + EXT_RVS }, { "ECHO", K_CHAR, 1, PO(ext) + EXT_ECS }, { "", K_NONE, 1, 0 } },
+    /* SPACE (FX a third time; the owner's reverb and delay): the returns, the reverb's size, the echo's time */
+    { { "REVERB", K_CHAR, 0, PO(ext) + EXT_REVERB }, { "SIZE", K_CHAR, 0, PO(ext) + EXT_SIZE }, { "ECHO", K_CHAR, 0, PO(ext) + EXT_ECHO }, { "TIME", K_ETIME, 0, PO(ext) + EXT_ETIME } },
 };
+/* the default of an FX value kept by patch_char (0 stored: this) */
+static int ext_def(int idx)
+{
+    if (idx >= EXT_RVS && idx < EXT_RVS + NTRK) return SEND_DEF[0][idx - EXT_RVS];
+    if (idx >= EXT_ECS && idx < EXT_ECS + NTRK) return SEND_DEF[1][idx - EXT_ECS];
+    return idx == EXT_REVERB ? 35 : idx == EXT_SIZE ? 55 : idx == EXT_ECHO ? 30 : idx == EXT_ETIME ? 2 : 50;
+}
 static int page_has_trk(int pg) { return pg == PG_TRACK || pg == PG_TRACK2 || pg == PG_TRACK3; }
 
 #define C_TXT RGB(232, 232, 232)
@@ -429,7 +439,8 @@ static void knob_text(int pg, int k, char *s)
     case K_PAN: if (v >= 49 && v <= 51) text_cat(s, "C"); else { text_cat(s, v < 50 ? "L" : "R"); int_text(v < 50 ? 50 - v : v - 50, s + 1); } break;
     case K_SPEED: text_cat(s, SPEED_NAME[v % NUM_SPEEDS]); break;
     case K_STYLE: text_cat(s, style_name(ui.sel, set.cur.drone, v)); break;
-    case K_CHAR: int_text(v ? v - 1 : 50, s); break;
+    case K_CHAR: int_text(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext)), s); break;
+    case K_ETIME: text_cat(s, ECHO_NAME[(v ? v - 1 : 2) % NUM_ETIMES]); break;
     case K_GLIDE: if (ui.sel < TR_MELODY) text_cat(s, "MELODY, BASS"); else if (!v) text_cat(s, "OFF"); else { int_text(30 + 4 * v, s); text_cat(s, " MS"); } break;
     case K_DDOES: { int d = v ? v - 1 : 0;      /* (0 lengths, 12 o'clock both, 100 level and pan) */
         text_cat(s, d <= 2 ? "LENGTHS" : d >= 98 ? "LEVEL+PAN" : d >= 46 && d <= 54 ? "BOTH" : d < 50 ? "MOSTLY LEN" : "MOSTLY L+P"); break; }
@@ -465,7 +476,8 @@ static float knob_frac(int pg, int k)
     case K_SOUND: return (float)sound_pos(ui.sel) / (float)(sound_n(ui.sel) - 1);
     case K_SPEED: return (float)v / (NUM_SPEEDS - 1);
     case K_STYLE: { int n = style_n(ui.sel, set.cur.drone); return (float)(v % n) / (float)(n - 1); }
-    case K_CHAR: return (float)(v ? v - 1 : 50) / 100.0f;
+    case K_CHAR: return (float)(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext))) / 100.0f;
+    case K_ETIME: return (float)((v ? v - 1 : 2) % NUM_ETIMES) / (float)(NUM_ETIMES - 1);
     case K_GLIDE: return ui.sel < TR_MELODY ? 0.0f : (float)v / 100.0f;
     case K_DDOES: return (float)(v ? v - 1 : 0) / 100.0f;
     case K_LEN: return (float)(v - 4) / 92.0f;
@@ -676,7 +688,8 @@ static void knob_turn(int k, int d)
     case K_MOOD: step = 1; break;
     case K_SPEED: hi = NUM_SPEEDS - 1; step = 1; break;
     case K_STYLE: v %= style_n(ui.sel, set.cur.drone); hi = style_n(ui.sel, set.cur.drone) - 1; step = 1; wrap = 1; break;
-    case K_CHAR: v = v ? v - 1 : 50; step = 2; break;
+    case K_CHAR: v = v ? v - 1 : ext_def((int)(p - set.cur.ext)); step = 2; break;
+    case K_ETIME: v = v ? v - 1 : 2; hi = NUM_ETIMES - 1; step = 1; break;
     case K_GLIDE: if (ui.sel < TR_MELODY) return; step = 2; break;   /* (the melody's and the bass's: one note at a time) */
     case K_DDOES: v = v ? v - 1 : 0; step = 2; break;
     case K_LEN: lo = 4; hi = 96; step = 1; break;
@@ -691,7 +704,7 @@ static void knob_turn(int k, int d)
     if (wrap) v = ((v - lo) % (hi - lo + 1) + (hi - lo + 1)) % (hi - lo + 1) + lo;
     else v = v < lo ? lo : v > hi ? hi : v;
     if (kn->kind == K_REC) *p = (uint8_t)((*p & 2u) | (unsigned)v);
-    else if (kn->kind == K_CHAR || kn->kind == K_DDOES) *p = (uint8_t)(v + 1);   /* (stored + 1: zero is the default) */
+    else if (kn->kind == K_CHAR || kn->kind == K_DDOES || kn->kind == K_ETIME) *p = (uint8_t)(v + 1);   /* (stored + 1: zero is the default) */
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
     /* what it changes on the tape: a sound's TONE, WEIGHT, ATTACK, RELEASE that track printed again; the key, the scale,
@@ -1203,7 +1216,7 @@ static void draw_panel_rows(int y0)
     } else {
         static const char *const HINT[NPAGES] = { "", "SELECT CHOOSES THE TRACK", "SELECT CHOOSES THE TRACK", "EACH LOOP AT DRIFT 100, STEPS",
             "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "",
-            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "THE NOTES SLIDING" };
+            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "SLIDES, ITS REVERB AND ECHO", "THE REVERB AND THE TAPE ECHO" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dimc(C_SUB, 0.8f));
     }
@@ -1357,6 +1370,7 @@ int app_expect(const char *what, int *got)
     if (!strncmp(what, "keynote", 7)) { int t = atoi(what + 7) & 3, k = -1; for (int i = 0; i < KEY_POLY; i++) if (eng.kv[i].on && eng.kv[i].hold > 0.0f && eng.kv_trk[i] == t) k = eng.kv[i].note; *got = k; return 1; }
     if (!strcmp(what, "fx")) { *got = (int)eng.fx; return 1; }
     if (!strcmp(what, "mutes")) { *got = set.cur.ext[EXT_MUTE]; return 1; }
+    if (!strncmp(what, "ext", 3)) { *got = set.cur.ext[atoi(what + 3) & 63]; return 1; }
     if (!strncmp(what, "glide", 5)) { *got = set.cur.ext[EXT_GLIDE + (atoi(what + 5) & 3)]; return 1; }
     if (!strncmp(what, "fxamt", 5)) { *got = (int)(eng.fx_amt[atoi(what + 5) & 3] * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "tmute", 5)) { *got = (int)(eng.T.mute_now[atoi(what + 5) & 3] * 100.0f + 0.5f); return 1; }

@@ -8,6 +8,7 @@
 #ifndef WV_TAPE_H
 #define WV_TAPE_H
 #include "dsp.h"
+#include "space.h"
 
 #ifndef NTRK
 #define NTRK 4
@@ -87,6 +88,11 @@ typedef struct {
     float ms_hp[2];
     float up[2][32]; int up_w;
     float out_lvl;
+    /* the space (v0.4): the reverb and the tape echo, each track's sends, the returns' levels */
+    Space sp;
+    float snd_rv[NTRK], snd_ec[NTRK];    /* each track's sends, 0..1 */
+    float rv_amt, ec_amt, ec_fb, ec_d;   /* the reverb's and the echo's levels, the echo's repeats, its time (HR samples) */
+    float rv_now, ec_now;                /* (glided) */
 } Tape;
 
 void adpcm_enc_block(const int16_t *in, uint8_t *out, int *step_idx);

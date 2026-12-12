@@ -49,10 +49,11 @@ stays on the beat.
 | PLAY | stop (the tape winds down) / start (it spins up) |
 | OCT- / OCT+ | the white keys' octave |
 | white keys | the melody's sound in the scale |
-| black keys, held | each track down / up (both: reversed), STOP, WOBBLE, SCATTER (the last three as hard as you strike them) |
+| black keys | each track's speed down / up a step per press (on into reverse); then WOBBLE, WEAR, SCATTER held, as hard as you strike them |
 | EDIT, SEQ, GLO, FX, ARP | the pages (pressed again: the next of its pages) |
 | GLO K1-K4 | SPEED, MOVEMENT, AGE, DRIFT |
-| FX K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; FX again, WEAR: BLEED, DULL, NOISE, GLUE |
+| FX K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; FX again, WEAR: BLEED, DULL, NOISE, GLUE; a third time, SPACE: REVERB, SIZE, ECHO, TIME |
+| EDIT a third time (TRACK 3) | the chosen track's GLIDE (melody and bass), REVERB and ECHO sends |
 | EDIT K4 | the chosen track's PAN |
 
 ## 2. The first five minutes
@@ -69,16 +70,20 @@ stays on the beat.
 
 ## 3. The four tracks
 
-Outside to inside on the screen, and K1 to K4:
+Outside to inside on the screen, K1 to K4, and the same order on the keys:
 
-1. **KICK or DRONE** (pink): a low, soft kick with its first downbeat at the very start of the tape, on beats 1 and 3,
+1. **KICK or DRONE**: a low, soft kick with its first downbeat at the very start of the tape, on beats 1 and 3,
    sometimes a soft pickup into the loop's top. REC deals a low **drone** instead about half the time: the key's root
    and its fifth held across the whole loop.
-2. **PAD** (red): a warm pad holding the bar's chord.
-3. **MELODY** (yellow): a few simple notes falling down the scale in short cascades.
-4. **BASS** (blue): the chord's root on the downbeat, now and then its fifth or octave.
+2. **BASS**: the chord's root on the downbeat, now and then its fifth or octave.
+3. **PAD**: a warm pad holding the bar's chord.
+4. **MELODY**: a few simple notes falling down the scale in short cascades, kept out of the very top (nothing above
+   D6, where a tone starts to pierce).
 
-All four are in one key and scale. Each REC moves the key round the circle of fifths (unless you follow a clock), and
+Sometimes REC gives the melody or the bass a **glide**: its notes slide into each other, legato, the pitch bending
+from one to the next (TRACK 3's GLIDE sets it yourself).
+
+All four are in one key and scale. Each REC moves the key one step round the circle of fifths, a fifth up or down (unless you follow a clock), and
 deals new sounds from a wide choice for each track (pads from JUNO, STRINGS, CHOIR, ORGAN, VOICE, BRASS, the VHS SYNTH
 and more; melodies from E.PIANO, MALLET, GLASS, BOWL, DX, FM, BLEEP, VOICE and more; basses from SUB, REESE, LADDER,
 SINE and more), new chords, the tempo between 58 and 96 BPM when stopped, and **how each track plays**:
@@ -101,16 +106,16 @@ faster or slower with the speed. At DRIFT 0 the four cuts line up into one strai
 
 - **DRIFT** changes each ring's width with its loop's length, and the cuts slip apart.
 - **MOVEMENT** makes the rings wander off centre and their edges waver until they overlap.
-- **AGE**, from about halfway up, gives the rings a texture of small dots, a few of them worn away, their colours
-  bleeding into each other; the rings always stay rings.
+- **AGE** softens the rings' edges: as it goes up they blur and bleed into each other like wet ink, ragged where the
+  tape is worn, and towards the top they **break up**, soft patches of black spreading through them.
 
-Each REC deals **new colours** (your sketch's pink, red, yellow and blue are the first set), and the screen moves to them
+Each REC deals **new colours**, four clearly different ones each time (your sketch's pink, red, yellow and blue are the first set), and the screen moves to them
 as the new tape starts printing. While a print runs, each ring being printed **winds on round from 12 o'clock**
 behind a bright line (the record head), the tape not yet written a dark shade of its colour.
 
 ![a print winding on, in new colours](img/printing.png)
 
-![DRIFT: the rings' widths and cuts apart](img/drift.png) ![AGE: worn into dots](img/worn.png)
+![DRIFT: the rings' widths and cuts apart](img/drift.png) ![AGE: bleeding and breaking up](img/worn.png)
 
 On the other pages the rings sit above the page's four knobs.
 
@@ -122,9 +127,9 @@ On the other pages the rings sit above the page's four knobs.
 on the beat: **x2, x1, x1/2, x1/4**, then the same **reversed**. A speed change takes the reel a moment, as on a
 real machine (the pitch slides).
 
-**Mutes:** hold **HOME** and tap one of the **bottom four white keys** to mute or unmute a track (left to right:
-kick or drone, pad, melody, bass). The track fades out and back in, its ring dims and HOME shows **MUTE** over its
-knob. The tape keeps running underneath, so it comes back in time. Mutes are saved with the patch.
+**Mutes:** hold **HOME** and the **bottom four white keys** light up: tap one to mute or unmute a track (left to
+right: kick or drone, bass, pad, melody). A playing track's key is bright, a muted one's dim. The track fades out and
+back in, its ring dims and HOME shows **MUTE** over its knob. The tape keeps running underneath, so it comes back in time. Mutes are saved with the patch.
 
 The tracks' **pans** are on the **TRACK** page (**EDIT**, K4 **PAN**, for the track chosen with **SEL**). REC deals
 them; the kick and bass stay near the middle.
@@ -134,7 +139,9 @@ them; the kick and bass stay near the middle.
 Pressing **REC** deals a new patch and **prints** it: the old tape dips out just before the next bar line and the new
 phrases are played onto the tape from that bar line, once round the loop. Each print is **level-matched**: when it
 finishes, Wavers measures each track's sound across the octaves and sets the four so the mix sits close to pink noise
-(an even spread of energy from the bass to the top), the bass kept mono and in the middle.
+(an even spread of energy from the bass to the top), the bass kept mono and in the middle. It listens as an ear does:
+the octaves from 1 to 4 kHz count for more, as they sound louder than they measure, and where a part is piercing up
+there it turns that part down or gently takes some of its top off.
 
 A print plays on at the pitch it was printed at, so REC (and REC held, EDIT + REC) sets **SPEED** and every track's
 speed back to **x1**; SEL + REC sets only the chosen track's speed back. DRIFT stays where you left it.
@@ -148,7 +155,7 @@ The held-button versions print just a part:
 
 **HOME held + OCT-** goes back to the patch REC replaced (printing it again), **OCT+** forward again.
 
-The loop is one to four bars, as long as fits on the tape at the tempo (about 9 seconds a track: at 80 BPM, up to three bars). Tap **HOME** at HOME to
+The loop is one to four bars, as long as fits on the tape at the tempo (about 8 seconds a track: at 80 BPM, up to two and a half bars). Tap **HOME** at HOME to
 see how many seconds of tape a track has.
 
 ## 7. GLO: the macros and the scale
@@ -178,8 +185,10 @@ GLO again: **SCALE**: **KEY**, **SCALE** (Aeolian, Dorian, minor or major pentat
 
 **SEL** or **SELECT** chooses the track. **TRACK**: **SOUND** (After Images' sound engines; on track 1 the kick's
 three, 808, THUD and TAPE, then the engines as a drone), **TONE**, **WEIGHT**, **PAN**. **TRACK 2**: **ATTACK**,
-**RELEASE**, **PLAYS** (how it plays: the table in section 3), **SPEED**. A change to the sound or to PLAYS prints that
-track again a moment after you let go.
+**RELEASE**, **PLAYS** (how it plays: the table in section 3), **SPEED**. **TRACK 3**: **GLIDE** (the melody's or the
+bass's notes sliding into each other, from 30 ms to nearly half a second; OFF for none), **REVERB** and **ECHO** (how
+much of the track goes to the reverb and the tape echo, section 10). A change to the sound, to PLAYS or to GLIDE
+prints that track again a moment after you let go.
 
 ## 9. SEQ: the drift lengths
 
@@ -214,6 +223,17 @@ sound of earlier versions (patches saved before keep that sound).
 
 Turn one fully left to take that part out of AGE altogether; fully right doubles it.
 
+**SPACE** (FX a third time): a **reverb** and a **tape echo**.
+
+- **REVERB** (K1): how loud the reverb is. Each track's own share goes in on TRACK 3 (REC deals them: the pad and the
+  melody in the room, the kick a little, the bass dry so the low end stays clean).
+- **SIZE** (K2): how long it rings, from a small room to a long wash, the longer the darker.
+- **ECHO** (K3): how loud the echo is and how many times it repeats; each repeat darker and softer, as on a tape echo.
+- **TIME** (K4): the echo's time, in step with the tempo: 1/16, 1/8, 1/8 DOT, 1/4, 1/4 DOT. Changing it bends the
+  repeats' pitch on the way, as a tape echo does.
+
+The reverb and the echo take some of the tape's memory, so each track has about 8 seconds of tape where it had 9.
+
 ## 11. ARP: MIDI, USB audio, Bluetooth
 
 ![MIDI](img/midi.png)
@@ -233,24 +253,25 @@ The **white keys** play the **melody's** sound in the patch's key and scale: bot
 key's root. **OCT-** and **OCT+** move them by octaves. They play at the melody's pan and level, beside the tape
 (recording them onto a track is coming in a later version).
 
-The **black keys** are **effects on the tape, for as long as you hold them**. Left to right:
+The **black keys**, left to right:
 
-| Black keys | While held |
+| Black keys | What they do |
 | --- | --- |
-| 1 and 2 | **KICK** (or DRONE): **down** (half speed, an octave lower) and **up** (double speed, an octave higher) |
-| 3 and 4 | **PAD**: down and up |
-| 5 and 6 | **MELODY**: down and up |
-| 7 and 8 | **BASS**: down and up |
-| 9 | **STOP**: the whole tape brakes to a halt; let go and it spins back up |
-| 10 | **WOBBLE**: MOVEMENT turned up |
-| 11 | **SCATTER**: DRIFT turned up, the loops flying apart |
+| 1 and 2 | **KICK** (or DRONE): its speed **down** a step and **up** a step, each press |
+| 3 and 4 | **BASS**: down and up |
+| 5 and 6 | **PAD**: down and up |
+| 7 and 8 | **MELODY**: down and up |
+| 9 | **WOBBLE**, held: MOVEMENT turned up |
+| 10 | **WEAR**, held: AGE turned up |
+| 11 | **SCATTER**, held: DRIFT turned up, the loops flying apart |
 
-STOP, WOBBLE and SCATTER **follow how hard you strike them**: a light touch nudges MOVEMENT or DRIFT a little way up
-from where the knob is, a hard strike takes it all the way; a hard STOP brakes quicker. (These three are on the
-keyboard's top row, which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
+The speed keys **stay where you leave them**: each press of **down** halves the track's speed (an octave lower), each
+**up** doubles it, through x2, x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2), the same steps as HOME
+held + its knob. The track stays **in time with the clock** (a short crossfade once its reel is up to speed).
 
-Hold a track's **down and up together** and it plays **reversed**. When you let go of any of them, the tape goes back
-to how it was **in time with the clock** (a short crossfade), so the loop never loses its place.
+WOBBLE, WEAR and SCATTER **follow how hard you strike them**: a light touch nudges the macro a little way up from where
+the knob is, a hard strike takes it all the way. Let go and it's back. (These three are on the keyboard's top row,
+which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
 
 ## 13. PLAY and STOP
 
@@ -266,7 +287,7 @@ through every update.
 
 ## 15. How the tape works
 
-Each track is about 9 seconds of mono tape at 16 kHz, stored as 4-bit ADPCM in short blocks so it can be read forwards,
+Each track is about 8 seconds of mono tape at 16 kHz, stored as 4-bit ADPCM in short blocks so it can be read forwards,
 backwards and at any speed. The synth's notes stop at the loop's end and their tails are folded onto the loop's start,
 so the loop has no seam. A play head reads each track a few milliseconds behind the record head while it prints (as a
 real tape deck's playback head sits after its record head), so you hear the print as it happens and it carries

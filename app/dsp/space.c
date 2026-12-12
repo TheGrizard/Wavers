@@ -1,0 +1,110 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Wavers: the space (space.h). The reverb is After Images' (dsp/fx.c reverb_run): four all-passes diffusing, then eight
+ * delay lines mixed by a Hadamard matrix, each damped by a one-pole; here at 11.025 kHz, its lines 0.35 of After Images'
+ * (so a little longer in time), all of them 16-bit. */
+#include "space.h"
+#include "dsp.h"
+
+#define HR_RATE 22050.0f
+static const int SP_RV_LEN[SP_LINES] = { 361, 464, 533, 630, 722, 825, 956, 1091 };   /* (5582: under SP_RVTOT; at HR/2) */
+static const int SP_AP_LEN[4] = { 50, 37, 132, 97 };   /* (316) */
+static int sp_rv_off[SP_LINES], sp_ap_off[4];
+
+void space_init(Space *s)
+{
+    memset(s, 0, sizeof *s);
+    int o = 0;
+    for (int i = 0; i < SP_LINES; i++) { sp_rv_off[i] = o; o += SP_RV_LEN[i]; }
+    o = 0;
+    for (int i = 0; i < 4; i++) { sp_ap_off[i] = o; o += SP_AP_LEN[i]; }
+    s->ec_d = 0.3f * HR_RATE;
+    space_set(s, 3.0f, 0.5f);
+}
+
+void space_set(Space *s, float rt60, float damp)
+{
+    if (fm_fabsf(rt60 - s->rt60_now) < 0.02f && fm_fabsf(damp - s->rv_damp) < 0.005f) return;
+    s->rt60_now = rt60; s->rv_damp = damp;
+    for (int i = 0; i < SP_LINES; i++) s->rv_g[i] = fm_exp2f(-9.9658f * (float)SP_RV_LEN[i] / (rt60 * HR_RATE * 0.5f));   /* (-60 dB in rt60) */
+}
+
+static inline int16_t sp_to16(float x) { x *= 16384.0f; if (x > 32767.0f) x = 32767.0f; if (x < -32768.0f) x = -32768.0f; return (int16_t)x; }
+static inline float sp_soft(float x) { return x * (27.0f + x * x) / (27.0f + 9.0f * x * x); }   /* (a rational tanh) */
+
+void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb, float *ol, float *or_)
+{
+    /* ---- the reverb: its send's lows taken out first (no mud: the bass and the kick stay dry underneath) */
+    s->hp[0] += 0.04f * (rl - s->hp[0]); rl -= s->hp[0];
+    s->hp[1] += 0.04f * (rr - s->hp[1]); rr -= s->hp[1];
+    /* the reverb runs at half the rate (half the work, half the memory: its tail is dark anyway): each pair of samples
+     * averaged in, its output eased between the two it made last */
+    s->rv_in[0] += rl; s->rv_in[1] += rr;
+    float wl, wr;
+    if (!s->rv_half) {
+        s->rv_half = 1;
+        wl = 0.5f * (s->rv_prev[0] + s->rv_out[0]); wr = 0.5f * (s->rv_prev[1] + s->rv_out[1]);
+    } else {
+    s->rv_half = 0;
+    float in[2] = { s->rv_in[0] * 0.5f, s->rv_in[1] * 0.5f };
+    s->rv_in[0] = s->rv_in[1] = 0;
+    for (int a = 0; a < 4; a++) {                /* diffusion: each channel through its own all-pass of the four */
+        int p = s->ap_pos[a];
+        for (int c = 0; c < 2; c++) {
+            int16_t *b = s->ap[c] + sp_ap_off[a];
+            float d = (float)b[p] * (1.0f / 16384.0f), y = -0.6f * in[c] + d;
+            b[p] = sp_to16(in[c] + 0.6f * y);
+            in[c] = y;
+        }
+        s->ap_pos[a] = p + 1 >= SP_AP_LEN[a] ? 0 : p + 1;
+    }
+    float o[SP_LINES], dk0 = 0.85f - 0.7f * (1.0f - s->rv_damp), dk = 1.0f - dk0 * dk0;   /* (the damping: a one-pole each
+                                                    line, as it was at the full rate) */
+    int16_t *ln[SP_LINES];
+    for (int k = 0; k < SP_LINES; k++) {
+        ln[k] = s->rv + sp_rv_off[k] + s->rv_pos[k];
+        s->rv_lp[k] += dk * ((float)*ln[k] * (1.0f / 16384.0f) - s->rv_lp[k]);
+        o[k] = s->rv_lp[k] * s->rv_g[k];
+    }
+    /* the Hadamard mix, written out (three stages of butterflies), scaled by 1/sqrt(8); the send in, alternating signs */
+    float a0 = o[0] + o[1], a1 = o[0] - o[1], a2 = o[2] + o[3], a3 = o[2] - o[3], a4 = o[4] + o[5], a5 = o[4] - o[5], a6 = o[6] + o[7], a7 = o[6] - o[7];
+    float b0 = a0 + a2, b2 = a0 - a2, b1 = a1 + a3, b3 = a1 - a3, b4 = a4 + a6, b6 = a4 - a6, b5 = a5 + a7, b7 = a5 - a7;
+    const float q = 0.35355339f, il = in[0] * 0.5f, ir = in[1] * 0.5f;
+    *ln[0] = sp_to16((b0 + b4) * q + il); *ln[4] = sp_to16((b0 - b4) * q + il);
+    *ln[1] = sp_to16((b1 + b5) * q + ir); *ln[5] = sp_to16((b1 - b5) * q + ir);
+    *ln[2] = sp_to16((b2 + b6) * q - il); *ln[6] = sp_to16((b2 - b6) * q - il);
+    *ln[3] = sp_to16((b3 + b7) * q - ir); *ln[7] = sp_to16((b3 - b7) * q - ir);
+    for (int k = 0; k < SP_LINES; k++) s->rv_pos[k] = s->rv_pos[k] + 1 >= SP_RV_LEN[k] ? 0 : s->rv_pos[k] + 1;
+    s->rv_prev[0] = s->rv_out[0]; s->rv_prev[1] = s->rv_out[1];
+    s->rv_out[0] = o[0] - o[2] + o[4] - o[6]; s->rv_out[1] = o[1] - o[3] + o[5] - o[7];
+    wl = s->rv_out[0]; wr = s->rv_out[1];
+    }
+
+    /* ---- the tape echo: written at half the rate (each pair averaged), read back between its samples; what comes back
+     * goes round again darker, thinner and softly saturated, as on a tape echo */
+    s->ec_d += (echo_d - s->ec_d) * 0.00008f;    /* (~0.6 s: a new time bends the pitch on its way) */
+    s->ec_ph += 0.55f / HR_RATE; if (s->ec_ph >= 1.0f) s->ec_ph -= 1.0f;
+    float d = s->ec_d * 0.5f + 3.0f * sine_c(s->ec_ph);   /* (in half-rate samples, a little wow) */
+    float d2 = fm_minf(d * 1.5f, (float)(SP_ECHO - 4));
+    if (d > (float)(SP_ECHO - 4)) d = (float)(SP_ECHO - 4);
+    if (d < 2.0f) d = 2.0f;
+    float wpos = (float)s->ec_w + (s->ec_half ? 0.5f : 0.0f), el, er;
+    {
+        float p = wpos - d; if (p < 0) p += (float)SP_ECHO;
+        int a = (int)p; float f = p - (float)a; int b = a + 1 >= SP_ECHO ? 0 : a + 1;
+        el = ((float)s->ec[a] + ((float)s->ec[b] - (float)s->ec[a]) * f) * (1.0f / 16384.0f);
+        p = wpos - d2; if (p < 0) p += (float)SP_ECHO;
+        a = (int)p; f = p - (float)a; b = a + 1 >= SP_ECHO ? 0 : a + 1;
+        er = ((float)s->ec[a] + ((float)s->ec[b] - (float)s->ec[a]) * f) * (1.0f / 16384.0f);
+    }
+    float back = el;
+    s->ec_hp += 0.03f * (back - s->ec_hp); back -= s->ec_hp;        /* (~110 Hz out of the repeats) */
+    s->ec_lp += 0.55f * (back - s->ec_lp); back = s->ec_lp;         /* (~3 kHz: each repeat darker) */
+    float w = sp_soft(ein + fb * back);
+    s->ec_acc += w;
+    if (s->ec_half) {
+        s->ec[s->ec_w] = sp_to16(s->ec_acc * 0.5f);
+        s->ec_acc = 0; s->ec_w = s->ec_w + 1 >= SP_ECHO ? 0 : s->ec_w + 1;
+    }
+    s->ec_half ^= 1;
+    *ol = 1.1f * wl + el; *or_ = 1.1f * wr + er;
+}

@@ -129,6 +129,7 @@ static int splice(Track *t, int32_t ip, float fp, int32_t len)
 void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
 {
     memset(T, 0, sizeof *T);
+    space_init(&T->sp);
     int32_t per = (int32_t)(bytes / NTRK);
     per -= per % TBB;
     for (int i = 0; i < NTRK; i++) {
@@ -477,8 +478,12 @@ void tape_mix(Tape *T, float *L, float *R, int n)
     if (glue > 0.01f && T->comp_env > 0.18f) cg1 = fm_powf(0.18f / T->comp_env, 0.5f * glue);
     float dcg = (cg1 - cg0) * inv_m; T->comp_g = cg1;
     float hl[HBLK], hr[HBLK], lv = 0;
+    float srv[NTRK], sec[NTRK], rv0 = T->rv_now, ec0 = T->ec_now;
+    T->rv_now += (T->rv_amt - T->rv_now) * 0.05f; T->ec_now += (T->ec_amt - T->ec_now) * 0.05f;   /* (glided a block at a time,) */
+    float drv = (T->rv_now - rv0) * inv_m, dec = (T->ec_now - ec0) * inv_m;                         /* (ramped through it) */
+    for (int i = 0; i < NTRK; i++) { srv[i] = T->snd_rv[i]; sec[i] = T->snd_ec[i]; }
     for (int j = 0; j < m; j++) {
-        float sl = 0, sr = 0;
+        float sl = 0, sr = 0, rl = 0, rr = 0, ein = 0;
         for (int i = 0; i < NTRK; i++) {
             Track *t = &T->t[i];
             float x = t->out[j];
@@ -492,11 +497,18 @@ void tape_mix(Tape *T, float *L, float *R, int n)
                 yl *= k; yr *= k;
             }
             sl += yl; sr += yr;
+            rl += yl * srv[i]; rr += yr * srv[i]; ein += (yl + yr) * sec[i];
         }
         float lvl = fm_fabsf(sl) + fm_fabsf(sr);
         T->comp_env += (lvl - T->comp_env) * (lvl > T->comp_env ? 0.0016f : 0.0001f);
         lv += lvl;
         cg0 += dcg; sl *= cg0; sr *= cg0;
+        {   /* the space: the sends (after the glue, before the bus squeeze) into the reverb and the echo, back in here so
+             * MOVEMENT's chorus and the bass-mono below take them too */
+            float ol, orr; rv0 += drv; ec0 += dec;
+            space_tick(&T->sp, rl * rv0, rr * rv0, ein * 0.5f * ec0, T->ec_d, T->ec_fb, &ol, &orr);
+            sl += ol; sr += orr;
+        }
         T->ch_mv += (mv - T->ch_mv) * 0.0005f;   /* (glided: the chorus fading in and out, never switched) */
         {                                        /* chorus: MOVEMENT's third part, two modulated taps 7-13 ms (always running,
                                                   * so its line holds the sound when it comes in) */

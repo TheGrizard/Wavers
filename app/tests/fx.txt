@@ -66,3 +66,15 @@ expect glide2 20
 wait 2500
 expect pstate >0
 shot glide.png
+turn K2 5
+expect ext34 51
+shot track3.png
+tap FX
+tap FX
+tap FX
+expect page 12
+turn K1 10
+expect char40 55
+turn K4 1
+expect char43 3
+shot space.png

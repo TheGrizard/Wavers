@@ -215,6 +215,19 @@ void engine_block_begin(Engine *e, int n)
     T->k_chorus = u(patch_char(p, EXT_CHORUS, 50)) * 2.0f; T->k_bleed = u(patch_char(p, EXT_BLEED, 50)) * 2.0f;
     T->k_dull = u(patch_char(p, EXT_DULL, 50)) * 2.0f; T->k_noise = u(patch_char(p, EXT_NOISE, 50)) * 2.0f;
     T->k_glue = u(patch_char(p, EXT_GLUE, 50)) * 2.0f;
+    {   /* the space (v0.4) */
+        float rv = u(patch_char(p, EXT_REVERB, 35)), sz = u(patch_char(p, EXT_SIZE, 55)), ec = u(patch_char(p, EXT_ECHO, 30));
+        T->rv_amt = 0.9f * rv; T->ec_amt = ec; T->ec_fb = 0.2f + 0.55f * ec;
+        space_set(&T->sp, 0.8f + 9.0f * sz * sz, 0.35f + 0.35f * sz);
+        int ti = patch_char(p, EXT_ETIME, 2); ti = ti < 0 ? 0 : ti >= NUM_ETIMES ? NUM_ETIMES - 1 : ti;
+        float d = (float)ECHO_STEPS[ti] * 15.0f / fm_maxf(e->bpm, 30.0f) * HR;   /* (a step: a sixteenth) */
+        while (d > (float)(SP_ECHO - 8) * 2.0f) d *= 0.5f;   /* (longer than the line holds: half as long) */
+        T->ec_d = d;
+        for (int i = 0; i < NTRK; i++) {
+            T->snd_rv[i] = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i]));
+            T->snd_ec[i] = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i]));
+        }
+    }
     for (int i = 0; i < NTRK; i++) T->mute[i] = (float)(p->ext[EXT_MUTE] >> i & 1u);
     /* what DRIFT does (FX's DRIFT DOES): 0 the loops' lengths (v0.3's), 100 each track's level and pan wandering apart,
      * 12 o'clock both */

@@ -17,6 +17,10 @@ const Scale SCALES[NUM_SCALES] = {
 
 /* the screen's colours, outside in: REC deals another each time (0: the owner's sketch). Each four apart in hue and
  * bright enough on black */
+const uint8_t ECHO_STEPS[NUM_ETIMES] = { 1, 2, 3, 4, 6 };
+const char *const ECHO_NAME[NUM_ETIMES] = { "1/16", "1/8", "1/8 DOT", "1/4", "1/4 DOT" };
+const uint8_t SEND_DEF[2][4] = { { 15, 45, 40, 0 }, { 0, 10, 45, 0 } };   /* (kick or drone, pad, melody, bass) */
+
 const uint8_t WV_PALETTES[WV_NPAL][4][3] = {   /* (v0.4, the owner's "more obvious, not all greens": four clear, far-apart
                                                   * colours each, a green in two at most) */
     { { 232, 110, 192 }, { 216, 90, 80 }, { 234, 176, 70 }, { 80, 143, 168 } },    /* pink, red, yellow, blue (the sketch) */
@@ -155,6 +159,18 @@ void patch_roll_phrases(Patch *p, uint32_t seed)
     p->ext[EXT_MREG] = 1;
     static const float GL_P[NTRK] = { 0.0f, 0.0f, 0.45f, 0.35f };   /* (the melody and the bass: one note at a time; the drone and pad play chords) */
     for (int t = 0; t < NTRK; t++) p->ext[EXT_GLIDE + t] = rng_chance(&g, GL_P[t]) ? (uint8_t)(10 + rng_int(&g, 80)) : 0;
+    /* the sends (v0.4): the pad and the melody in the room, the melody often echoed, the low end mostly dry */
+    for (int t = 0; t < NTRK; t++) patch_send_deal(p, t, rng_u32(&g));
+}
+
+void patch_send_deal(Patch *p, int t, uint32_t r)
+{
+    Rng g; rng_seed(&g, r ^ 0x5EEDu);
+    static const uint8_t RLO[NTRK] = { 0, 25, 15, 0 }, RHI[NTRK] = { 25, 70, 60, 12 };
+    static const float EP[NTRK] = { 0.15f, 0.25f, 0.6f, 0.0f };
+    static const uint8_t ELO[NTRK] = { 10, 10, 20, 0 }, EHI[NTRK] = { 30, 35, 70, 0 };
+    patch_char_set(p, EXT_RVS + t, RLO[t] + rng_int(&g, RHI[t] - RLO[t] + 1));
+    patch_char_set(p, EXT_ECS + t, rng_chance(&g, EP[t]) ? ELO[t] + rng_int(&g, EHI[t] - ELO[t] + 1) : 0);
 }
 
 void patch_roll_track(Patch *p, int t, uint32_t seed)
@@ -170,6 +186,7 @@ void patch_roll_track(Patch *p, int t, uint32_t seed)
     p->ext[EXT_STYLE + t] = (uint8_t)(seed >> 17 & 7u);
     if (t >= TR_MELODY) p->ext[EXT_GLIDE + t] = (seed >> 21) % 100u < (t == TR_MELODY ? 45u : 35u) ? (uint8_t)(10u + (seed >> 3) % 80u) : 0;
     if (t == TR_MELODY) p->ext[EXT_MREG] = 1;
+    patch_send_deal(p, t, seed * 2654435761u + 77u);
 }
 
 void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s)

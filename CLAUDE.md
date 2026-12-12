@@ -125,5 +125,23 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   strength (`Engine.fx_amt`) from `touch_vel` (they're on the top row: velocity from the probe, no pressure): MOVEMENT
   or DRIFT pushed that fraction of the way to full; STOP brakes quicker. FX_WEAR is in the engine, not on a key.
   tests/fx.txt.
+- v0.4 (the owner's, all at once): the controls' order kick/drone, BASS, PAD, MELODY (`app.c ORD[]`, `slot_of`: HOME
+  knobs and panel, LENGTHS, the black-key pairs, the mute keys, the rings outside in, SEL; the tracks keep their
+  numbers inside, so patches are unchanged). The speed keys step and stay (a press = HOME held + K's step, on into
+  reverse); STOP's key gone, WEAR (AGE) on it: WOBBLE, WEAR, SCATTER (`fx_amt` 1, 3, 2). A track's speed changed
+  (`Engine.last_spd`) is spliced back to the clock once its reel's there (`resync`), not steered for seconds. HOME held
+  lights the bottom four white keys (muted ones `plat_lights_mid`). Palettes bolder, four far-apart hues each. AGE's
+  look (no dots): `draw_rings` per 2 px cell, soft disc edges (1 + 8 AGE^2 px) pushed by a value noise (`wnoise`), from
+  72 soft black holes; under AGE 8 the old crisp spans. The melody's register: `EXT_MREG` (27) folds notes over D6 (86)
+  down (new deals; old patches keep theirs). The pink balance weights 1/2/4 kHz +1/+3/+4 dB (`LOUD_DB`) and may give a
+  track a top cut (`Track.shelf_db`, 0..-9 dB from ~1.5 kHz, a one-pole shelf in `tape_track`). Glide: `EXT_GLIDE`
+  28..31 (0 none; dealt to melody 45%, bass 35%), `voice_glide` (the pitch sliding, `pg_k`), the print playing a note
+  that comes while the last sounds as a slide (`pv_last`); TRACK 3 (EDIT x3): GLIDE, REVERB, ECHO sends.
+- The space (v0.4, `app/dsp/space.c`): After Images' 8-line FDN reverb at HR/2 (11.025 kHz, 16-bit, lines 0.35 of
+  AI's) and a tape echo (a 16-bit line at HR/2, 1.2 s; repeats high- and low-passed and saturated; L at the time, R at
+  1.5x; the time glides, bending the pitch). In `tape_mix` after the glue, before the bus squeeze; sends post-fader
+  (`snd_rv`, `snd_ec` from `EXT_RVS` 32.., `EXT_ECS` 36..), SPACE page (FX x3): REVERB 40, SIZE 41, ECHO 42, TIME 43
+  (`ECHO_STEPS`: 1, 2, 3, 4, 6 steps); defaults by `patch_char` (old patches get them too). Memory 39,244 B out of the
+  tape (host `tape_ram` 278,200: 7.9 s a track); callgrind ~11 M instructions a second (playback was ~34 M).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
