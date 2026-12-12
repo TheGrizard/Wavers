@@ -142,6 +142,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   1.5x; the time glides, bending the pitch). In `tape_mix` after the glue, before the bus squeeze; sends post-fader
   (`snd_rv`, `snd_ec` from `EXT_RVS` 32.., `EXT_ECS` 36..), SPACE page (FX x3): REVERB 40, SIZE 41, ECHO 42, TIME 43
   (`ECHO_STEPS`: 1, 2, 3, 4, 6 steps); defaults by `patch_char` (old patches get them too). Memory 39,244 B out of the
-  tape (host `tape_ram` 278,200: 7.9 s a track); callgrind ~11 M instructions a second (playback was ~34 M).
+  tape (v0.4 device: free 285,300 B, the tape 277,108 B; host `tape_ram` 277,100: 7.9 s a track); callgrind ~11 M instructions a second (playback was ~34 M).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
