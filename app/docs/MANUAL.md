@@ -124,6 +124,9 @@ phrases are played onto the tape from that bar line, once round the loop. Each p
 finishes, Wavers measures each track's sound across the octaves and sets the four so the mix sits close to pink noise
 (an even spread of energy from the bass to the top), the bass kept mono and in the middle.
 
+A print plays on at the pitch it was printed at, so REC (and REC held, EDIT + REC) sets **SPEED** and every track's
+speed back to **x1**; SEL + REC sets only the chosen track's speed back. DRIFT stays where you left it.
+
 The held-button versions print just a part:
 
 - **REC held**: new phrases, the same four sounds.

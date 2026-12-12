@@ -5,8 +5,23 @@
 wav rec.wav
 wait 10500
 expect printed 1
+press HOME
+turn K3 -3
+wait 200
+release HOME
+tap GLO
+wait 100
+turn K1 -10
+wait 200
+expect mood 40
+expect spd2 4
+tap HOME
+wait 200
 expect markall 0
 tap REC
+wait 100
+expect mood 50
+expect spd2 1
 wait 300
 expect sameseed 0
 expect samepal 0
@@ -28,9 +43,19 @@ expect sameseed 1
 wait 16000
 expect printed 3
 expect markall 0
+press HOME
+turn K3 -2
+turn K4 -2
+wait 200
+release HOME
+expect spd2 3
+expect spd3 3
 press SEL
 tap REC
 release SEL
+wait 100
+expect spd2 1
+expect spd3 3
 wait 300
 expect sel 2
 expect samesounds 0

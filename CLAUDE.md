@@ -103,6 +103,8 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   quarter of the dots worn at most.
 - A track silent at a print's start (its first note later) still moves its head (v0.1 froze it: the melody was late
   through the first pass, then spliced into place).
+- v0.3 (the owner's): a REC that prints sets SPEED (`mood` 50) and the tracks' speeds back to x1 (only the chosen
+  track's for SEL + REC): the print plays on at its own pitch, no jump at its end. DRIFT kept.
 - `app/app.c`: Bubble Gardens' app made over. Settings v1 (`SET_MAGIC` "WAV1"), 16 saved patches, history of 12.
 - Measured (callgrind on tools/render, MOVEMENT and AGE 100): playing ~34 M instructions a second; printing adds
   ~58 M (the synth) and ~27 M (the record heads) for one pass, split over the two cores. Device % unmeasured yet.

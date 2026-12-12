@@ -515,6 +515,10 @@ static void roll(int kind)
     case ROLL_LENGTHS: patch_roll_lengths(&np, seed); break;
     default: patch_roll(&np, seed, !CLK_IN, !set.playing && !CLK_IN, fit_s()); break;
     }
+    /* a print plays on at the pitch it was printed at: SPEED and the tracks' speeds back to x1 (the owner's: else the
+     * pitch jumped as the print ended); one track printed, only its own speed */
+    if (kind == ROLL_TRACK) np.spd[ui.sel] = SP_X1;
+    else if (kind != ROLL_LENGTHS) { np.mood = 50; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1; }
     set.cur = np; set.slot = 255; changed();
     if (kind == ROLL_ALL || kind == ROLL_PHRASES || kind == ROLL_SOUNDS) print_now(0xFu, kind == ROLL_ALL);
     else if (kind == ROLL_TRACK) print_now(1u << ui.sel, 0);
