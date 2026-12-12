@@ -792,11 +792,11 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
-/* ------------------------------------------------------------------ the view: the tape loops as rings (the owner's
- * sketch). Four concentric rings in the tracks' colours on black, the centre black, outside in tracks 1-4; each cut by a
+/* ------------------------------------------------------------------ the view: the tape loops as vrings (the owner's
+ * sketch). Four concentric vrings in the tracks' colours on black, the centre black, outside in tracks 1-4; each cut by a
  * thin black line at its loop point (its play head's place: 12 o'clock as its loop starts), turning clockwise forwards,
- * anticlockwise reversed. DRIFT: each ring's width its loop's length; MOVEMENT: the rings wander off centre and their
- * edges waver, overlapping; AGE: the rings wear into small dots, the colours bleeding into each other */
+ * anticlockwise reversed. DRIFT: each ring's width its loop's length; MOVEMENT: the vrings wander off centre and their
+ * edges waver, overlapping; AGE: the vrings wear into small dots, the colours bleeding into each other */
 #define HEAD_H 30
 static int full_now(void) { return ui.page == PG_HOME; }
 #define VIEW_Y (full_now() ? 0 : HEAD_H)
@@ -810,16 +810,16 @@ static uint16_t mixc(int a, int b, float k, float br)   /* a track's colour lean
     return RGB((int)r, (int)g, (int)bl);
 }
 
-typedef struct { float cx, cy, ro, ri, wa, wph; uint16_t col; float cut; } Ring;
-static Ring rings[NTRK];
+typedef struct { float cx, cy, ro, ri, wa, wph; uint16_t col; float cut; } VRing;
+static VRing vrings[NTRK];
 
-static float ring_r(const Ring *g, float r, float ang, int outer)   /* a ring's edge at an angle: wavering with MOVEMENT */
+static float vring_edge(const VRing *g, float r, float ang, int outer)   /* a ring's edge at an angle: wavering with MOVEMENT */
 {
     float w = g->wa * (0.65f * sine_c(3.0f * ang + g->wph) + 0.35f * sine_c(7.0f * ang - 1.7f * g->wph));
     return r * (1.0f + (outer ? w : -w));
 }
 
-static void rings_step(int vis_h)
+static void vrings_step(int vis_h)
 {
     const Patch *p = &set.cur;
     float mv = (float)p->move * 0.01f, ag = (float)p->age * 0.01f, br = 0.35f + 0.65f * (float)set.bright * 0.01f, t = ui.t;
@@ -830,7 +830,7 @@ static void rings_step(int vis_h)
     float r = rmax;
     static const float WP[NTRK][3] = { { 0.1f, 1.3f, 2.2f }, { 2.4f, 0.7f, 3.9f }, { 4.1f, 2.9f, 0.5f }, { 5.3f, 4.4f, 1.8f } };
     for (int i = 0; i < NTRK; i++) {
-        Ring *g = &rings[i];
+        VRing *g = &vrings[i];
         float w = (rmax - hole) * eng.ui_len[i] / (sum > 0 ? sum : 1.0f);   /* DRIFT: its width its loop's length */
         g->ro = r; g->ri = r - w; r -= w;
         g->cx = cx0 + mv * (9.0f * sine_c(t * 0.11f + WP[i][0]) + 1.5f * sine_c(t * 1.45f + WP[i][1]));
@@ -843,13 +843,13 @@ static void rings_step(int vis_h)
 }
 
 /* a disc's span on row y: its left and right edges (the edge's angle taken from where the plain circle crosses) */
-static int disc_span(const Ring *g, float r, int outer, float y, int *x0, int *x1)
+static int disc_span(const VRing *g, float r, int outer, float y, int *x0, int *x1)
 {
     float dy = y - g->cy;
     if (dy * dy >= r * r * 1.3f) return 0;
     float dx = fm_sqrtf(fm_maxf(r * r - dy * dy, 0.0f));
     float ang = (dx > 0.01f ? fm_fabsf(dy) / (dx + fm_fabsf(dy)) : 1.0f) * 0.25f;   /* (a cheap angle, in turns, 0..1/4) */
-    float a = dy >= 0 ? ang : -ang, rr = ring_r(g, r, a, outer), rl = ring_r(g, r, 0.5f - a, outer);
+    float a = dy >= 0 ? ang : -ang, rr = vring_edge(g, r, a, outer), rl = vring_edge(g, r, 0.5f - a, outer);
     if (dy * dy >= rr * rr && dy * dy >= rl * rl) return 0;
     float xr = fm_sqrtf(fm_maxf(rr * rr - dy * dy, 0.0f)), xl = fm_sqrtf(fm_maxf(rl * rl - dy * dy, 0.0f));
     *x0 = (int)(g->cx - xl); *x1 = (int)(g->cx + xr);
@@ -877,10 +877,10 @@ static void draw_rings(int top, int h, int vh)
         float fy = (float)y + 0.5f;
         for (int i = 0; i < NTRK; i++) {         /* outside in: each disc over the one outside it */
             int x0, x1;
-            if (solid > 0.0f && disc_span(&rings[i], rings[i].ro, 1, fy, &x0, &x1)) cv_rect(x0, y, x1 - x0, 1, dimc(rings[i].col, solid));
+            if (solid > 0.0f && disc_span(&vrings[i], vrings[i].ro, 1, fy, &x0, &x1)) cv_rect(x0, y, x1 - x0, 1, dimc(vrings[i].col, solid));
         }
         int x0, x1;
-        if (disc_span(&rings[NTRK - 1], rings[NTRK - 1].ri, 0, fy, &x0, &x1)) cv_rect(x0, y, x1 - x0, 1, C_BLACK);   /* the centre */
+        if (disc_span(&vrings[NTRK - 1], vrings[NTRK - 1].ri, 0, fy, &x0, &x1)) cv_rect(x0, y, x1 - x0, 1, C_BLACK);   /* the centre */
     }
     if (wear > 0.0f) {                           /* the dots: a grid every 4 px, each the colour of the ring it's in, worn
                                                   * away (each its own threshold, drifting slowly: a shimmer) */
@@ -888,12 +888,12 @@ static void draw_rings(int top, int h, int vh)
         for (int y = (top / 4) * 4 + 2; y < top + h && y < vh; y += 4) {
             for (int x = 2; x < 240; x += 4) {
                 int in = -1;
-                {   const Ring *c = &rings[NTRK - 1];   /* (the centre: none) */
+                {   const VRing *c = &vrings[NTRK - 1];   /* (the centre: none) */
                     float dx = (float)x - c->cx, dy = (float)y - c->cy;
                     if (dx * dx + dy * dy < c->ri * c->ri) continue;
                 }
                 for (int i = NTRK - 1; i >= 0 && in < 0; i--) {
-                    const Ring *g = &rings[i];
+                    const VRing *g = &vrings[i];
                     float dx = (float)x - g->cx, dy = (float)y - g->cy;
                     if (dx * dx + dy * dy < g->ro * g->ro) in = i;
                 }
@@ -902,15 +902,15 @@ static void draw_rings(int top, int h, int vh)
                 float th = 0.5f + 0.5f * sine_c((float)(hh & 1023u) * (1.0f / 1024.0f) + t * (0.05f + 0.08f * (float)(hh >> 10 & 255u) / 255.0f));
                 if (th < 0.45f * wear) continue;
                 int rr = (int)(rad * (0.75f + 0.25f * th) + 0.5f);
-                cv_rect(x - rr / 2, y - rr / 2, rr > 0 ? rr : 1, rr > 0 ? rr : 1, rings[in].col);
+                cv_rect(x - rr / 2, y - rr / 2, rr > 0 ? rr : 1, rr > 0 ? rr : 1, vrings[in].col);
             }
         }
     }
     /* the cuts: each ring's loop point, a thin black line across its own ribbon only */
     for (int i = 0; i < NTRK; i++) {
-        const Ring *g = &rings[i];
+        const VRing *g = &vrings[i];
         float a = g->cut - 0.25f, c = sine_c(a + 0.25f), s = sine_c(a);
-        float ro = ring_r(g, g->ro, a, 1), ri = ring_r(g, g->ri, a, 0);
+        float ro = vring_edge(g, g->ro, a, 1), ri = vring_edge(g, g->ri, a, 0);
         int xa = (int)(g->cx + ri * c), ya = (int)(g->cy + ri * s), xb = (int)(g->cx + ro * c), yb = (int)(g->cy + ro * s);
         cv_line(xa, ya, xb, yb, C_BLACK); cv_line(xa + 1, ya, xb + 1, yb, C_BLACK); cv_line(xa, ya + 1, xb, yb + 1, C_BLACK);
     }
@@ -953,13 +953,13 @@ static void draw_view(void)
     uint32_t now = plat_ms();
     int panel = panel_on_();
     int vh = panel ? PANEL_TOP : VIEW_H;
-    rings_step(vh);
+    vrings_step(vh);
     for (int top = 0; top < VIEW_H; top += 60) {
         int h = VIEW_H - top < 60 ? VIEW_H - top : 60;
         cv_begin(240, (uint32_t)h, C_BLACK);
         cv_oy = -top; cv_y0 = 0; cv_y1 = h;
         if (top < vh) draw_rings(top, h, vh);
-        if (full_now() && top == 0) {            /* HOME: the name and the tempo over the rings */
+        if (full_now() && top == 0) {            /* HOME: the name and the tempo over the vrings */
             char name[40], t[24]; patch_label(name);
             cv_text(4, 2, &FONT_B, name, C_TXT);
             int_text(shown_bpm(), t); text_cat(t, eng.ext_bpm > 20.0f ? " BPM IN" : " BPM");
@@ -1086,7 +1086,7 @@ static void speak(void)
     ann_tick(plat_ms());
 }
 
-/* ------------------------------------------------------------------ the opening: the rings winding on, the name */
+/* ------------------------------------------------------------------ the opening: the vrings winding on, the name */
 #define SPLASH_MS 2400u
 void app_splash(void) { lcd_fill(0, 0, 240, 240, C_BLACK); }
 static void splash_frame(uint32_t ms)

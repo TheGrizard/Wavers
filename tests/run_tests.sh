@@ -38,6 +38,16 @@ PY
 for f in app/dsp/engine.c app/dsp/patch.c app/dsp/tape.c app/dsp/kick.c app/dsp/voice.c app/dsp/drums.c; do
     clang -ffreestanding -nostdlibinc -fsyntax-only -Wno-everything -Ibase/include -Iapp/dsp -Iapp "$f" 2>"$out/free.log" || { cat "$out/free.log"; echo "FAIL: $f won't build freestanding"; fail=1; }
 done
+# the browser emulator (the install site's) compiles the app into one file with its own: no name of ours may meet one of
+# its (v0.1's ring_r did, and the site failed). A syntax check with clang and a stand-in emscripten.h
+emstub=$(mktemp -d); mkdir -p "$emstub/emscripten"
+printf '#pragma once\n#define EMSCRIPTEN_KEEPALIVE\n#define EM_ASM(...)\n#define EM_JS(ret,name,args,...) ret name args;\n#define EM_ASM_INT(...) 0\n' > "$emstub/emscripten.h"
+cp "$emstub/emscripten.h" "$emstub/emscripten/emscripten.h"
+if ! clang -fsyntax-only -std=gnu99 -Wno-everything -DPLAT_HOST -DPLAT_WEB -DFM1B_CPU2=1 -DFM1B_LCD_PANEL=1 -DFM1B_EMU_RESAMPLE=1 -DFM1B_BLE=1 -DFM1B_BLE_CENTRAL=1 '-DAPP_VERSION="0"' \
+     -I"$emstub" -Ibase/host -Ibase/device -Ibase/include -Ibase/lib -Iapp -Iapp/build/gen base/web/emu/emu_web.c > "$out/emu.log" 2>&1; then
+    cat "$out/emu.log"; echo "FAIL: the browser emulator won't compile with the app"; fail=1
+fi
+rm -rf "$emstub"
 for t in app/tests/*.txt; do
     echo "== $t"
     log="$out/$(basename "$t" .txt).log"
