@@ -120,3 +120,18 @@ expect ext44 2
 wait 100
 expect moodspd 1000
 shot speed_steps.png
+tap ENV
+expect page 16
+expect pan3 50
+turn K2 5
+expect pan3 60
+turn K4 -5
+shot pans.png
+tap EDIT
+expect page 1
+expect sel 3
+turn K4 -60
+expect ext3 0
+turn K4 10
+expect ext3 20
+shot entropy.png

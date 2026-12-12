@@ -8,7 +8,7 @@
  * Controls
  *   K1-K4              at HOME the tracks' levels; HOME held + K1-K4 their speeds (x2, x1, x1/2, x1/4, and reversed);
  *                      on the other pages, their four settings
- *   HOME EDIT SEQ GLO FX LFO ARP   the pages: HOME, TRACK (EDIT again: TRACK 2, TRACK 3), LENGTHS, MACROS (GLO
+ *   HOME EDIT SEQ GLO FX LFO ENV ARP   the pages: HOME, TRACK (EDIT again: TRACK 2, TRACK 3), LENGTHS, MACROS (GLO
  *                      again: SCALE), FX: the reverb's sends, the echo's, SPACE; LFO: MOTION, WEAR; MIDI (ARP again:
  *                      USB AUDIO, BLUETOOTH)
  *   HOME held + the bottom four white keys   each track muted or not
@@ -283,9 +283,9 @@ static const char *const TRK_NAME[NTRK] = { "KICK", "PAD", "MELODY", "BASS" };
 static const char *trk_name(int t) { return t == TR_KICK && set.cur.drone ? "DRONE" : TRK_NAME[t & 3]; }
 
 /* ------------------------------------------------------------------ the pages */
-enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, PG_RVSEND, PG_ECSEND, PG_TUNE, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
-static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "SPACE", "REVERB", "ECHO", "SPEED" };
-static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
+enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, PG_RVSEND, PG_ECSEND, PG_TUNE, PG_PANS, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
+static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "SPACE", "REVERB", "ECHO", "SPEED", "PANS" };
+static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO, B_ENV };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
 enum { K_NONE, K_PCT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
        K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
@@ -294,7 +294,7 @@ typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
 #define SO(f) (uint16_t)__builtin_offsetof(settings_t, f)
 static const Knob PAGES[NPAGES][4] = {
     { { "", K_PCT, 3, PO(level) }, { "", K_PCT, 3, PO(level) }, { "", K_PCT, 3, PO(level) }, { "", K_PCT, 3, PO(level) } },
-    { { "SOUND", K_SOUND, 1, PO(eng) }, { "TONE", K_PCT, 1, PO(tone) }, { "WEIGHT", K_PCT, 1, PO(weight) }, { "PAN", K_PAN, 1, PO(pan) } },
+    { { "SOUND", K_SOUND, 1, PO(eng) }, { "TONE", K_PCT, 1, PO(tone) }, { "WEIGHT", K_PCT, 1, PO(weight) }, { "ENTROPY", K_PCT, 1, PO(ext) + EXT_WEIRD } },   /* (v0.7, the owner's: After Images' ENTROPY where PAN was; the pans on ENV) */
     { { "ATTACK", K_PCT, 1, PO(attack) }, { "RELEASE", K_PCT, 1, PO(release) }, { "PLAYS", K_STYLE, 1, PO(ext) + EXT_STYLE }, { "SPEED", K_SPEED, 1, PO(spd) } },
     { { "KICK", K_LEN, 3, PO(lfull) }, { "BASS", K_LEN, 3, PO(lfull) }, { "PAD", K_LEN, 3, PO(lfull) }, { "MELODY", K_LEN, 3, PO(lfull) } },
     { { "SPEED", K_MOOD, 0, PO(mood) }, { "MOVEMENT", K_PCT, 0, PO(move) }, { "AGE", K_PCT, 0, PO(age) }, { "DRIFT", K_PCT, 0, PO(drift) } },   /* (the siblings' order: MOOD, ACTIVITY, EVOLVE, DRIFT; the owner's: DRIFT on the right, and MOOD called SPEED) */
@@ -314,6 +314,8 @@ static const Knob PAGES[NPAGES][4] = {
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_ECS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_ECS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_ECS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_ECS } },
     /* SPEED (GLO a third time; v0.6, the owner's): how SPEED moves: freely, in semitones (in tune with other synths) or octaves */
     { { "STEPS", K_SPDQ, 0, PO(ext) + EXT_SPDQ }, { "SPEED", K_MOOD, 0, PO(mood) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
+    /* PANS (ENV; v0.7, the owner's: "an all up panner"): every track's place, kick, bass, pad, melody */
+    { { "KICK", K_PAN, 3, PO(pan) }, { "BASS", K_PAN, 3, PO(pan) }, { "PAD", K_PAN, 3, PO(pan) }, { "MELODY", K_PAN, 3, PO(pan) } },
 };
 /* the default of an FX value kept by patch_char (0 stored: this) */
 static int ext_def(int idx)
@@ -727,7 +729,7 @@ static void knob_turn(int k, int d)
     else *p = (uint8_t)v;
     /* what it changes on the tape: a sound's TONE, WEIGHT, ATTACK, RELEASE that track printed again; the key, the scale,
      * the loop, the tempo every track (the loop laid out anew); the rest the play heads take as they go */
-    if (ui.page == PG_TRACK && (k == 1 || k == 2)) print_soon(1u << ui.sel, 0);
+    if (ui.page == PG_TRACK && k >= 1) print_soon(1u << ui.sel, 0);   /* (TONE, WEIGHT, ENTROPY) */
     if (ui.page == PG_TRACK2 && k < 3) print_soon(1u << ui.sel, 0);
     if (ui.page == PG_TRACK3 && k == 0) print_soon(1u << ui.sel, 0);   /* (GLIDE: printed again) */   /* (ATTACK, RELEASE, PLAYS: that track printed again) */
     if (ui.page == PG_SCALE && !(k == 3 && CLK_IN)) print_soon(0xFu, 1);
@@ -857,9 +859,9 @@ static void input(void)
     int home = btn >> B_HOME & 1u;
     if (down || (keys & ~ui.keys)) ui.touched = 1;
     {   /* a page's button: its page; pressed again, the next of its pages (held with REC: a part dealt anew, not a page) */
-        static const uint8_t BTNS[6] = { B_EDIT, B_SEQ, B_GLO, B_ARP, B_FX, B_LFO };
+        static const uint8_t BTNS[7] = { B_EDIT, B_SEQ, B_GLO, B_ARP, B_FX, B_LFO, B_ENV };
         static uint32_t held_used;
-        for (int b = 0; b < 6; b++) {
+        for (int b = 0; b < 7; b++) {
             uint32_t m = 1u << BTNS[b];
             if (down & m) held_used &= ~m;
             if (!(up & m) || (held_used & m)) continue;
@@ -1290,7 +1292,7 @@ static void draw_panel_rows(int y0)
     } else {
         static const char *const HINT[NPAGES] = { "", "SELECT CHOOSES THE TRACK", "SELECT CHOOSES THE TRACK", "EACH LOOP AT DRIFT 100, STEPS",
             "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "",
-            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB AND THE TAPE ECHO", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: FREE, IN SEMITONES OR OCTAVES" };
+            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB AND THE TAPE ECHO", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: FREE, IN SEMITONES OR OCTAVES", "EVERY TRACK'S PLACE, LEFT TO RIGHT" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dimc(C_SUB, 0.8f));
     }
@@ -1447,6 +1449,7 @@ int app_expect(const char *what, int *got)
     if (!strncmp(what, "ext", 3)) { *got = set.cur.ext[atoi(what + 3) & 63]; return 1; }
     if (!strncmp(what, "flags", 5)) { int i = atoi(what + 5) & 3; *got = eng.resync[i] * 100 + eng.pret[i] * 10 + (eng.poff[i] != 0); return 1; }
     if (!strncmp(what, "pel", 3)) { *got = (int)eng.pel[atoi(what + 3) & 3]; return 1; }
+    if (!strncmp(what, "pan", 3) && what[3] >= '0' && what[3] <= '3') { *got = set.cur.pan[what[3] - '0']; return 1; }
     if (!strcmp(what, "moodspd")) { *got = (int)(eng.mood_spd * 1000.0f + (eng.mood_spd < 0 ? -0.5f : 0.5f)); return 1; }
     if (!strcmp(what, "frozen")) { *got = eng.frozen * 10 + eng.frz_rel; return 1; }
     if (!strncmp(what, "tfrz", 4)) { *got = eng.T.t[atoi(what + 4) & 3].frz; return 1; }

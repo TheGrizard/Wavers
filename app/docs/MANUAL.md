@@ -56,7 +56,8 @@ stays on the beat.
 | FX K1-K4 | REVERB: each track's send; FX again, ECHO: each track's send; a third time, SPACE: REVERB, SIZE, ECHO, TIME |
 | LFO K1-K4 | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES; LFO again, WEAR: BLEED, DULL, NOISE, GLUE |
 | EDIT a third time (TRACK 3) | the chosen track's GLIDE (melody and bass) |
-| EDIT K4 | the chosen track's PAN |
+| EDIT K4 | the chosen track's ENTROPY |
+| ENV K1-K4 | PANS: every track's place in the stereo field (kick, bass, pad, melody) |
 
 ## 2. The first five minutes
 
@@ -133,7 +134,7 @@ real machine (the pitch slides).
 right: kick or drone, bass, pad, melody). A playing track's key is bright, a muted one's dim. The track fades out and
 back in, its ring dims and HOME shows **MUTE** over its knob. The tape keeps running underneath, so it comes back in time. Mutes are saved with the patch.
 
-The tracks' **pans** are on the **TRACK** page (**EDIT**, K4 **PAN**, for the track chosen with **SEL**). REC deals
+The tracks' **pans** are all on one page: **ENV** (**PANS**: K1-K4 kick, bass, pad, melody). REC deals
 them; the kick and bass stay near the middle.
 
 ## 6. REC: printing new loops
@@ -194,7 +195,8 @@ apart, so the loop stays in its key.
 ![TRACK](img/track.png)
 
 **SEL** or **SELECT** chooses the track. **TRACK**: **SOUND** (After Images' sound engines; on track 1 the kick's
-three, 808, THUD and TAPE, then the engines as a drone), **TONE**, **WEIGHT**, **PAN**. **TRACK 2**: **ATTACK**,
+three, 808, THUD and TAPE, then the engines as a drone), **TONE**, **WEIGHT**, **ENTROPY** (After Images' ENTROPY: from a clean,
+steady sound towards an unstable, wandering one; the kick's three drums don't have it, a drone does). **TRACK 2**: **ATTACK**,
 **RELEASE**, **PLAYS** (how it plays: the table in section 3), **SPEED**. **TRACK 3**: **GLIDE** (the melody's or the
 bass's notes sliding into each other, from 30 ms to nearly half a second; OFF for none). A change to the sound, to PLAYS
 or to GLIDE prints that track again a moment after you let go. Beside the track's name, four blobs in the tracks'

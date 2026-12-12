@@ -178,5 +178,7 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   began. Now the keys' tracks use `pbuf` (free once the tracks are printed), the sends and `tape_mix`'s `hl`/`hr`
   are static. Rule: no block-sized arrays as locals on the audio path; check with `stack_check = true` (a debug branch's
   CI run: the JieLi toolchain isn't reachable here) and name a crash's PC with `nm` on the CI's ELF.
+- v0.7 (the owner's): PANS on ENV (`PG_PANS`, `where` 3 by `ORD`); the TRACK page's K4 ENTROPY (After Images' name for
+  the voices' `weird`: `ext[EXT_WEIRD + t]`, 0-100, printed again on a change; nothing on the kick's drums).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

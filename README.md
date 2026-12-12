@@ -19,8 +19,9 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 | K1-K4 | the tracks' levels (kick or drone, bass, pad, melody); HOME held: their speeds (x2, x1, x1/2, x1/4, reversed); HOME held + the bottom four white keys (lit): mutes |
 | REC | four new loops; held: new phrases; SEL or EDIT + REC: the chosen track; FX + REC: new effects; SEQ + REC: new drift lengths |
 | GLO | SPEED (the tape's, through a stop into reverse), MOVEMENT, AGE, DRIFT; again: key, scale, loop, tempo; again: SPEED's STEPS (FREE, NOTES, OCTAVES) |
-| EDIT | the chosen track's sound, pan and how it plays (PLAYS); a third time: GLIDE; SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
+| EDIT | the chosen track's sound, ENTROPY and how it plays (PLAYS); a third time: GLIDE; SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
 | FX | each track's reverb send; again, its echo send; again, SPACE: REVERB (to full wet), SIZE, ECHO, TIME |
+| ENV | every track's pan, on one page |
 | LFO | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES (lengths, level and pan, or both); again, WEAR: BLEED, DULL, NOISE, GLUE |
 | PLAY | the tape winds down / spins up |
 | keys | white: the chosen track's sound in the scale; black: each track's speed down / up a step a press (on into reverse), drifting back at the loop's start; then WOBBLE, WEAR held (as hard as you strike them), fading over a bar; FREEZE latching into a drone |
