@@ -26,7 +26,8 @@ wearing down. Made to sync with [After Images](https://TheGrizard.github.io/Afte
 - **Mutes:** hold HOME and the bottom four white keys light up: tap to mute.
 - **Reverb and tape echo:** room, hall, shimmer or dark reverb, each track's send going all the way to fully wet;
   a tape, ping-pong, dub or reverse echo in time with the tempo.
-- **Play any track:** the white keys play whichever track you choose, in the scale, through that track's effects.
+- **Play any track:** the white keys play whichever track you choose, in the scale, through that track's effects and
+  in tune with the tape whatever its SPEED.
 - **In tune to play along:** SPEED can move in semitones or octaves, so the tape stays in tune with other synths.
 - **Glides:** now and then the melody or bass slides from note to note.
 - **Real tape:** each track's speed x2, x1, x1/2, x1/4 or reversed, the pitch moving with it; STOP winds the reels

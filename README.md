@@ -24,7 +24,7 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 | ENV | every track's pan, on one page |
 | LFO | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES (lengths, level and pan, or both); again, WEAR: BLEED, DULL, NOISE, GLUE |
 | PLAY | the tape winds down / spins up |
-| keys | white: the chosen track's sound in the scale, through its effects; black: each track's speed down / up a step a press (on into reverse), and it stays; then WOBBLE, WEAR held (as hard as you strike them), fading over a bar; FREEZE latching into a drone |
+| keys | white: the chosen track's sound in the scale, through its effects, in tune with the tape's SPEED; black: each track's speed down / up a step a press (on into reverse), and it stays; then WOBBLE, WEAR held (as hard as you strike them), fading over a bar; FREEZE latching into a drone |
 | SAVE, ALGORITHM | sixteen patches, kept as recipes and printed again when loaded |
 
 ## How it works

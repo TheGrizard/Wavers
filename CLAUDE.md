@@ -201,6 +201,10 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   AGE's top as at x1 (`ktone`) and the dropouts into `kout` (also on a track silent so far); `tape_mix` adds `kout` at
   their own gains (`kg_l/kg_r`: 0.55 level^2 pan mute, not the balance or the fade) before the glue: sends, full-wet
   dry fade, chorus, glue and bass-mono all on them. Not the speed or the wow. The old key sends path (`key_rv/key_ec`)
-  unused. render KEYTEST=1 (silent tapes) / 2 (over the tape).
+  unused. render KEYTEST=1 (silent tapes) / 2 (over the tape) / 3 (a phrase in the key from 10 s).
+  The keys follow the tape's tuning (the owner's, v0.10): `Engine.key_st` semitones = 12 log2(|mood_spd| clamped
+  0.25..2 x bpm/print_bpm), eased ~20 ms, held while stopped; each note keeps the octave nearest at its start
+  (`kv_oct`) and bends by `Voice.pm` (otherwise unused in Wavers) each block; the live kick's pitch at its start.
+  Measured: NOTES +2/+3, -8 (folded to +4), FREE 57 +1.68 exactly as the tape.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

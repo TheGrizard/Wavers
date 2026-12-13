@@ -75,7 +75,16 @@ int main(int argc, char **argv)
     clock_t c0 = clock();
     for (long done = 0; done < frames; done += BLKN) {
         double t = (double)done / (double)SR;
-        if (getenv("KEYTEST")) {                 /* the keys (v0.10): two notes on the melody's track, at 11 s and 15 s */
+        if (getenv("KEYTEST") && atoi(getenv("KEYTEST")) == 3) {   /* a phrase in the patch's key from 10 s: root, fifth,
+                                                    octave, fifth, root, half a second each (the keys following SPEED) */
+            static int kn = -1; static const int ph[] = {0, 7, 12, 7, 0, 7, 12, 19};
+            int want = t >= 10.0 ? (int)((t - 10.0) / 0.5) : -1;
+            if (want != kn && want <= 8) {
+                if (kn >= 0 && kn < 8) engine_key(&eng, 0, 2, 72 + pat.key % 12 + ph[kn], 0);
+                if (want < 8) engine_key(&eng, 1, 2, 72 + pat.key % 12 + ph[want], 100);
+                kn = want;
+            }
+        } else if (getenv("KEYTEST")) {          /* the keys (v0.10): two notes on the melody's track, at 11 s and 15 s */
             static int st;
             if (st == 0 && t >= 11.0) { engine_key(&eng, 1, 2, 74, 110); st = 1; }
             if (st == 1 && t >= 11.6) { engine_key(&eng, 0, 2, 74, 0); st = 2; }

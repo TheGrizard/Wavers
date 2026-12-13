@@ -279,8 +279,14 @@ The **white keys** play the **chosen track's** sound (choose it with **SEL** or 
 scale: bottom to top, the scale's notes from the key's root, each track in its own register (the bass and drone low,
 the pad in the middle, the melody above; the kick tuned up the scale). **OCT-** and **OCT+** move them by octaves.
 They play **through that track's effects**, as if they were on its tape: its level, pan and mute, its reverb and
-echo sends (a send past halfway fades their dry too), AGE's dulling, dropouts and glue, and MOVEMENT's chorus. Only
-the tape's own speed and wow don't move them, so they stay in tune and in time with your hands.
+echo sends (a send past halfway fades their dry too), AGE's dulling, dropouts and glue, and MOVEMENT's chorus.
+
+They also **follow the tape's tuning**, so whatever you play stays in the same key as the loops: turn SPEED (in
+semitones on NOTES, or freely on FREE) or let a followed clock change the tempo, and the keys move with the tape, held
+notes bending along with it. They stay in their own register, though: when the tape has gone an octave or more up or
+down, the keys follow it only within an octave (OCT- and OCT+ are there if you want them lower or higher), and each
+track's own speed changes, all whole octaves, leave them where they are. Near SPEED's stop point the tape crawls below
+a quarter speed; there the keys stop following. The tape's wow isn't on them, so they stay steady under your hands.
 (Recording them onto a track is coming in a later version.)
 
 The **black keys**, left to right:

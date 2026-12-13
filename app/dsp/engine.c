@@ -200,13 +200,16 @@ void engine_block_begin(Engine *e, int n)
     while (e->key_r != e->key_w) {
         uint32_t k = e->key_in[e->key_r % 32u]; e->key_r++;
         int on = (int)(k & 1u), t = (int)(k >> 1 & 3u), note = (int)(k >> 8 & 127u), vel = (int)(k >> 16 & 127u);
-        if (on && t == TR_KICK && !e->p->drone) { e->kk_live[e->kk_next & 1] = 1; kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note - 24.0f, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
+        int ko = 12 * (int)fm_floorf((e->key_st + 6.0f) * (1.0f / 12.0f));   /* (the tape's tuning: the nearest octave
+                                                    left out, so the keys stay in their register) */
+        if (on && t == TR_KICK && !e->p->drone) { e->kk_live[e->kk_next & 1] = 1; kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note - 24.0f + e->key_st - (float)ko, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
         if (on) {
             Sound s; patch_sound(e->p, t, &s);
             int v = e->kv_next++ % KEY_POLY;
             for (int i = 0; i < KEY_POLY; i++) if (!e->kv[i].on) { v = i; break; }
             voice_start(&e->kv[v], &s, note, (float)vel / 127.0f, 30.0f, 0.0f, 0.0f, (uint32_t)note * 2654435761u);
-            e->kv_trk[v] = (uint8_t)t;
+            e->kv_trk[v] = (uint8_t)t; e->kv_oct[v] = (int8_t)ko;
+            e->kv[v].pm = fm_exp2f((e->key_st - (float)ko) * (1.0f / 12.0f));
         } else for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on && e->kv_trk[i] == t && e->kv[i].note == note && e->kv[i].hold > 0.0f) voice_release(&e->kv[i]);
     }
     const Patch *p = e->p;
@@ -311,6 +314,12 @@ void engine_block_begin(Engine *e, int n)
     int does = patch_char(p, EXT_DDOES, 0);
     float d_len = T->drift * fm_minf((float)(100 - does) * 0.02f, 1.0f), d_lp = T->drift * fm_minf((float)does * 0.02f, 1.0f);
     e->mood_spd = mood_speed(p->mood, e->quant, p->ext[EXT_SPDQ] % 3);
+    if (e->playing) {   /* the keys follow the tape's tuning: SPEED and a followed clock's tempo (not the tracks' own
+                         * octaves, not the wow); as quick as the reels (~20 ms). Stopped, they stay where they were */
+        float r = fm_minf(fm_maxf(fm_fabsf(e->mood_spd), 0.25f), 2.0f) * (e->bpm / e->print_bpm);
+        float st = 12.0f * fm_log2f(fm_minf(fm_maxf(r, 0.125f), 4.0f));
+        e->key_st += (st - e->key_st) * fm_minf((float)n * (1.0f / (0.02f * SR)), 1.0f);
+    }
     for (int i = 0; i < NTRK; i++) {
         int si = engine_speed_now(e, i);
         float s = SPEED_VAL[si] * e->mood_spd;
@@ -435,6 +444,7 @@ void engine_block_track(Engine *e, int i, int n)
                 for (int v = 0; v < KEY_POLY; v++) {
                     if (!e->kv[v].on || (e->kv_trk[v] & 3) != i) continue;
                     for (int j = 0; j < BLK; j++) kl[j] = kr[j] = 0;
+                    e->kv[v].pm = fm_exp2f((e->key_st - (float)e->kv_oct[v]) * (1.0f / 12.0f));   /* (held notes bend with the tape) */
                     voice_render(&e->kv[v], kl, kr, BLK);
                     for (int j = 0; j < BLK; j++) kx[j] += 0.5f * (kl[j] + kr[j]);
                 }

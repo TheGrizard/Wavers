@@ -69,7 +69,9 @@ struct Engine {
     volatile int frz_req; int frozen, frz_rel;   /* FREEZE (v0.6): a key's press asked; held now; let go at the loop's start */
     volatile int8_t poff[NTRK]; float pel[NTRK], mpos; uint8_t pret[NTRK]; float fx_env[4];
     /* the keys: the chosen track's sound in the scale */
-    Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next; uint8_t kk_live[2]; float kd_prev[3];
+    Voice kv[KEY_POLY]; uint8_t kv_trk[KEY_POLY]; int kv_next; Kick kk[2]; int kk_next; uint8_t kk_live[2];
+    float key_st; int8_t kv_oct[KEY_POLY];   /* (v0.10) the keys following the tape's tuning: semitones (SPEED, a clock's
+                                                tempo), each note keeping the octave it started in */ float kd_prev[3];
     volatile uint32_t key_in[32]; volatile uint32_t key_w, key_r;
     float kgl[NTRK], kgr[NTRK];
     /* MIDI out */
