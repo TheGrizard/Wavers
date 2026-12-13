@@ -237,5 +237,9 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   ("Deployment failed, try again later"), and a refused one can leave the live site half copied (v0.10's blank
   installer, "not an FM-1 package (too short)"): every push touching app/** rebuilds the site, so between releases push
   with [skip ci] in the message, and fix a broken site by re-running "Install site" once (a fresh gh-pages commit).
+  v0.11's device build: free 277,440 B, the tape 269,248 B (host `tape_ram` 269,200, render KB 262). The release's tag
+  sat on a [skip ci] commit, so its build never started (run by hand: `gh workflow run release.yml --ref v0.11`).
+  Rule: before giving the release link, the last commit on main must not carry [skip ci] (a commit touching only
+  CLAUDE.md, outside app/**, rebuilds nothing).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
