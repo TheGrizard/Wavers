@@ -231,5 +231,11 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   changed (`cc_moved`); USB AUDIO's CONTROL switched stepped the level (the gain carried across); the keys' `kout`
   replayed stale samples through a print's wait; one out-of-range value threw every saved patch away (`patch_fix`
   brings each back into range); `Kick` 2,560 B to 1,696 B (`Hit` is 1,644: 3.5 KB back to the tape).
+- v0.11's manual rebuilt in Bubble Gardens' shape (22 sections, a page each with its knobs' table and picture, the
+  sounds' table, REC's table, MIDI reference, keeping it safe, troubleshooting, words); its new pictures copied by hand
+  from the tests' shots and /tmp scripts (usb, select, rec, keysoct). GitHub Pages refuses more than ~10 deploys an hour
+  ("Deployment failed, try again later"), and a refused one can leave the live site half copied (v0.10's blank
+  installer, "not an FM-1 package (too short)"): every push touching app/** rebuilds the site, so between releases push
+  with [skip ci] in the message, and fix a broken site by re-running "Install site" once (a fresh gh-pages commit).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
