@@ -40,7 +40,7 @@ int main(int argc, char **argv)
     const char *sc = argv[1];
     dsp_init();
     patch_default(&pat);
-    float fit = (float)(envi("KB", 261) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
+    float fit = (float)(envi("KB", 259) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
     if (getenv("SEED")) patch_roll(&pat, (uint32_t)strtoul(getenv("SEED"), 0, 0), 1, 1, fit);
     if (getenv("DRONE")) pat.drone = (uint8_t)envi("DRONE", 0);
     if (getenv("BPM")) pat.tempo = (uint8_t)(envi("BPM", 80) - 40);
@@ -61,7 +61,7 @@ int main(int argc, char **argv)
     if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }
     if (getenv("KEYTEST") && atoi(getenv("KEYTEST")) == 1) wv_print_hook = silent;   /* (KEYTEST=1: the tapes printed silent, only the keys heard; 2: over the tape) */
     if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;
-    engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 261) * 1024u);
+    engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 259) * 1024u);
     char nm[32]; patch_name(pat.seed, nm);
     fprintf(stderr, "%s: %s %s, %d BPM, %d bars; %s, pad %s, melody %s, bass %s; %.2f s of tape a track\n", nm,
             (const char *[]){ "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }[pat.key], SCALES[pat.scale].name,
