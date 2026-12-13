@@ -195,5 +195,12 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   release) come back. Found on the way: `tape_steer`'s correction scales the head's speed (`inc0 * (1 + corr)`), so a
   reversed track's was the wrong way round: it drifted (~12 ms a second at -x1/2) until the quarter-second splice. Now
   signed by the direction and divided by the speed (at most 3%, 6% far, of the speed).
+- v0.10 (the owner's: "effects ... not added to the stuff I play on the keyboard"): the keys go through their track.
+  `engine_block_begin` starts the key events; `engine_block_track` renders track i's key voices (and live kicks) and
+  decimates them ([1 4 6 4 1]/16) into `Track.kin` (HR), `kin_on` until their tail is gone; `tape_track` gives them
+  AGE's top as at x1 (`ktone`) and the dropouts into `kout` (also on a track silent so far); `tape_mix` adds `kout` at
+  their own gains (`kg_l/kg_r`: 0.55 level^2 pan mute, not the balance or the fade) before the glue: sends, full-wet
+  dry fade, chorus, glue and bass-mono all on them. Not the speed or the wow. The old key sends path (`key_rv/key_ec`)
+  unused. render KEYTEST=1 (silent tapes) / 2 (over the tape).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

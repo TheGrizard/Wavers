@@ -426,6 +426,10 @@ void tape_track(Tape *T, int i, int m)
         svf_set(&t->tone, top * 2.0f, 0.54f);    /* (svf_set's rate is SR: twice the cutoff at half the rate) */
         svf_set(&t->tone2, top * 2.0f, 1.31f);   /* (with the first, a Butterworth's four poles: the grain above the
                                                     recording's top taken away, v0.5, the owner's "faint crunchy aliasing") */
+        if (t->kin_on) {                         /* (the keys' tone: the tape's top at x1, softened by AGE as it is) */
+            float kt = 0.31f * TAPE_SR * fm_maxf(1.0f - (0.45f * ag * ag + 0.47f * ag * ag * ag * ag) * T->k_dull, 0.06f);
+            svf_set(&t->ktone, fm_minf(fm_maxf(kt, 500.0f), 0.42f * HR) * 2.0f, 0.62f);
+        }
         t->wow_left -= (float)m / HR;
         if (t->wow_left <= 0) { t->wow_t = rng_bi(&t->rng); t->wow_left = 0.6f + 1.4f * rng_f(&t->rng); }
         t->drop_left -= (float)m / HR;
@@ -445,6 +449,7 @@ void tape_track(Tape *T, int i, int m)
         int j0 = 0;
         for (; j0 < m && t->wait > 0; j0++, t->wait--) o[j0] = 0;
         for (int j = j0; j < m; j++) { t->h.spd += (spd_t - t->h.spd) * t->glide; head_move(&t->h, t->h.spd * inc); o[j] = 0; }
+        if (t->kin_on) for (int j = 0; j < m; j++) t->kout[j] = svf_lp(&t->ktone, t->kin[j]);   /* (the keys still heard) */
         return;
     }
     int j0 = 0;
@@ -485,6 +490,8 @@ void tape_track(Tape *T, int i, int m)
         t->dc += 0.0014f * (x - t->dc); x -= t->dc;   /* (DC out, ~5 Hz: a head slowing to a stop holds no step) */
         t->drop += ((1.0f - t->drop_t) - t->drop) * 0.003f;
         x *= t->drop;
+        if (t->kin_on) t->kout[j] = svf_lp(&t->ktone, t->kin[j]) * t->drop;   /* (the keys' notes: AGE's top as at x1,
+                                                    the dropouts; the level, pan, sends, glue and chorus in tape_mix) */
         float nz = rng_bi(&t->rng);
         t->hiss_lp += 0.35f * (nz - t->hiss_lp);
         o[j] = x + (nz - 0.6f * t->hiss_lp) * hiss;
@@ -501,6 +508,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
     float mv = T->movement, ag = T->age;
     float glue = fm_minf(ag * T->k_glue, 1.6f), dr = 1.0f + 2.5f * glue, dri = 1.0f / (0.4f + 0.6f * dr), bl = 0.06f * ag * T->k_bleed, inv_m = 1.0f / (float)m;
     float gl[NTRK], gr[NTRK], dgl[NTRK], dgr[NTRK];
+    float kgl[NTRK], kgr[NTRK], dkl[NTRK], dkr[NTRK];
     for (int i = 0; i < NTRK; i++) {             /* each track's level x pan (constant power) x its balance, glided */
         Track *t = &T->t[i];
         /* its balance glided: quickly while it prints (finding its level), over a second or two when it changes after */
@@ -514,6 +522,9 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         if (t->snap) { T->g_l[i] = tl; T->g_r[i] = tr; t->snap = 0; }
         gl[i] = T->g_l[i]; gr[i] = T->g_r[i]; dgl[i] = (tl - T->g_l[i]) * inv_m; dgr[i] = (tr - T->g_r[i]) * inv_m;
         T->g_l[i] = tl; T->g_r[i] = tr;
+        float kg = 0.55f * T->level[i] * T->level[i] * T->mute_now[i];   /* (the keys: v0.9's level beside the tape) */
+        kgl[i] = T->kg_l[i]; kgr[i] = T->kg_r[i]; T->kg_l[i] = kg * sine_c(0.25f + pg); T->kg_r[i] = kg * sine_c(pg);
+        dkl[i] = (T->kg_l[i] - kgl[i]) * inv_m; dkr[i] = (T->kg_r[i] - kgr[i]) * inv_m;
     }
     float cg0 = T->comp_g, cg1 = 1.0f;
     if (glue > 0.01f && T->comp_env > 0.18f) cg1 = fm_powf(0.18f / T->comp_env, 0.5f * glue);
@@ -533,6 +544,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
             if (bl > 0) { t->bleed_lp += 0.16f * (T->t[(i + 1) & 3].out[j] + T->t[(i + 3) & 3].out[j] - t->bleed_lp); x += bl * t->bleed_lp; }
             gl[i] += dgl[i]; gr[i] += dgr[i];
             float yl = x * gl[i], yr = x * gr[i];
+            if (t->kin_on) { kgl[i] += dkl[i]; kgr[i] += dkr[i]; yl += t->kout[j] * kgl[i]; yr += t->kout[j] * kgr[i]; }
             if (glue > 0.01f) {                  /* glue: the tape squashing, softly (a rational tanh) */
                 float u = (yl + yr) * 0.7071f * dr, s = u * (27.0f + u * u) / (27.0f + 9.0f * u * u);
                 float k = u != 0.0f ? s / u * dr * dri : 1.0f;

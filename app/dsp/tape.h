@@ -67,6 +67,9 @@ typedef struct {
     float old_lp;                        /* the old recording's leak (AGE's bleed at the print) */
     float pre;                           /* its level into the tape */
     float out[HBLK];                     /* this block's samples, HR, for the mix */
+    /* (v0.10, the owner's: the keys' notes through the track like its tape: AGE, dropouts, level, pan, mutes, sends,
+     * glue, chorus) the notes played on this track's sound this block, at HR, added to the head's sound */
+    float kin[HBLK], kout[HBLK], kd_h[4]; int kin_on; Svf ktone;   /* (kout: after AGE's top and the dropouts) */
 } Track;
 
 typedef struct {
@@ -98,6 +101,7 @@ typedef struct {
     float env_dry, env_wet;              /* (their levels, slowly: full wet made as loud as the dry was) */
     float rv_now, ec_now, dry_now[NTRK];   /* (glided) */
     float key_rv[2][HBLK], key_ec[HBLK];   /* the keys' notes into the reverb and the echo (the last block's, HR; v0.5) */
+    float kg_l[NTRK], kg_r[NTRK];        /* the keys' gains (the track's level, pan and mute; not its balance) */
     float lift_db[NTRK];                 /* each track's place over the pink balance (v0.5: the kick 3 dB up, the owner's) */
 } Tape;
 

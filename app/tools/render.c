@@ -25,6 +25,7 @@ static uint8_t mem[512 * 1024];
 static void w32(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); fputc(v >> 16 & 255, f); fputc(v >> 24 & 255, f); }
 static void w16(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); }
 static int envi(const char *k, int d) { return getenv(k) ? atoi(getenv(k)) : d; }
+static void silent(int t, float *buf, int n, int32_t at, int32_t loop_end) { (void)t; (void)at; (void)loop_end; for (int j = 0; j < n; j++) buf[j] = 0; }
 
 __attribute__((noinline)) void block(float *L, float *R)
 {
@@ -53,6 +54,7 @@ int main(int argc, char **argv)
     int torture = !strcmp(sc, "torture");
     if (getenv("SINEMUL")) sine_mul = (float)atof(getenv("SINEMUL"));
     if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }
+    if (getenv("KEYTEST") && atoi(getenv("KEYTEST")) == 1) wv_print_hook = silent;   /* (KEYTEST=1: the tapes printed silent, only the keys heard; 2: over the tape) */
     if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;
     engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 261) * 1024u);
     char nm[32]; patch_name(pat.seed, nm);
@@ -73,6 +75,13 @@ int main(int argc, char **argv)
     clock_t c0 = clock();
     for (long done = 0; done < frames; done += BLKN) {
         double t = (double)done / (double)SR;
+        if (getenv("KEYTEST")) {                 /* the keys (v0.10): two notes on the melody's track, at 11 s and 15 s */
+            static int st;
+            if (st == 0 && t >= 11.0) { engine_key(&eng, 1, 2, 74, 110); st = 1; }
+            if (st == 1 && t >= 11.6) { engine_key(&eng, 0, 2, 74, 0); st = 2; }
+            if (st == 2 && t >= 15.0) { engine_key(&eng, 1, 2, 79, 110); st = 3; }
+            if (st == 3 && t >= 15.6) { engine_key(&eng, 0, 2, 79, 0); st = 4; }
+        }
         if (!strcmp(sc, "driftsweep")) pat.drift = (uint8_t)(t < 6 ? 0 : t < 66 ? (t - 6) / 60.0 * 100 : t < 76 ? 100 : 0);
         else if (!strcmp(sc, "speeds") || torture) {
             static const uint8_t S[][4] = { { SP_X1, SP_X1, SP_X1, SP_X1 }, { SP_X1, SP_HALF, SP_X1, SP_X1 }, { SP_X1, SP_HALF, SP_RX1, SP_X1 },

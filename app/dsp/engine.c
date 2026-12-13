@@ -195,6 +195,20 @@ static void print_synth(Engine *e, int t, int n)
 /* ------------------------------------------------------------------ the block */
 void engine_block_begin(Engine *e, int n)
 {
+    /* the keys: each note on its own track's sound (the chosen track's: app.c), started here so the tracks' jobs (either
+     * core) find their voices; played through the track's own tape playing (engine_block_track, tape_track) */
+    while (e->key_r != e->key_w) {
+        uint32_t k = e->key_in[e->key_r % 32u]; e->key_r++;
+        int on = (int)(k & 1u), t = (int)(k >> 1 & 3u), note = (int)(k >> 8 & 127u), vel = (int)(k >> 16 & 127u);
+        if (on && t == TR_KICK && !e->p->drone) { e->kk_live[e->kk_next & 1] = 1; kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note - 24.0f, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
+        if (on) {
+            Sound s; patch_sound(e->p, t, &s);
+            int v = e->kv_next++ % KEY_POLY;
+            for (int i = 0; i < KEY_POLY; i++) if (!e->kv[i].on) { v = i; break; }
+            voice_start(&e->kv[v], &s, note, (float)vel / 127.0f, 30.0f, 0.0f, 0.0f, (uint32_t)note * 2654435761u);
+            e->kv_trk[v] = (uint8_t)t;
+        } else for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on && e->kv_trk[i] == t && e->kv[i].note == note && e->kv[i].hold > 0.0f) voice_release(&e->kv[i]);
+    }
     const Patch *p = e->p;
     Tape *T = &e->T;
     e->bpm = e->ext_bpm > 20.0f ? e->ext_bpm : (float)(40 + p->tempo);
@@ -407,6 +421,35 @@ void engine_block_track(Engine *e, int i, int n)
         int from = e->psmp < 0 ? -e->psmp : 0;
         if (from < n) print_track(T, i, e->pbuf[i] + from, n - from);
     }
+    {   /* this track's keys' notes (v0.10): rendered here, on whichever core plays the track, a [1 4 6 4 1]/16 low-pass
+         * taking them down to the tracks' rate, into the track's playing beside its tape */
+        Track *tk = &T->t[i];
+        int any = 0;
+        for (int v = 0; v < KEY_POLY; v++) if (e->kv[v].on && (e->kv_trk[v] & 3) == i) any = 1;
+        if (i == TR_KICK) for (int q = 0; q < 2; q++) if (e->kk_live[q]) any = 1;
+        if (any || tk->kin_on) {
+            float s = 0;
+            for (int k = 0; k < n; k += BLK) {
+                float kx[BLK], kl[BLK], kr[BLK];
+                for (int j = 0; j < BLK; j++) kx[j] = 0;
+                for (int v = 0; v < KEY_POLY; v++) {
+                    if (!e->kv[v].on || (e->kv_trk[v] & 3) != i) continue;
+                    for (int j = 0; j < BLK; j++) kl[j] = kr[j] = 0;
+                    voice_render(&e->kv[v], kl, kr, BLK);
+                    for (int j = 0; j < BLK; j++) kx[j] += 0.5f * (kl[j] + kr[j]);
+                }
+                if (i == TR_KICK) for (int q = 0; q < 2; q++) if (e->kk_live[q]) e->kk_live[q] = (uint8_t)kick_render(&e->kk[q], kx, BLK);
+                float *h = tk->kd_h;
+                for (int j = 0; j < BLK; j += 2) {
+                    float y = (h[0] + 4.0f * h[1] + 6.0f * h[2] + 4.0f * h[3] + kx[j]) * 0.0625f;
+                    h[0] = h[2]; h[1] = h[3]; h[2] = kx[j]; h[3] = kx[j + 1];
+                    tk->kin[(k + j) / 2] = y; s += fm_fabsf(y);
+                }
+            }
+            tk->kin_on = any || s > 1e-5f;       /* (on till the last tail has gone) */
+            if (!tk->kin_on) { tk->kd_h[0] = tk->kd_h[1] = tk->kd_h[2] = tk->kd_h[3] = 0; }
+        }
+    }
     tape_track(T, i, n / 2);
 }
 
@@ -420,75 +463,6 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
         if (!busy) { print_end(T); e->pstate = 0; e->printed++; }
     }
     tape_mix(T, L, R, n);
-    /* the keys: each note on its own track's sound (the white keys the melody's, the black the bass's: app.c), at that
-     * track's pan and level, beside the tape (not on it) */
-    while (e->key_r != e->key_w) {
-        uint32_t k = e->key_in[e->key_r % 32u]; e->key_r++;
-        int on = (int)(k & 1u), t = (int)(k >> 1 & 3u), note = (int)(k >> 8 & 127u), vel = (int)(k >> 16 & 127u);
-        if (on && t == TR_KICK && !e->p->drone) { kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note - 24.0f, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
-        if (on) {
-            Sound s; patch_sound(e->p, t, &s);
-            int v = e->kv_next++ % KEY_POLY;
-            for (int i = 0; i < KEY_POLY; i++) if (!e->kv[i].on) { v = i; break; }
-            voice_start(&e->kv[v], &s, note, (float)vel / 127.0f, 30.0f, 0.0f, 0.0f, (uint32_t)note * 2654435761u);
-            e->kv_trk[v] = (uint8_t)t;
-        } else for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on && e->kv_trk[i] == t && e->kv[i].note == note && e->kv[i].hold > 0.0f) voice_release(&e->kv[i]);
-    }
-    {
-        /* (v0.6.1: the render runs in the audio interrupt, on its ~7.9 KB stack: v0.5's 7 KB of buffers here overflowed
-         * it as tape_mix began, a crash at every start. The keys' tracks in the print's buffers, free by now; the sends
-         * static) */
-        float (*kb)[BLKN] = e->pbuf, kl[BLK], kr[BLK];
-        int any[NTRK] = { 0 };
-        for (int k = 0; k < n; k += BLK) {
-            for (int i = 0; i < KEY_POLY; i++) {
-                if (!e->kv[i].on) continue;
-                int t = e->kv_trk[i] & 3;
-                if (!any[t]) { for (int j = 0; j < n; j++) kb[t][j] = 0; any[t] = 1; }
-                for (int j = 0; j < BLK; j++) kl[j] = kr[j] = 0;
-                voice_render(&e->kv[i], kl, kr, BLK);
-                for (int j = 0; j < BLK; j++) kb[t][k + j] += 0.5f * (kl[j] + kr[j]);
-            }
-            for (int q = 0; q < 2; q++) {
-                float tmp[BLK]; for (int j = 0; j < BLK; j++) tmp[j] = 0;
-                if (kick_render(&e->kk[q], tmp, BLK)) {
-                    if (!any[TR_KICK]) { for (int j = 0; j < n; j++) kb[TR_KICK][j] = 0; any[TR_KICK] = 1; }
-                    for (int j = 0; j < BLK; j++) kb[TR_KICK][k + j] += tmp[j];
-                }
-            }
-        }
-        /* each track's notes at its level and pan (muted with it), and (v0.5) into the reverb and the echo by its sends:
-         * gathered here, taken down to the tracks' rate ([1 3 3 1]/8 a pair: the space keeps under 4 kHz anyway) for
-         * the next block's mix */
-        static float sl[BLKN], sr[BLKN], se[BLKN]; int sends = 0;
-        for (int t = 0; t < NTRK; t++) {
-            float pg = ((float)((int)e->p->pan[t] - 50) * 0.02f + 1.0f) * 0.125f, g = 0.55f * u(e->p->level[t]) * T->mute_now[t];
-            float gl = g * sine_c(0.25f + pg), gr = g * sine_c(pg), dl = (gl - e->kgl[t]) / (float)n, dr = (gr - e->kgr[t]) / (float)n;
-            float a = e->kgl[t], b = e->kgr[t];
-            if (any[t]) {
-                float rv = T->snd_rv[t], ec = T->snd_ec[t];
-                if (!sends) { for (int j = 0; j < n; j++) sl[j] = sr[j] = se[j] = 0; sends = 1; }
-                for (int j = 0; j < n; j++) {
-                    a += dl; b += dr;
-                    float xl = kb[t][j] * a, xr = kb[t][j] * b;
-                    L[j] += xl; R[j] += xr; sl[j] += xl * rv; sr[j] += xr * rv; se[j] += (xl + xr) * ec;
-                }
-            }
-            e->kgl[t] = gl; e->kgr[t] = gr;
-        }
-        int m = n / 2;
-        if (sends) for (int j = 0; j < m; j++) {
-            int i0 = 2 * j;
-            float p0l = i0 > 0 ? sl[i0 - 1] : e->kd_prev[0], p0r = i0 > 0 ? sr[i0 - 1] : e->kd_prev[1], p0e = i0 > 0 ? se[i0 - 1] : e->kd_prev[2];
-            float n2l = i0 + 2 < n ? sl[i0 + 2] : sl[i0 + 1], n2r = i0 + 2 < n ? sr[i0 + 2] : sr[i0 + 1], n2e = i0 + 2 < n ? se[i0 + 2] : se[i0 + 1];
-            T->key_rv[0][j] = (p0l + 3.0f * (sl[i0] + sl[i0 + 1]) + n2l) * 0.125f;
-            T->key_rv[1][j] = (p0r + 3.0f * (sr[i0] + sr[i0 + 1]) + n2r) * 0.125f;
-            T->key_ec[j] = (p0e + 3.0f * (se[i0] + se[i0 + 1]) + n2e) * 0.125f;
-        }
-        else for (int j = 0; j < m; j++) T->key_rv[0][j] = T->key_rv[1][j] = T->key_ec[j] = 0;
-        if (sends) { e->kd_prev[0] = sl[n - 1]; e->kd_prev[1] = sr[n - 1]; e->kd_prev[2] = se[n - 1]; }
-        else e->kd_prev[0] = e->kd_prev[1] = e->kd_prev[2] = 0;
-    }
     for (int i = 0; i < NTRK; i++) {             /* the screen's */
         const Track *t = &T->t[i];
         /* how far its print has got round the loop (0..1), -1 not printing (waiting for its line: nothing yet) */

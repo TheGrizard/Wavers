@@ -278,8 +278,10 @@ ARP again: **USB AUDIO** (the recording's level) and **BLUETOOTH** (OFF, FIND ME
 The **white keys** play the **chosen track's** sound (choose it with **SEL** or **SELECT**) in the patch's key and
 scale: bottom to top, the scale's notes from the key's root, each track in its own register (the bass and drone low,
 the pad in the middle, the melody above; the kick tuned up the scale). **OCT-** and **OCT+** move them by octaves.
-They play at that track's pan and level, beside the tape
-(recording them onto a track is coming in a later version).
+They play **through that track's effects**, as if they were on its tape: its level, pan and mute, its reverb and
+echo sends (a send past halfway fades their dry too), AGE's dulling, dropouts and glue, and MOVEMENT's chorus. Only
+the tape's own speed and wow don't move them, so they stay in tune and in time with your hands.
+(Recording them onto a track is coming in a later version.)
 
 The **black keys**, left to right:
 
