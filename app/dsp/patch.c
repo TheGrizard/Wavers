@@ -101,21 +101,25 @@ void patch_roll_sounds(Patch *p, uint32_t seed)
     p->snd_seed = seed;
     /* (v0.2: each role's family much wider than v0.1's, and each sound's character dealt too: its WEIRD and its filter's
      * sweep, its tone and weight across more of their range, some melodies swelling in instead of struck) */
-    static const uint8_t DRONES[8] = { E_RUMBLE, E_BOWED, E_SINE, E_ORGAN, E_BREATH, E_STRINGS, E_WAVES, E_CHOIR };
-    static const uint8_t PADS[12] = { E_JUNO, E_STRINGS, E_CHOIR, E_WAVES, E_ORGAN, E_VOX, E_BOWED, E_SAW, E_BREATH, E_BOARDS, E_CZ, E_BRASS };
-    static const uint8_t MELS[14] = { E_EPIANO, E_MALLET, E_BOWL, E_GLASS, E_PLUCK, E_DX, E_FM, E_PULSE, E_SINE, E_TRI, E_VOX, E_FOLD, E_SQUARE, E_SHAPES };
-    static const uint8_t BASSES[8] = { E_SUB, E_TRI, E_LADDER, E_SINE, E_REESE, E_FM, E_SQUARE, E_PLUCK };
-    p->eng[TR_KICK] = DRONES[rng_int(&g, 8)];
+    /* (v0.10: Bubble Gardens' sources in the families too: CHAOS, SCANNED, GRAINS, TERRAIN held; PING, BUBBLE, BITS,
+     * LOGIC played) */
+    static const uint8_t DRONES[12] = { E_RUMBLE, E_BOWED, E_SINE, E_ORGAN, E_BREATH, E_STRINGS, E_WAVES, E_CHOIR, E_CHAOS, E_SCANNED, E_GRAINS, E_TERRAIN };
+    static const uint8_t PADS[16] = { E_JUNO, E_STRINGS, E_CHOIR, E_WAVES, E_ORGAN, E_VOX, E_BOWED, E_SAW, E_BREATH, E_BOARDS, E_CZ, E_BRASS,
+                                      E_SCANNED, E_GRAINS, E_TERRAIN, E_CHAOS };
+    static const uint8_t MELS[19] = { E_EPIANO, E_MALLET, E_BOWL, E_GLASS, E_PLUCK, E_DX, E_FM, E_PULSE, E_SINE, E_TRI, E_VOX, E_FOLD, E_SQUARE, E_SHAPES,
+                                      E_PING, E_BUBBLE, E_BITS, E_LOGIC, E_TERRAIN };
+    static const uint8_t BASSES[11] = { E_SUB, E_TRI, E_LADDER, E_SINE, E_REESE, E_FM, E_SQUARE, E_PLUCK, E_PING, E_LOGIC, E_BITS };
+    p->eng[TR_KICK] = DRONES[rng_int(&g, 12)];
     p->tone[TR_KICK] = (uint8_t)(15 + rng_int(&g, 30)); p->weight[TR_KICK] = (uint8_t)(20 + rng_int(&g, 30));
     p->attack[TR_KICK] = 92; p->release[TR_KICK] = 92;
-    p->eng[TR_PAD] = PADS[rng_int(&g, 12)];
+    p->eng[TR_PAD] = PADS[rng_int(&g, 16)];
     p->tone[TR_PAD] = (uint8_t)(15 + rng_int(&g, 45)); p->weight[TR_PAD] = (uint8_t)(10 + rng_int(&g, 40));
     p->attack[TR_PAD] = (uint8_t)(72 + rng_int(&g, 22)); p->release[TR_PAD] = (uint8_t)(76 + rng_int(&g, 18));
-    p->eng[TR_MELODY] = MELS[rng_int(&g, 14)];
+    p->eng[TR_MELODY] = MELS[rng_int(&g, 19)];
     p->tone[TR_MELODY] = (uint8_t)(25 + rng_int(&g, 50)); p->weight[TR_MELODY] = (uint8_t)(15 + rng_int(&g, 40));
     p->attack[TR_MELODY] = (uint8_t)(rng_chance(&g, 0.25f) ? 55 + rng_int(&g, 20) : 8 + rng_int(&g, 14));   /* (a quarter swelling in) */
     p->release[TR_MELODY] = (uint8_t)(62 + rng_int(&g, 30));
-    p->eng[TR_BASS] = BASSES[rng_int(&g, 8)];
+    p->eng[TR_BASS] = BASSES[rng_int(&g, 11)];
     p->tone[TR_BASS] = (uint8_t)(15 + rng_int(&g, 35)); p->weight[TR_BASS] = (uint8_t)(25 + rng_int(&g, 30));
     p->attack[TR_BASS] = (uint8_t)(20 + rng_int(&g, 20)); p->release[TR_BASS] = (uint8_t)(50 + rng_int(&g, 30));
     static const uint8_t KICKS[8] = { KICK_808, KICK_808, KICK_808, KICK_THUD, KICK_THUD, KICK_TAPE, KICK_TAPE, KICK_808 };

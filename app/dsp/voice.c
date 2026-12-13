@@ -6,7 +6,7 @@
 const char *const ENGINE_NAME[NUM_ENGINES] = {
     "DRIFT SAW", "FM", "STRING", "DX", "BLEEP", "GLASS", "BREATH", "VOICE", "FOLD", "SUB", "STRINGS", "E.PIANO",
     "TRIANGLE", "SINE", "SQUARE", "CZ", "SYNC", "SHAPES", "VHS SYNTH", "REESE", "ORGAN", "BOWL", "MALLET", "WAVES", "CHOIR",
-    "JUNO", "LADDER", "BRASS", "BOWED", "RUMBLE"
+    "JUNO", "LADDER", "BRASS", "BOWED", "RUMBLE", "PING", "BUBBLE", "BITS", "SCANNED", "CHAOS", "GRAINS", "LOGIC", "TERRAIN"
 };
 
 float g_sine[SINE_SIZE + 1];
@@ -32,6 +32,8 @@ static const float VOWEL[5][2] = { { 800, 1150 }, { 400, 1600 }, { 350, 2300 }, 
 
 /* the note's settings from its layer's knobs: at its start (start 1, its state set up too), or again while it sounds
  * (start 0: only what the knobs decide, its phases, filters and envelope left as they are, so nothing clicks) */
+static inline float vel_strike(const Voice *v) { return 0.4f + 0.6f * v->vel; }   /* (PING: how hard it's struck) */
+
 static void voice_params(Voice *v, const Sound *s, uint32_t seed, int start)
 {
     float tone = clamp01(s->tone), wt = clamp01(s->weight), wd = clamp01(s->weird);
@@ -310,6 +312,68 @@ static void voice_params(Voice *v, const Sound *s, uint32_t seed, int start)
         svf_set(&v->f, f, v->p[0]); svf_set(&v->f2, f * 1.5f, v->p[0]);
         if (start) { v->z1 = 0.0f; if (v->a_k > k_of(0.02f)) v->a_k = k_of(0.02f); }
         break;
+    /* (v0.10: Bubble Gardens' sources; their SHAPE TONE here, their variant the note's seed) */
+    case E_PING: {
+        float iv = 1.0f - tone;
+        v->p[0] = 0.0015f + 0.05f * iv * iv;                     /* the resonance's damping: TONE up, it rings longer */
+        v->p[1] = 0.15f + 0.6f * wd;                             /* the second mode */
+        v->p[2] = seed & 1u ? 3.0f : 2.0f;                       /* an octave or a twelfth up (in tune) */
+        if (start) { v->z1 = v->z2 = v->oe[0] = v->oe[1] = 0.0f; v->ph[1] = 0.0f; v->ix = vel_strike(v); }
+        break;
+    }
+    case E_BUBBLE:
+        v->p[0] = (0.6f + 2.4f * tone) * (seed & 2u ? -1.0f : 1.0f);   /* octaves it starts from: above (down into it) or below */
+        v->p[1] = 0.012f + 0.03f * wd;                           /* how quickly it settles */
+        if (start) v->z1 = 1.0f;
+        break;
+    case E_BITS:
+        v->p[0] = 0.3f + 0.55f * tone;                           /* crushed */
+        if (start) { v->alg = (uint8_t)(seed >> 3 & 1u); v->z1 = v->z2 = v->oe[0] = 0.0f; }
+        break;
+    case E_SCANNED:
+        v->p[0] = 0.03f + 0.37f * tone; v->p[1] = 0.004f + 0.03f * tone; v->p[2] = 0.993f - 0.02f * tone;   /* stiffness, pull, damping */
+        if (start) {
+            static const float REST[16] = { 0.0f, 0.383f, 0.707f, 0.924f, 1.0f, 0.924f, 0.707f, 0.383f, 0.0f, -0.383f, -0.707f, -0.924f, -1.0f, -0.924f, -0.707f, -0.383f };
+            int c = (int)(seed >> 5 & 15u), w = 1 + (int)(seed >> 9 & 3u);
+            for (int i = 0; i < 16; i++) {
+                int d = (i - c + 16) & 15; if (d > 8) d = 16 - d;
+                v->sc_y[i] = v->sc_yo[i] = REST[i]; v->sc_v[i] = d < w ? 0.5f * v->vel * (1.0f - (float)d / (float)w) : 0.0f;
+            }
+            v->sc_t = 1.0f; v->sc_dc = 0.0f; v->z1 = 0.0f;
+        }
+        break;
+    case E_CHAOS:
+        v->p[0] = 0.25f + 0.75f * tone;                          /* how hard they bend */
+        if (start) {
+            static const float CR[8] = { 1.0f, 2.0f, 1.0f, 0.5f, 3.0f, 1.5f, 2.0f, 1.0f };
+            v->p[1] = CR[seed >> 6 & 7u];
+            v->lz[0] = 1.0f + (float)(seed >> 14 & 255u) * (1.0f / 64.0f); v->lz[1] = 1.0f; v->lz[2] = 20.0f; v->lz_h = 0.3f;
+            v->z1 = v->z2 = 0.0f;
+        }
+        break;
+    case E_GRAINS: {
+        float iv = 1.0f - tone;
+        v->p[0] = (1.0f / SR) / (0.025f + 0.2f * iv * iv);       /* each grain 25 ms .. 225 ms */
+        if (start) {
+            const float GO[5] = { 0.0f, 12.0f, seed & 1u ? 24.0f : -12.0f, 7.0f, 19.0f };   /* (octaves and fifths: in any key) */
+            for (int k = 0; k < 5; k++) v->grs[k] = fm_exp2f(GO[k] * (1.0f / 12.0f));
+            for (int g = 0; g < 4; g++) { v->gw[g] = 0.25f * (float)g; v->gra[g] = v->grs[g == 1 ? 1 : 0]; v->gp[g] = 0.25f * (float)g; }
+        }
+        break;
+    }
+    case E_LOGIC: {
+        static const float LR[8] = { 2.0f, 3.0f, 1.5f, 4.0f, 2.0f, 5.0f, 3.0f, 1.5f };
+        if (start) v->p[2] = LR[seed >> 7 & 7u];
+        v->p[0] = 0.5f - 0.42f * tone; v->p[1] = 0.5f - 0.25f * tone;   /* the two widths */
+        if (start) { v->ph[1] = 0.0f; v->z1 = 0.0f; }
+        break;
+    }
+    case E_TERRAIN: {
+        static const float TR[8] = { 1.0f, 2.0f, 3.0f, 1.0f, 2.0f, 4.0f, 1.0f, 3.0f };
+        if (start) { v->p[1] = TR[seed >> 8 & 7u]; v->p[2] = (0.08f + 0.1f * (float)(seed >> 11 & 1u)) * (1.0f / SR); v->z1 = 0.0f; }
+        v->p[0] = 0.2f + 1.3f * tone;                            /* the folds */
+        break;
+    }
     case E_SUB:
     default:
         v->p[0] = 0.15f + 0.35f * tone;                          /* the octave */
@@ -882,6 +946,119 @@ void voice_render(Voice *v, float *L, float *R, int n)
             v->z1 += c * (noise(&v->noise) - v->z1) + dn();     /* dark noise */
             float nz = v->z1 * 2.5f;
             out[i] *= (svf_bp(&v->f, nz) + fifth * svf_bp(&v->f2, nz)) * g + s * sine_c(v->ph[0]);
+        }
+        break;
+    }
+    case E_PING: {                                               /* a resonance struck (a soft push over 0.7 ms, never a click) */
+        float fo = fm_minf(2.0f * PI_F * dt, 0.9f), fo2 = fo * v->p[2], qd = v->p[0], q2 = qd * 1.8f, m2 = fo2 < 0.9f ? v->p[1] : 0.0f;
+        for (int i = 0; i < n; i++) {
+            float in = 0.0f, in2 = 0.0f;
+            if (v->ph[1] < 1.0f) { v->ph[1] += 1.0f / 32.0f; float pu = v->ix * sine_c(v->ph[1] * 0.5f); in = pu * 0.04f / fo; in2 = pu * 0.04f / fo2; }
+            v->z2 += fo * v->z1; float hp = in - v->z2 - qd * v->z1; v->z1 += fo * hp;
+            float y = v->z1;
+            if (m2 > 0.0f) { v->oe[1] += fo2 * v->oe[0]; float h2 = in2 - v->oe[1] - q2 * v->oe[0]; v->oe[0] += fo2 * h2; y += m2 * v->oe[0]; }
+            out[i] *= y;
+        }
+        if (!(fm_fabsf(v->z1) < 8.0f) || !(fm_fabsf(v->oe[0]) < 8.0f)) v->z1 = v->z2 = v->oe[0] = v->oe[1] = 0.0f;   /* (never astray) */
+        if (fm_fabsf(v->z1) + fm_fabsf(v->z2) < 1e-9f) v->z1 = v->z2 = 0.0f;   /* (rung out: no denormals) */
+        if (fm_fabsf(v->oe[0]) + fm_fabsf(v->oe[1]) < 1e-9f) v->oe[0] = v->oe[1] = 0.0f;
+        break;
+    }
+    case E_BUBBLE: {
+        float d = dt * fm_exp2f(v->p[0] * v->z1);
+        v->z1 *= fm_expf(-(float)n / (v->p[1] * SR)); if (v->z1 < 1e-4f) v->z1 = 0.0f;
+        for (int i = 0; i < n; i++) { v->ph[0] += d; v->ph[0] -= fm_floorf(v->ph[0]); out[i] *= sine_c(v->ph[0]); }
+        break;
+    }
+    case E_BITS: {                                               /* a square (or a saw) held at fewer samples, fewer bits */
+        float c = v->p[0], step = 1.0f - c * 0.965f, qn = 2.0f + (1.0f - c) * 30.0f;
+        for (int i = 0; i < n; i++) {
+            v->ph[0] += dt; if (v->ph[0] >= 1.0f) v->ph[0] -= 1.0f;
+            float raw = v->alg ? 2.0f * v->ph[0] - 1.0f : (v->ph[0] < 0.5f ? 0.8f : -0.8f);
+            v->z2 += step;
+            if (v->z2 >= 1.0f) { v->z2 -= fm_floorf(v->z2); v->z1 = (float)(int)(raw * qn) / qn; }
+            v->oe[0] += 0.62f * (v->z1 - v->oe[0]);
+            out[i] *= v->oe[0];
+        }
+        break;
+    }
+    case E_SCANNED: {                                            /* the masses moved a step a block, read round as the wave */
+        static const float REST[16] = { 0.0f, 0.383f, 0.707f, 0.924f, 1.0f, 0.924f, 0.707f, 0.383f, 0.0f, -0.383f, -0.707f, -0.924f, -1.0f, -0.924f, -0.707f, -0.383f };
+        float kk = v->p[0], cr = v->p[1], dm = v->p[2], dc = 0.0f;
+        for (int i = 0; i < 16; i++) v->sc_yo[i] = v->sc_y[i];
+        for (int i = 0; i < 16; i++) {
+            float lap = v->sc_yo[(i + 15) & 15] + v->sc_yo[(i + 1) & 15] - 2.0f * v->sc_yo[i];
+            v->sc_v[i] = (v->sc_v[i] + kk * lap - cr * (v->sc_yo[i] - REST[i])) * dm;
+        }
+        for (int i = 0; i < 16; i++) { v->sc_y[i] = clampf(v->sc_y[i] + v->sc_v[i], -2.0f, 2.0f); dc += v->sc_y[i]; }
+        v->sc_dc += (dc * (1.0f / 16.0f) - v->sc_dc) * 0.2f;
+        float lk = clampf(1.0f - dt * 12.0f, 0.3f, 1.0f), du = 1.0f / (float)n, u = 0.0f;
+        for (int i = 0; i < n; i++) {
+            v->ph[0] += dt; if (v->ph[0] >= 1.0f) v->ph[0] -= 1.0f;
+            u += du;
+            float fi = v->ph[0] * 16.0f; int i0 = (int)fi; float t = fi - (float)i0; i0 &= 15; int i1 = (i0 + 1) & 15;
+            float a = v->sc_yo[i0] + (v->sc_y[i0] - v->sc_yo[i0]) * u, b = v->sc_yo[i1] + (v->sc_y[i1] - v->sc_yo[i1]) * u;
+            v->z1 += lk * (a + (b - a) * t - v->sc_dc - v->z1);
+            out[i] *= v->z1;
+        }
+        break;
+    }
+    case E_CHAOS: {                                              /* the attractor a few steps on a block: the bend's breath */
+        float *Lz = v->lz, sd = 0.0015f * (1.0f + 3.0f * v->p[0]);
+        for (int k = 0; k < 2; k++) {
+            float dx = 10.0f * (Lz[1] - Lz[0]), dy = Lz[0] * (28.0f - Lz[2]) - Lz[1], dz = Lz[0] * Lz[1] - 2.6667f * Lz[2];
+            Lz[0] += dx * sd; Lz[1] += dy * sd; Lz[2] += dz * sd;
+        }
+        if (!(fm_fabsf(Lz[0]) < 100.0f) || !(fm_fabsf(Lz[2]) < 200.0f)) { Lz[0] = 1.0f; Lz[1] = 1.0f; Lz[2] = 20.0f; }
+        v->lz_h = clamp01((Lz[2] - 8.0f) * (1.0f / 36.0f));
+        float k = v->p[0] * (0.25f + 1.1f * v->lz_h), d2 = dt * v->p[1], c = clampf(0.6f - dt * 4.0f, 0.2f, 0.6f);
+        for (int i = 0; i < n; i++) {
+            v->ph[0] += dt; v->ph[0] -= fm_floorf(v->ph[0]);
+            v->ph[1] += d2; v->ph[1] -= fm_floorf(v->ph[1]);
+            float x1 = sine_c(v->ph[0] + k * v->fb);
+            v->fb = sine_c(v->ph[1] + k * x1);
+            v->z1 += c * (x1 - v->z1); v->z2 += c * (v->z1 - v->z2);
+            out[i] *= v->z2;
+        }
+        break;
+    }
+    case E_GRAINS: {                                             /* four grains at a time, each on the note, an octave or a fifth */
+        float wi = v->p[0];
+        for (int i = 0; i < n; i++) {
+            float sum = 0.0f;
+            for (int g = 0; g < 4; g++) {
+                v->gw[g] += wi;
+                if (v->gw[g] >= 1.0f) { v->gw[g] -= 1.0f; v->noise = v->noise * 1664525u + 1013904223u; v->gra[g] = v->grs[(v->noise >> 16) % 5u]; }
+                v->gp[g] += dt * v->gra[g]; v->gp[g] -= fm_floorf(v->gp[g]);
+                sum += (0.5f - 0.5f * sine_c(v->gw[g] + 0.25f)) * sine_c(v->gp[g]);
+            }
+            out[i] *= sum * 0.5f;
+        }
+        break;
+    }
+    case E_LOGIC: {                                              /* two pulses multiplied: an exclusive OR */
+        float i2 = dt * v->p[2], w1 = v->p[0], w2 = v->p[1];
+        for (int i = 0; i < n; i++) {
+            v->ph[0] += dt; if (v->ph[0] >= 1.0f) v->ph[0] -= 1.0f;
+            v->ph[1] += i2; if (v->ph[1] >= 1.0f) v->ph[1] -= 1.0f;
+            float a = v->ph[0], q1 = a - w1; if (q1 < 0) q1 += 1.0f;
+            float q2 = v->ph[1] - w2; if (q2 < 0) q2 += 1.0f;
+            float p1 = (a < w1 ? 1.0f : -1.0f) + blep(a, dt) - blep(q1, dt);
+            float p2 = (v->ph[1] < w2 ? 1.0f : -1.0f) + blep(v->ph[1], i2) - blep(q2, i2);
+            v->z1 += 0.7f * (p1 * p2 - v->z1);
+            out[i] *= v->z1 * 0.8f;
+        }
+        break;
+    }
+    case E_TERRAIN: {                                            /* an orbit (two sines, the second at a whole-number ratio,
+                                                                  * slowly turning) round a folded surface */
+        float tr = v->p[1], fo = v->p[0], lk = clampf(1.0f - dt * 10.0f, 0.25f, 1.0f);
+        for (int i = 0; i < n; i++) {
+            v->ph[0] += dt; v->ph[0] -= fm_floorf(v->ph[0]);
+            v->ph[2] += v->p[2]; if (v->ph[2] >= 1.0f) v->ph[2] -= 1.0f;
+            float X = sine_c(v->ph[0]), Y = sine_c(v->ph[0] * tr + v->ph[2]);
+            v->z1 += lk * (sine_c(0.25f * X + fo * X * Y) - v->z1);
+            out[i] *= v->z1;
         }
         break;
     }

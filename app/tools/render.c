@@ -51,6 +51,11 @@ int main(int argc, char **argv)
         while (*s) { int i = atoi(s); const char *c = strchr(s, ':'); if (!c) break; patch_char_set(&pat, i, atoi(c + 1));
             s = strchr(c, ','); if (!s) break; s++; }
     }
+    if (getenv("ENG")) {                         /* ENG=track:engine,...: a track's sound (v0.10's sampler) */
+        const char *s = getenv("ENG");
+        while (*s) { int i = atoi(s); const char *c = strchr(s, ':'); if (!c) break; pat.eng[i & 3] = (uint8_t)(atoi(c + 1) % NUM_ENGINES);
+            s = strchr(c, ','); if (!s) break; s++; }
+    }
     int torture = !strcmp(sc, "torture");
     if (getenv("SINEMUL")) sine_mul = (float)atof(getenv("SINEMUL"));
     if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }

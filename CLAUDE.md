@@ -206,6 +206,13 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   0.25..2 x bpm/print_bpm), eased ~20 ms, held while stopped; each note keeps the octave nearest at its start
   (`kv_oct`) and bends by `Voice.pm` (otherwise unused in Wavers) each block; the live kick's pitch at its start.
   Measured: NOTES +2/+3, -8 (folded to +4), FREE 57 +1.68 exactly as the tape.
+  Bubble Gardens' sources as voices (the owner's: "take any sound engines ... which we don't have"): E_PING, E_BUBBLE,
+  E_BITS, E_SCANNED, E_CHAOS, E_GRAINS, E_LOGIC, E_TERRAIN at the enum's end (saved patches' engines unchanged); TONE
+  their SHAPE, the variant from the seed; GRAINS on octaves and fifths (a voice has no scale); their state in a union
+  with `ks` (Voice's size unchanged); PING's ring-out zeroed under 1e-9 (denormals: 8.9 ms a second before, ~1 after).
+  In the families: drones +CHAOS/SCANNED/GRAINS/TERRAIN, pads +SCANNED/GRAINS/TERRAIN/CHAOS, melodies +PING/BUBBLE/BITS/
+  LOGIC/TERRAIN, basses +PING/LOGIC/BITS (new deals only). Not taken: their cross-modulation (Wavers' voices are one
+  source each). tools/render ENG=track:engine.
   Glide dealt 1-5 (34-50 ms, the owner's: no more than 50 ms dealt; was 10-89, 70-386 ms); saved patches keep theirs.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

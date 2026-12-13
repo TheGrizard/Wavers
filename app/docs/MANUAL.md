@@ -87,9 +87,10 @@ Sometimes REC gives the melody or the bass a **glide**: its notes slide into eac
 from one to the next, quickly (REC deals 34 to 50 ms; TRACK 3's GLIDE sets it yourself, up to 430 ms).
 
 All four are in one key and scale. Each REC moves the key one step round the circle of fifths, a fifth up or down (unless you follow a clock), and
-deals new sounds from a wide choice for each track (pads from JUNO, STRINGS, CHOIR, ORGAN, VOICE, BRASS, the VHS SYNTH
-and more; melodies from E.PIANO, MALLET, GLASS, BOWL, DX, FM, BLEEP, VOICE and more; basses from SUB, REESE, LADDER,
-SINE and more), new chords, the tempo between 58 and 96 BPM when stopped, and **how each track plays**:
+deals new sounds from a wide choice for each track (pads from JUNO, STRINGS, CHOIR, ORGAN, VOICE, BRASS, the VHS SYNTH,
+SCANNED, GRAINS, TERRAIN and more; melodies from E.PIANO, MALLET, GLASS, BOWL, DX, FM, BLEEP, VOICE, PING, BUBBLE, BITS
+and more; basses from SUB, REESE, LADDER, SINE, LOGIC and more; drones from RUMBLE, BOWED, ORGAN, CHAOS and more), new
+chords, the tempo between 58 and 96 BPM when stopped, and **how each track plays**:
 
 | Track | Its ways of playing (TRACK 2's PLAYS) |
 | --- | --- |
@@ -194,11 +195,16 @@ apart, so the loop stays in its key.
 
 ![TRACK](img/track.png)
 
-**SEL** or **SELECT** chooses the track. **TRACK**: **SOUND** (After Images' sound engines; on track 1 the kick's
+**SEL** or **SELECT** chooses the track. **TRACK**: **SOUND** (After Images' sound engines, then eight from Bubble
+Gardens: PING, a struck resonance; BUBBLE, a sine blooping into its note; BITS, a lo-fi crushed square or saw; SCANNED,
+a ring of masses on springs that settles as it sounds; CHAOS, two sines bending each other, gurgling; GRAINS, a cloud of
+short grains on the note, its octaves and fifth; LOGIC, two pulses multiplied, a CMOS buzz; TERRAIN, a wave whose colour
+is always turning. TONE is their shape: how long PING rings, how far BUBBLE bloops, how crushed BITS is, how short the
+GRAINS. On track 1 the kick's
 three, 808, THUD and TAPE, then the engines as a drone), **TONE**, **WEIGHT**, **ENTROPY** (After Images' ENTROPY: from a clean,
 steady sound towards an unstable, wandering one; the kick's three drums don't have it, a drone does). **TRACK 2**: **ATTACK**,
 **RELEASE**, **PLAYS** (how it plays: the table in section 3), **SPEED**. **TRACK 3**: **GLIDE** (the melody's or the
-bass's notes sliding into each other, from 30 ms to nearly half a second; OFF for none). A change to the sound, to PLAYS
+bass's notes sliding into each other, from 34 ms to 430 ms; REC deals 34 to 50 ms; OFF for none). A change to the sound, to PLAYS
 or to GLIDE prints that track again a moment after you let go. Beside the track's name, four blobs in the tracks'
 colours show which one is chosen.
 

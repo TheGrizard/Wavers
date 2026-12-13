@@ -39,6 +39,15 @@ enum {
     E_BRASS,    /* BRASS: soft synth brass, two saws apart, the filter swelling open and settling, a breath of pitch up into it */
     E_BOWED,    /* BOWED: a bow's stick and slip (a saw and rosin noise) through a string's resonance, its vibrato coming late */
     E_RUMBLE,   /* RUMBLE: pitched wind: dark noise through two tuned resonances (the note, its fifth), gusting, a sine under */
+    /* Wavers v0.10: Bubble Gardens' sources that weren't here, made voices (TONE their SHAPE, the variant from the seed) */
+    E_PING,     /* PING: a resonance struck, ringing down (TONE how long), ENTROPY a second mode an octave or a twelfth up */
+    E_BUBBLE,   /* BUBBLE: a sine that bloops into its note, down or up (TONE how far) */
+    E_BITS,     /* BITS: a square or a saw at fewer samples and fewer bits (TONE how crushed) */
+    E_SCANNED,  /* SCANNED: a ring of sixteen masses on springs, struck, read round as the wave: it settles as it sounds */
+    E_CHAOS,    /* CHAOS: two sines bending each other's phase, the bend breathing with a Lorenz attractor: in tune, gurgling */
+    E_GRAINS,   /* GRAINS: four overlapping grains, each a short sine on the note, its octaves or its fifth (TONE shorter) */
+    E_LOGIC,    /* LOGIC: two pulses, the second at a whole-number ratio, multiplied (an exclusive OR, a CMOS circuit's) */
+    E_TERRAIN,  /* TERRAIN: an orbit round a folded surface, read as the wave: in tune, its colour always turning */
     NUM_ENGINES
 };
 extern const char *const ENGINE_NAME[NUM_ENGINES];
@@ -68,7 +77,13 @@ typedef struct {
     Svf f, f2;
     OnePole lp;
     float z1, z2;
-    int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_damp, ks_lp, ks_e;   /* ks_e: how hard it rings (ENTROPY's slack) */
+    union {                              /* (one engine a voice: the string's line, or the new engines' state) */
+        int16_t ks[KS_MAX];
+        struct { float sc_y[16], sc_v[16], sc_yo[16], sc_t, sc_dc; };   /* SCANNED: the masses, their speeds, last block's */
+        struct { float gw[4], gp[4], gra[4], grs[5]; };                 /* GRAINS: each grain's window, phase, pitch; the five */
+        struct { float lz[3], lz_h; };                                  /* CHAOS: the attractor, its height */
+    };
+    int ks_len, ks_pos; float ks_frac, ks_damp, ks_lp, ks_e;   /* ks_e: how hard it rings (ENTROPY's slack) */
     uint32_t noise;
     float age;
     float pan_amt, pan_ph, pan_dp;       /* the note's wandering in the stereo field */

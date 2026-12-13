@@ -15,7 +15,7 @@ wearing down. Made to sync with [After Images](https://TheGrizard.github.io/Afte
 
 - **Four tape loops:** a low soft kick (its first downbeat at the tape's start) or a low drone, a warm pad, a falling
   melody of a few simple notes, a simple bass line, each printed onto its own track of 16 kHz, 4-bit tape.
-- **Every REC different:** new sounds from a wide choice, new chords, new colours on the screen, and a way of playing
+- **Every REC different:** new sounds from a wide choice (38 engines, After Images' and Bubble Gardens'), new chords, new colours on the screen, and a way of playing
   for each track (the kick four-on-the-floor or half-time, the pad still or pulsing, the melody falling, rising or
   sparse, the bass a pedal or a walk...).
 - **REC prints:** four new loops from the next bar, the rings winding on as the tape is written; held, new phrases; SEL held, one track anew; EDIT held, new
