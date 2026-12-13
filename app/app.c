@@ -1110,87 +1110,54 @@ static void aa_disc_row(const VRing *g, float r, int outer, int y, float s, uint
     }
 }
 
+/* a ghost's visible part on row y (PRINT-THROUGH): the disc of radius r, soft over s px, a share al of the way to its
+ * colour, only from rin out (inside that its own ring covers it, drawn next: no work spent there) */
+static void ghost_row(const VRing *g, float r, float rin, int y, float s, uint16_t c, float al)
+{
+    float fy = (float)y + 0.5f, dy = fy - g->cy, hs = 0.5f * s + 0.5f, reach = r * (1.0f + g->wa) + hs;
+    if (dy * dy >= reach * reach || al <= 0.004f) return;
+    float ady = fm_fabsf(dy), inv = 1.0f / s, xo = fm_sqrtf(reach * reach - dy * dy), xi = rin > ady ? fm_sqrtf(rin * rin - dy * dy) : 0.0f;
+    for (int side = 0; side < 2; side++) {
+        int C = (int)-fm_floorf(0.5f - g->cx);   /* (the first pixel right of the centre: each pixel on one side only) */
+        int x0 = side ? (int)fm_floorf(g->cx + xi) : (int)fm_floorf(g->cx - xo), x1 = side ? (int)(g->cx + xo) : (int)fm_floorf(g->cx - xi);
+        if (side && x0 < C) x0 = C;
+        if (!side && x1 > C - 1) x1 = C - 1;
+        if (x0 < 0) x0 = 0;
+        if (x1 > 239) x1 = 239;
+        for (int x = x0; x <= x1; x++) {
+            float dx = (float)x + 0.5f - g->cx, d = fm_sqrtf(dx * dx + dy * dy);
+            if (d < rin) continue;
+            float e = g->wa > 0.0f ? vring_edge(g, r, cheap_ang(dx, dy), 1) : r;
+            float cv = clamp01((e - d) * inv + 0.5f) * al;
+            if (cv > 0.004f) cv_blend(x, y, c, (int)(cv * 256.0f + 0.5f));
+        }
+    }
+}
+
+/* AGE's look (v0.12, the owner's pick of four: "print-through ghosts"): as tape stored wound up for years prints a faint
+ * copy of itself onto the next layer, each ring grows a soft ghost of itself, a little bigger, drifted a few pixels and
+ * lagging (its waver behind the ring's), stronger with AGE and its BLEED; the rings themselves only a little softer.
+ * Each row: ring by ring outside in, the ghost of the next one in over it, then that ring over its own ghost */
 static void draw_rings(int top, int h, int vh)
 {
-    float ag = (float)set.cur.age * 0.01f, s_age = 1.0f + 16.0f * ag * ag;
-    if (s_age < 4.0f) {                          /* new tape (AGE under ~43): solid rings, their edges smooth, softening with
-                                                  * AGE; worked out at the edges only */
-        for (int y = top; y < top + h && y < vh; y++) {
-            for (int q = 0; q < NTRK; q++) { int i = ORD[q]; aa_disc_row(&vrings[i], vrings[i].ro, 1, y, s_age, vrings[i].col); }
-            aa_disc_row(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, y, s_age, C_BLACK);   /* the centre */
+    float ag = (float)set.cur.age * 0.01f, s_age = 1.0f + 3.0f * ag * ag;
+    float kb = (float)patch_char(&set.cur, EXT_BLEED, 50) * 0.02f;   /* (WEAR's BLEED: 1 at 12 o'clock, 2 fully right) */
+    float gal = fm_minf(0.55f * ag * (0.4f + 0.6f * kb), 0.8f), gsoft = 2.0f + 3.0f * ag, grow = 1.5f + 4.0f * ag;
+    VRing gh[NTRK]; float gin[NTRK];
+    for (int i = 0; i < NTRK; i++) {
+        gh[i] = vrings[i];
+        float a = ui.t * 0.13f + 0.27f * (float)i, d = (1.5f + 5.0f * ag) * fm_minf(0.4f + 0.6f * kb, 1.5f);
+        gh[i].cx += d * sine_c(a + 0.25f); gh[i].cy += d * sine_c(a); gh[i].wph -= 0.35f;   /* (drifted; its waver lagging) */
+        gin[i] = vrings[i].ro * (1.0f - vrings[i].wa) - d - 2.0f;   /* (inside that, the ring itself covers its ghost) */
+    }
+    for (int y = top; y < top + h && y < vh; y++) {
+        for (int q = 0; q < NTRK; q++) {
+            int i = ORD[q];
+            if (q == 0 && gal > 0.004f) ghost_row(&gh[i], gh[i].ro + grow, gin[i], y, gsoft, gh[i].col, gal);   /* (onto the black) */
+            aa_disc_row(&vrings[i], vrings[i].ro, 1, y, s_age, vrings[i].col);
+            if (q + 1 < NTRK && gal > 0.004f) { int k = ORD[q + 1]; ghost_row(&gh[k], gh[k].ro + grow, gin[k], y, gsoft, gh[k].col, gal); }
         }
-    } else {
-        /* (v0.5b, the owner's: "just make it go blurry and blend everything together": the rings' edges softening into
-         * each other, nothing else) */
-        float s = 1.0f + 16.0f * ag * ag, rag = 0.0f;
-        float cr[NTRK][3];
-        for (int i = 0; i < NTRK; i++) {
-            uint16_t c = vrings[i].col;
-            cr[i][0] = (float)(c >> 11 & 31u) * 8.22f; cr[i][1] = (float)(c >> 5 & 63u) * 4.05f; cr[i][2] = (float)(c & 31u) * 8.22f;
-        }
-        const VRing *g0 = &vrings[ORD[0]];
-        float lim = g0->ro * (1.0f + g0->wa) + s + rag + 3.0f;
-        /* (v0.8, the owner's: "laggy when AGE is up") the colour worked out every 4 px, a quarter of the work of 2 px, each
-         * pixel eased between its cell's four corners; an edge's waver (MOVEMENT) only worked out when it wavers */
-        static float row[2][121][3];
-        const int G = s < 6.0f ? 2 : 4, SH = G == 2 ? 1 : 2, NC = 240 / G;   /* (a 2 px grid while the edges are
-                                                    still sharp enough to show its steps, 4 px once they're soft) */
-        const float wg = 1.0f / (float)G;
-        int y0 = (top & ~(G - 1)) - G, have = 0;
-        float sinv = 1.0f / s;
-        for (int y = y0; y <= top + h + G - 1 && y <= vh + G - 1; y += G) {
-            float (*cur)[3] = row[(y >> SH) & 1], (*prv)[3] = row[((y >> SH) + 1) & 1];
-            float fy = (float)y, dy0 = fy - g0->cy;
-            int xa = 0, xb = -G;
-            if (dy0 * dy0 < lim * lim) {
-                float half = fm_sqrtf(lim * lim - dy0 * dy0);
-                xa = (int)(g0->cx - half) & ~(G - 1); xb = (int)(g0->cx + half) + G;
-                if (xa < 0) xa = 0;
-                if (xb > 240) xb = 240;
-            }
-            for (int x = 0; x <= 240; x += G) {
-                float r = 0, gg = 0, b = 0;
-                if (x >= xa && x <= xb) {
-                    float fx = (float)x;
-                    for (int q = 0; q < NTRK; q++) {   /* outside in: each ring's disc over the ones outside, its edge soft */
-                        int i = ORD[q];
-                        const VRing *g = &vrings[i];
-                        float dx = fx - g->cx, dy = fy - g->cy, d = fm_sqrtf(dx * dx + dy * dy);
-                        if (d > g->ro * (1.0f + g->wa) + s) continue;
-                        float e = g->wa > 0.0f ? vring_edge(g, g->ro, cheap_ang(dx, dy), 1) : g->ro;
-                        float cov = clamp01((e - d) * sinv + 0.5f);
-                        if (cov <= 0.0f) continue;
-                        r += (cr[i][0] - r) * cov; gg += (cr[i][1] - gg) * cov; b += (cr[i][2] - b) * cov;
-                    }
-                    {   const VRing *g = &vrings[ORD[NTRK - 1]];   /* the centre, black, its edge soft too */
-                        float dx = fx - g->cx, dy = fy - g->cy, d = fm_sqrtf(dx * dx + dy * dy);
-                        if (d < g->ri * (1.0f + g->wa) + s) {
-                            float e = g->wa > 0.0f ? vring_edge(g, g->ri, cheap_ang(dx, dy), 0) : g->ri;
-                            float cov = clamp01((e - d) * sinv + 0.5f);
-                            r *= 1.0f - cov; gg *= 1.0f - cov; b *= 1.0f - cov;
-                        }
-                    }
-                }
-                cur[x >> SH][0] = r; cur[x >> SH][1] = gg; cur[x >> SH][2] = b;
-            }
-            if (have) {                          /* the rows between the last grid row and this one */
-                for (int c = 0; c < NC; c++) {
-                    const float *p00 = prv[c], *p01 = prv[c + 1], *p10 = cur[c], *p11 = cur[c + 1];
-                    if (p00[0] + p00[1] + p00[2] + p01[0] + p01[1] + p01[2] + p10[0] + p10[1] + p10[2] + p11[0] + p11[1] + p11[2] < 8.0f) continue;
-                    for (int dy = 0; dy < G; dy++) {
-                        int py = y - G + dy;
-                        if (py < top || py >= top + h || py >= vh) continue;
-                        float wy = (float)dy * wg, a0[3], d0[3];
-                        for (int k = 0; k < 3; k++) { a0[k] = p00[k] + (p10[k] - p00[k]) * wy; d0[k] = (p01[k] + (p11[k] - p01[k]) * wy - a0[k]) * wg; }
-                        for (int dx = 0; dx < G; dx++) {
-                            if (a0[0] + a0[1] + a0[2] >= 3.0f) cv_pset(c * G + dx, py, RGB((int)a0[0], (int)a0[1], (int)a0[2]));
-                            a0[0] += d0[0]; a0[1] += d0[1]; a0[2] += d0[2];
-                        }
-                    }
-                }
-            }
-            have = 1;
-        }
+        aa_disc_row(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, y, s_age, C_BLACK);   /* the centre */
     }
     /* REC printing: a ring being printed winds on round from 12 o'clock as its record head writes it (as the opening
      * does): the tape not yet written a dark shade of its colour, filled row by row (two cross products a pixel: which

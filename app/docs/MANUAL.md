@@ -149,11 +149,12 @@ cuts are drawn smooth, so the cuts glide round rather than stepping from pixel t
 
 - **DRIFT** changes each ring's width with its loop's length, and the cuts slip apart.
 - **MOVEMENT** makes the rings wander off centre and their edges waver until they overlap.
-- **AGE** blurs the rings: as it goes up their edges soften and their colours blend into each other, until at the top
-  the four run together in one soft glow.
+- **AGE** gives each ring a **print-through ghost**, as old tape stored wound up prints a faint copy of itself onto
+  the next layer: a soft, slightly bigger copy of the ring, drifted a few pixels and lagging behind it, stronger as AGE
+  rises (and with WEAR's BLEED). The rings' edges soften a little and their colours bleed into each other.
 - A **muted** track's ring dims.
 
-![DRIFT: the rings' widths and cuts apart](img/drift.png) ![AGE: blurred together](img/worn.png)
+![DRIFT: the rings' widths and cuts apart](img/drift.png) ![AGE: print-through ghosts](img/worn.png)
 
 Each REC deals **new colours**, four clearly different ones each time, and the screen moves to them as the new tape
 starts printing. While a print runs, each ring being printed **winds on round from 12 o'clock** behind a bright line
@@ -390,7 +391,7 @@ The parts of AGE:
 
 | Knob | Setting |
 |---|---|
-| K1 | **BLEED**: crosstalk between the tracks, and the ghost of the old recording under a new print |
+| K1 | **BLEED**: crosstalk between the tracks, and the ghost of the old recording under a new print (on the screen, the rings' print-through ghosts) |
 | K2 | **DULL**: how much the top end rolls off (towards the top of AGE a long way: an old, muffled tape) |
 | K3 | **NOISE**: hiss and dropouts (far more towards the top of AGE) |
 | K4 | **GLUE**: tape compression and saturation holding the tracks together |

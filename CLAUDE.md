@@ -241,5 +241,11 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   sat on a [skip ci] commit, so its build never started (run by hand: `gh workflow run release.yml --ref v0.11`).
   Rule: before giving the release link, the last commit on main must not carry [skip ci] (a commit touching only
   CLAUDE.md, outside app/**, rebuilds nothing).
+- v0.12 (the owner's pick of four AGE looks shown as simulator GIFs: sun-bleached, print-through ghosts, dropout
+  smudges with grain, worn grooves; "print through ghosts the best, I don't like the others"): `draw_rings` is the AA
+  path always (softness 1 + 3 AGE^2 px; the v0.5-v0.11 grid blur gone), each ring a ghost (`ghost_row`: its disc ro +
+  1.5 + 4 AGE, soft 2 + 3 AGE px, at 0.55 AGE x (0.4 + 0.6 BLEED/50) opacity, centre drifted (1.5 + 5 AGE) px round a
+  slow circle, its waver lagging) drawn after the ring outside it and before itself, only from where its own ring stops
+  covering it. callgrind ~3.2 M instructions a frame at AGE 75, MOVEMENT 40 (the old grid's 4.6 M at AGE 20).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
