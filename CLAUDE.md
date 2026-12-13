@@ -206,5 +206,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   0.25..2 x bpm/print_bpm), eased ~20 ms, held while stopped; each note keeps the octave nearest at its start
   (`kv_oct`) and bends by `Voice.pm` (otherwise unused in Wavers) each block; the live kick's pitch at its start.
   Measured: NOTES +2/+3, -8 (folded to +4), FREE 57 +1.68 exactly as the tape.
+  Glide dealt 1-5 (34-50 ms, the owner's: no more than 50 ms dealt; was 10-89, 70-386 ms); saved patches keep theirs.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

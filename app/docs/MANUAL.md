@@ -84,7 +84,7 @@ Outside to inside on the screen, K1 to K4, and the same order on the keys:
    D6, where a tone starts to pierce).
 
 Sometimes REC gives the melody or the bass a **glide**: its notes slide into each other, legato, the pitch bending
-from one to the next (TRACK 3's GLIDE sets it yourself).
+from one to the next, quickly (REC deals 34 to 50 ms; TRACK 3's GLIDE sets it yourself, up to 430 ms).
 
 All four are in one key and scale. Each REC moves the key one step round the circle of fifths, a fifth up or down (unless you follow a clock), and
 deals new sounds from a wide choice for each track (pads from JUNO, STRINGS, CHOIR, ORGAN, VOICE, BRASS, the VHS SYNTH

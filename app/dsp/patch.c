@@ -161,7 +161,7 @@ void patch_roll_phrases(Patch *p, uint32_t seed)
      * kept out of the ear's sharpest octave, and a glide dealt now and then (after the v0.3 dealing: its notes the same) */
     p->ext[EXT_MREG] = 1;
     static const float GL_P[NTRK] = { 0.0f, 0.0f, 0.45f, 0.35f };   /* (the melody and the bass: one note at a time; the drone and pad play chords) */
-    for (int t = 0; t < NTRK; t++) p->ext[EXT_GLIDE + t] = rng_chance(&g, GL_P[t]) ? (uint8_t)(10 + rng_int(&g, 80)) : 0;
+    for (int t = 0; t < NTRK; t++) p->ext[EXT_GLIDE + t] = rng_chance(&g, GL_P[t]) ? (uint8_t)(1 + rng_int(&g, 5)) : 0;   /* (v0.10, the owner's: dealt 34-50 ms at most; the knob still goes to 430) */
     /* the sends (v0.4): the pad and the melody in the room, the melody often echoed, the low end mostly dry */
     for (int t = 0; t < NTRK; t++) patch_send_deal(p, t, rng_u32(&g));
 }
@@ -199,7 +199,7 @@ void patch_roll_track(Patch *p, int t, uint32_t seed)
      * of playing too) */
     p->ext[EXT_SALT + t] = (uint8_t)(p->ext[EXT_SALT + t] + 1u + (seed >> 9) % 250u);
     p->ext[EXT_STYLE + t] = (uint8_t)(seed >> 17 & 7u);
-    if (t >= TR_MELODY) p->ext[EXT_GLIDE + t] = (seed >> 21) % 100u < (t == TR_MELODY ? 45u : 35u) ? (uint8_t)(10u + (seed >> 3) % 80u) : 0;
+    if (t >= TR_MELODY) p->ext[EXT_GLIDE + t] = (seed >> 21) % 100u < (t == TR_MELODY ? 45u : 35u) ? (uint8_t)(1u + (seed >> 3) % 5u) : 0;   /* (34-50 ms) */
     if (t == TR_MELODY) p->ext[EXT_MREG] = 1;
     patch_send_deal(p, t, seed * 2654435761u + 77u);
 }
