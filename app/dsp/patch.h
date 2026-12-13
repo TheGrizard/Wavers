@@ -84,6 +84,7 @@ const char *style_name(int t, int drone, int s);
 
 void patch_default(Patch *p);
 int patch_ok(const Patch *p);
+void patch_fix(Patch *p);                /* (v0.11) every field brought back into range, the rest kept */
 /* REC: a new patch (the tempo kept unless new_tempo; the key moved round the circle of fifths unless following a clock,
  * new_key 0); fit_s: the seconds of tape a track has (the loop dealt to fit at the tempo) */
 void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s);

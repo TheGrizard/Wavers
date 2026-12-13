@@ -102,6 +102,19 @@ static void settings_load(void)
     if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
     else n = -1;
     if (set.bt_on > 7u || (set.bt_on & 3u) > 2u) set.bt_on = 0;
+    if (n >= 0 && !settings_ok()) {              /* (v0.11: one value out of range no longer throws every saved patch away:
+                                                    each brought back into range, the rest kept) */
+        if (set.sync >= NSYNC) set.sync = SYNC_INT;
+        if (set.cc_in > 1) set.cc_in = 1;
+        if (set.usb_full > 1) set.usb_full &= 1u;
+        if (set.usb_lvl > 100) set.usb_lvl = 80;
+        if (set.bright > 100) set.bright = 80;
+        if (set.follow > 1) set.follow = FOLLOW_VARI;
+        if (set.nsaved > NSAVED) set.nsaved = NSAVED;
+        if (set.slot != 255 && set.slot >= set.nsaved) set.slot = 255;
+        patch_fix(&set.cur);
+        for (int i = 0; i < set.nsaved; i++) patch_fix(&set.saved[i]);
+    }
     if (n < 0 || !settings_ok()) {
         settings_defaults();
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
@@ -155,7 +168,7 @@ static void cc_set(uint8_t *v, uint32_t x) { *v = (uint8_t)(x * 100u / 127u); }
 
 /* MIDI in: the clock followed (locked to the leader's beat and bar, start and stop obeyed), CCs 20-23 the macros.
  * Bubble Gardens' own, made over */
-static volatile float ext_bpm; static volatile uint32_t ext_at, ext_last;
+static volatile float ext_bpm; static volatile uint32_t ext_at, ext_last, cc_moved;   /* (cc_moved: a CC set a macro: kept, as a turn is) */
 static uint32_t clk_n;
 static int shown_bpm(void) { return eng.ext_bpm > 20.0f ? (int)(eng.ext_bpm + 0.5f) : 40 + set.cur.tempo; }
 
@@ -206,7 +219,7 @@ static void midi_in(void)
         else if (st == 0xFCu && CLK_IN) { eng.playing = set.playing = 0; engine_all_off(&eng); stopped_at = plat_ms(); }
         else if (ty == 0xB0u && set.cc_in) {
             uint8_t *g[4] = { &set.cur.mood, &set.cur.move, &set.cur.age, &set.cur.drift };   /* (CC 20-23 in the knobs' order) */
-            if (d1 >= 20u && d1 < 24u) cc_set(g[d1 - 20u], d2);
+            if (d1 >= 20u && d1 < 24u) { cc_set(g[d1 - 20u], d2); cc_moved++; }
         }
     }
     if (ext_bpm > 0 && plat_ms() - ext_at > 1000u) ext_bpm = 0;
@@ -228,6 +241,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         g *= clamp01((float)since_ok / (0.3f * SR));
     } else audio_in = 1;
     if (set.usb_full & 1) { float u = (float)set.usb_lvl * 0.01f; g *= u * u; }
+    {   /* (v0.11) USB AUDIO's CONTROL switched: MASTER moves between here and the platform (after the render, FIXED) at
+         * once, so the level carried across, then glided: it stepped by the volume knob's share, a click */
+        static float m_last = 1.0f; static int full_was;
+        int full = (set.usb_full & 1) && master_q12 >= 4096u;
+        if (!full) m_last = fm_maxf(mq, 0.01f);
+        if (full != full_was) { gain_now = full ? gain_now / m_last : gain_now * m_last; full_was = full; }
+    }
     midi_in();
     eng.midi_clock = CLK_OUT; eng.quant = set.sync != SYNC_INT;
     {   static int was_out = -1; int out = CLK_OUT;
@@ -368,7 +388,8 @@ static struct {
     float t;
     uint32_t splash_t0; int splash_on, touched;
     int oct;
-    int8_t key_note[32]; uint8_t key_trk[32];   /* (each key's note and the track it played: SEL may move while it's held) */
+    int8_t key_note[32]; uint8_t key_trk[32]; uint32_t key_on;   /* (key_on: the keys whose note is sounding: let go
+                                                    whatever's held, HOME too, it's released) */   /* (each key's note and the track it played: SEL may move while it's held) */
     uint32_t reprint_at; uint32_t reprint_mask; int relayout;   /* a sound, key or loop changed: printed again soon */
     uint32_t follow_since;
 } ui;
@@ -794,6 +815,8 @@ static void keys_input(uint32_t keys)
         int kk = WK[i]; uint32_t b = 1u << kk;
         if (kk >= NKEYS) continue;
         int down = (keys & b) && !(ui.keys & b), up = !(keys & b) && (ui.keys & b);
+        if (up && (ui.key_on & b)) { engine_key(&eng, 0, ui.key_trk[kk], ui.key_note[kk], 0); ui.key_on &= ~b; continue; }   /* (v0.11: a note
+                                                    held as HOME went down rang on 30 s: its key's up was taken as a mute's) */
         if (home && i < 4) {                     /* HOME held: the bottom four white keys each track's mute (the owner's) */
             if (down) {
                 int t = ORD[i];
@@ -812,9 +835,9 @@ static void keys_input(uint32_t keys)
             int base = t == TR_KICK && !set.cur.drone ? 57 : BASE[t];   /* (the kick: note - 24 its pitch, 33 printed) */
             int note = base + set.cur.key % 12 + 12 * (i / sc->n + ui.oct) + sc->st[i % sc->n];
             note = note < 12 ? 12 : note > 108 ? 108 : note;
-            ui.key_note[kk] = (int8_t)note; ui.key_trk[kk] = (uint8_t)t;
+            ui.key_note[kk] = (int8_t)note; ui.key_trk[kk] = (uint8_t)t; ui.key_on |= b;
             engine_key(&eng, 1, t, note, vel); key_events++;
-        } else if (up) engine_key(&eng, 0, ui.key_trk[kk], ui.key_note[kk], 0);
+        }
     }
     uint32_t fx = 0;
     for (int i = 0; i < 11; i++) {
@@ -1447,6 +1470,9 @@ void app_frame(void)
         if (xr != xr_seen) { if (!audio_in || (save_end && now - save_end < 500u)) xr_saves += xr - xr_seen; xr_seen = xr; }
     }
     input();
+    {   static uint32_t cc_seen;                 /* (v0.11: a macro moved by a CC was never saved, nor starred) */
+        if (cc_moved != cc_seen) { cc_seen = cc_moved; changed(); }
+    }
     {   int ev;
         btdev_page(ui.page == PG_BT && BT_MODE == BT_HOST);
         while ((ev = btdev_event()) != BTDEV_NONE)

@@ -155,10 +155,30 @@ static void print_synth(Engine *e, int t, int n)
                  * its end) slides there on the same voice, its envelope carried on, not started again */
                 if (gl && t >= TR_MELODY && lg >= 0 && v[lg].on && v[lg].hold > -e->pstep_s && ph->ev[ev].note != v[lg].note) {
                     s = lg;
+                    if (off > 0 && v[s].id != 255) {     /* (v0.11: the sounding note's own samples before the glide, this step:
+                                                    it was skipped below as begun, a gap of up to 0.7 ms at every glide) */
+                        float L0[BLK], R0[BLK];
+                        for (int j = 0; j < off; j++) L0[j] = R0[j] = 0;
+                        voice_render(&v[s], L0, R0, off);
+                        for (int j = from; j < off; j++) o[k + j] += 0.5f * (L0[j] + R0[j]);
+                    }
                     voice_glide(&v[s], ph->ev[ev].note, vel, dur, BLK_S * 3.0f / (0.03f + 0.004f * (float)gl));
                 } else {
                     e->pv_next[t]++;
+                    /* (v0.11) a free voice; if none, the quietest, faded out over the samples before the new note this
+                     * step (it was taken in turn, however loud: a pad's release cut off, up to -15 dB, a thump on the tape) */
+                    s = -1;
                     for (int i = 0; i < 4; i++) if (!v[i].on) { s = i; break; }
+                    if (s < 0) {
+                        s = 0;
+                        for (int i = 1; i < 4; i++) if (v[i].env < v[s].env) s = i;
+                        if (off > 0 && v[s].id != 255) {
+                            float L0[BLK], R0[BLK];
+                            for (int j = 0; j < off; j++) L0[j] = R0[j] = 0;
+                            v[s].kill = 1; voice_render(&v[s], L0, R0, off);
+                            for (int j = from; j < off; j++) o[k + j] += 0.5f * (L0[j] + R0[j]);
+                        }
+                    }
                     voice_start(&v[s], &e->rc.snd[t], ph->ev[ev].note, vel, dur, 0.0f, 0.0f, e->pp.seed * 31u + (uint32_t)ev);
                 }
                 e->pv_last[t] = s;
@@ -205,8 +225,10 @@ void engine_block_begin(Engine *e, int n)
         if (on && t == TR_KICK && !e->p->drone) { e->kk_live[e->kk_next & 1] = 1; kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note - 24.0f + e->key_st - (float)ko, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
         if (on) {
             Sound s; patch_sound(e->p, t, &s);
-            int v = e->kv_next++ % KEY_POLY;
+            int v = -1;                          /* (a free voice, else the quietest: v0.11, was the next in turn however loud) */
             for (int i = 0; i < KEY_POLY; i++) if (!e->kv[i].on) { v = i; break; }
+            if (v < 0) { v = 0; for (int i = 1; i < KEY_POLY; i++) if (e->kv[i].env < e->kv[v].env) v = i; }
+            e->kv_next++;
             voice_start(&e->kv[v], &s, note, (float)vel / 127.0f, 30.0f, 0.0f, 0.0f, (uint32_t)note * 2654435761u);
             e->kv_trk[v] = (uint8_t)t; e->kv_oct[v] = (int8_t)ko;
             e->kv[v].pm = fm_exp2f((e->key_st - (float)ko) * (1.0f / 12.0f));
@@ -225,6 +247,16 @@ void engine_block_begin(Engine *e, int n)
     if (e->sync_req) {                           /* a Start: the top of the loop, every head back to its start */
         e->sync_req = 0;
         e->step = 0; e->porigin = 0;
+        if (e->pstate >= 2) e->pstate = 1;       /* (v0.11: stopped and started again while printing: the print starts again
+                                                    from its top, as a print waiting for PLAY; its heads were thrown back to
+                                                    the tape's start at full level, a hard cut) */
+        if (e->pstate == 1) {                    /* (v0.11: a print waiting for PLAY, pressed while the old tape still wound down:
+                                                    its heads were thrown to the new tape at once, a hard cut. Now the clock
+                                                    starts just before the bar, as at power-on: the old tape dips out first) */
+            int loud = 0;
+            for (int i = 0; i < NTRK; i++) if ((e->pmask >> i & 1u) && T->t[i].fade > 0.01f) loud = 1;
+            if (loud) e->step = -(((float)TAPE_LAG / TAPE_SR + FADE_S) / step_s + 0.02f);
+        }
         for (int i = 0; i < NTRK; i++) { e->tp[i] = 0; if (!T->t[i].locked) tape_jump(T, i, 0.0f); }
     }
     if (e->midi && e->midi_clock && e->playing) {   /* MIDI clock out: 24 a beat */

@@ -5,7 +5,7 @@
 
 const char *const KICK_NAME[NUM_KICKS] = { "808", "THUD", "TAPE" };
 static const uint8_t KICK_ENG[NUM_KICKS] = { D_808, D_THUD, D_TAPE };
-_Static_assert(sizeof(Hit) <= sizeof(Kick), "Kick must hold Expectation Reality's Hit");
+_Static_assert(sizeof(Hit) < sizeof(Kick), "Kick must hold Expectation Reality's Hit, its last byte spare (the print's mark)");
 
 void kick_init(void) { drums_init(); }
 

@@ -220,5 +220,16 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   the default AGE 20 (the grid path's 4.6 M before).
   v0.10's device build: free 274,000 B, the tape 265,808 B (host `tape_ram` 265,800, render KB 259).
   Glide dealt 1-5 (34-50 ms, the owner's: no more than 50 ms dealt; was 10-89, 70-386 ms); saved patches keep theirs.
+- v0.11's bug sweep (the owner's "deep bug sweep"; four random 3-minute sessions in the simulator, stepped and spiked
+  samples hunted, tools in /tmp only): a print's start clicked (`tape_start` now empties the play filters: they held
+  the dipped-out tape, back at full gain on the downbeat); PLAY while a print waited or ran threw the heads to the top
+  at full level (a print running goes back to waiting; one waiting with the old tape still audible starts the clock
+  just before the bar, as at power-on); the print's glide skipped the sounding voice's samples before the slide in that
+  step (rendered first now); a stolen print voice (all four busy) was the next in turn, however loud (a pad's release
+  cut at up to -15 dB: now the quietest, faded out over the samples before the new note; the keys the quietest too);
+  a key held as HOME went down rang 30 s (`ui.key_on`: released whatever's held); CC 20-23 never marked the patch
+  changed (`cc_moved`); USB AUDIO's CONTROL switched stepped the level (the gain carried across); the keys' `kout`
+  replayed stale samples through a print's wait; one out-of-range value threw every saved patch away (`patch_fix`
+  brings each back into range); `Kick` 2,560 B to 1,696 B (`Hit` is 1,644: 3.5 KB back to the tape).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

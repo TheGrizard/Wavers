@@ -402,6 +402,10 @@ void tape_start(Tape *T, int i, int32_t wait)
     Track *t = &T->t[i];
     t->h.ip = 0; t->h.fp = 0; t->h.len = t->len0; t->h.spd = T->ratio; t->h.left = 0; t->h.g = 1.0f; t->gh.on = 0;
     t->corr = 0; t->wait = wait; t->locked = 1; t->fade = t->fade_t = 1.0f; t->snap = 1;
+    /* (v0.11: the play filters emptied too: they held the last of the old tape as it dipped out, and with the gain back
+     * at once on the downbeat that came out as a click, a spike a few ms wide, at every print) */
+    memset(&t->tone, 0, sizeof t->tone); memset(&t->tone2, 0, sizeof t->tone2);
+    t->sh_z = 0.0f; t->dc = 0.0f; t->hiss_lp = 0.0f;
     T->len_steps[i] = T->L0;
 }
 
@@ -453,7 +457,11 @@ void tape_track(Tape *T, int i, int m)
         return;
     }
     int j0 = 0;
-    for (; j0 < m && t->wait > 0; j0++, t->wait--) o[j0] = 0;   /* (a print's downbeat not yet: silence, the head waiting) */
+    for (; j0 < m && t->wait > 0; j0++, t->wait--) {   /* (a print's downbeat not yet: silence, the head waiting) */
+        o[j0] = 0;
+        if (t->kin_on) t->kout[j0] = svf_lp(&t->ktone, t->kin[j0]) * t->drop;   /* (v0.11: the keys on through it, not
+                                                    the last block's samples again) */
+    }
     for (int j = j0; j < m; j++) {
         t->h.spd += (spd_t - t->h.spd) * t->glide;           /* the reel's inertia: ~20 ms to a new speed (through zero to reverse; a
                                                              * STOP key's brake slower) */

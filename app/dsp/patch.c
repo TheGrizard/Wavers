@@ -85,6 +85,24 @@ int patch_ok(const Patch *p)
     return 1;
 }
 
+/* (v0.11) a patch brought back into range, field by field, rather than every saved patch thrown away for one bad
+ * value (a patch saved by a later version, a flash that lost a bit): what's in range is kept as it was */
+static uint8_t cap(uint8_t v, int lo, int hi) { return (uint8_t)(v < lo ? lo : v > hi ? hi : v); }
+void patch_fix(Patch *p)
+{
+    p->tempo = cap(p->tempo, 0, 160); p->bars = cap(p->bars, 1, 4); p->key = (uint8_t)(p->key % 12); p->scale = (uint8_t)(p->scale % NUM_SCALES);
+    p->drone = cap(p->drone, 0, 1); p->kick = (uint8_t)(p->kick % NUM_KICKS); p->kweight = cap(p->kweight, 0, 100); p->ktone = cap(p->ktone, 0, 100);
+    p->mood = cap(p->mood, 0, 100); p->drift = cap(p->drift, 0, 100); p->move = cap(p->move, 0, 100); p->age = cap(p->age, 0, 100);
+    for (int i = 0; i < NTRK; i++) {
+        p->level[i] = cap(p->level[i], 0, 100); p->pan[i] = cap(p->pan[i], 0, 100);
+        if (p->spd[i] >= NUM_SPEEDS) p->spd[i] = SP_X1;
+        if (p->eng[i] >= NUM_ENGINES) p->eng[i] = (uint8_t)(p->eng[i] % NUM_ENGINES);
+        p->tone[i] = cap(p->tone[i], 0, 100); p->weight[i] = cap(p->weight[i], 0, 100);
+        p->attack[i] = cap(p->attack[i], 0, 100); p->release[i] = cap(p->release[i], 0, 100);
+        p->lfull[i] = cap(p->lfull[i], 4, 96);
+    }
+}
+
 int patch_bars_fit(const Patch *p, float fit_s, float bpm)
 {
     (void)p;
