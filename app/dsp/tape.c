@@ -380,8 +380,12 @@ void tape_steer(Tape *T, int i, float want_steps, int m)
     float far = 0.25f * TAPE_SR;                         /* a quarter of a second off: a splice, not a chase */
     if ((err > far || err < -far) && !t->locked) { int32_t wi = (int32_t)want; splice(t, wi, (float)(want - wi), t->h.len); t->corr = 0; return; }
     /* a nudge: a twentieth of the error a block, at most 3% of the speed (a small, brief bend, the reel catching up) */
-    float c = err * 0.05f / ((float)m * T->inc0 + 1e-9f);
-    float lim = (err > 0.03f * TAPE_SR || err < -0.03f * TAPE_SR ? 0.06f : 0.03f) * fm_maxf(fm_fabsf(t->h.spd), 0.25f);   /* (further off, after a spin-up: a little quicker) */
+    /* (v0.9: the correction scales the head's speed, so its sign follows the direction: before, a reversed track was
+     * pushed the wrong way, drifting until the quarter-second splice caught it) */
+    float sp = t->h.spd, asp = fm_maxf(fm_fabsf(sp), 0.25f);
+    float c = err * 0.05f / ((float)m * T->inc0 * asp + 1e-9f);
+    if (sp < 0.0f) c = -c;
+    float lim = err > 0.03f * TAPE_SR || err < -0.03f * TAPE_SR ? 0.06f : 0.03f;   /* (further off, after a spin-up: a little quicker) */
     t->corr = c > lim ? lim : c < -lim ? -lim : c;
 }
 

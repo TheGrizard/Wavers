@@ -190,5 +190,10 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   8/3, 5, 8; `ETIME_ORDER` the knob's shortest-first order. FX + REC deals types, size, time, sends. FREEZE smoother:
   grains of 0.75 s from +-0.6 s around the freeze point, 0.55 s crossfades. AGE's look on a 4 px grid once its edges
   are soft (s >= 6), the waver only when MOVEMENT wavers (the owner: "laggy when AGE is up").
+- v0.9 (the owner's): the speed keys step and stay again (`set.cur.spd`, as HOME held + K; the owner: "should move to
+  the new speed and lock it"; `engine_perf_speed`/`poff` no longer used by the keys). Only WOBBLE, WEAR (and FREEZE's
+  release) come back. Found on the way: `tape_steer`'s correction scales the head's speed (`inc0 * (1 + corr)`), so a
+  reversed track's was the wrong way round: it drifted (~12 ms a second at -x1/2) until the quarter-second splice. Now
+  signed by the direction and divided by the speed (at most 3%, 6% far, of the speed).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

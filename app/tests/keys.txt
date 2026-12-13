@@ -90,10 +90,11 @@ expect tmute0 100
 expect syncerr0 <15
 expect syncerr2 <15
 wait 2500
-expect pspd3 1
-expect pspd2 1
-expect headspd3 >90
-expect headspd3 <110
+expect pspd3 0
+expect spd3 0
+expect pspd2 5
+expect headspd3 >190
+expect headspd3 <210
 expect syncerr3 <15
 expect syncerr2 <15
 key b9 down 127

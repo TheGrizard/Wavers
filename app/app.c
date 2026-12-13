@@ -822,11 +822,12 @@ static void keys_input(uint32_t keys)
         if (kk >= NKEYS || !(keys & b)) continue;
         int fresh = !(ui.keys & b);
         if (i < 8) {                             /* each track's DOWN and UP (the owner's): a press, one step along the
-                                                    speeds, x2 x1 x1/2 x1/4 then reversed -x1/4 -x1/2 -x1 -x2; it drifts
-                                                    back to the track's own speed at the loop point a bar or more on */
+                                                    speeds, x2 x1 x1/2 x1/4 then reversed -x1/4 -x1/2 -x1 -x2; it stays
+                                                    there, saved with the patch (v0.9: v0.5-v0.8's drifting back undone,
+                                                    the owner's "should move to the new speed and lock it") */
             if (!fresh) continue;
-            int t = ORD[i / 2], sp;
-            engine_perf_speed(&eng, t, i & 1 ? 1 : -1);
+            int t = ORD[i / 2], sp = (int)set.cur.spd[t] + (i & 1 ? -1 : 1);
+            if (sp >= 0 && sp < NUM_SPEEDS) { set.cur.spd[t] = (uint8_t)sp; changed(); }
             sp = engine_speed_now(&eng, t);
             pop(sp >= 4 ? "REVERSED" : "SPEED", SPEED_NAME[sp], TRK_C[t]);
             if (ann_on()) say_text(trk_name(t), SPEED_NAME[sp]);
@@ -1453,6 +1454,8 @@ int app_expect(const char *what, int *got)
     if (!strcmp(what, "mutes")) { *got = set.cur.ext[EXT_MUTE]; return 1; }
     if (!strncmp(what, "ext", 3)) { *got = set.cur.ext[atoi(what + 3) & 63]; return 1; }
     if (!strncmp(what, "flags", 5)) { int i = atoi(what + 5) & 3; *got = eng.resync[i] * 100 + eng.pret[i] * 10 + (eng.poff[i] != 0); return 1; }
+    if (!strncmp(what, "bspd", 4)) { *got = (int)(eng.base_spd[atoi(what + 4) & 3] * 1000.0f); return 1; }
+    if (!strncmp(what, "tcorr", 5)) { *got = (int)(eng.T.t[atoi(what + 5) & 3].corr * 100000.0f); return 1; }
     if (!strncmp(what, "pel", 3)) { *got = (int)eng.pel[atoi(what + 3) & 3]; return 1; }
     if (!strncmp(what, "pan", 3) && what[3] >= '0' && what[3] <= '3') { *got = set.cur.pan[what[3] - '0']; return 1; }
     if (!strcmp(what, "moodspd")) { *got = (int)(eng.mood_spd * 1000.0f + (eng.mood_spd < 0 ? -0.5f : 0.5f)); return 1; }

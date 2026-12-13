@@ -294,10 +294,9 @@ The **black keys**, left to right:
 | 11 | **FREEZE**: press once and the tape holds where it is as a drone; press again and it plays on when the loop comes round |
 
 Each press of a speed key's **down** halves the track's speed (an octave lower), each **up** doubles it, through x2,
-x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2). It's a performance: the track stays there until the
-**loop comes round to its start** (at least a bar after your last press), then **drifts back** to its own speed, the
-reel easing there over about a second, and lands **in time with the loop** as if it had never moved. (For a speed that
-stays, hold HOME and turn the track's knob.)
+x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2). The new speed **stays** (it's the same as HOME held
++ the track's knob, and it's saved with the patch); the track stays **in time with the clock** (a short crossfade once
+its reel is up to speed). Only the last three keys, WOBBLE, WEAR and FREEZE, are effects that come back.
 
 WOBBLE and WEAR **follow how hard you strike them**: a light touch nudges the macro a little way up from where the
 knob is, a hard strike takes it all the way. Let go and it **fades back over a bar**. (They're on the keyboard's top
