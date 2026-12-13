@@ -107,6 +107,8 @@ chords, the tempo between 58 and 96 BPM when stopped, and **how each track plays
 Each ring is a track's tape loop, in its colour. The **thin black cut** across each ring is its loop point: it sits
 at 12 o'clock as the loop starts and turns once round per pass, **clockwise forwards, anticlockwise reversed**,
 faster or slower with the speed. At DRIFT 0 the four cuts line up into one straight line.
+The rings' edges and the cuts are drawn smooth (anti-aliased), so the cuts glide round rather than stepping
+from pixel to pixel.
 
 - **DRIFT** changes each ring's width with its loop's length, and the cuts slip apart.
 - **MOVEMENT** makes the rings wander off centre and their edges waver until they overlap.

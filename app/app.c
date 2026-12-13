@@ -999,22 +999,6 @@ static void vrings_step(int vis_h)
     }
 }
 
-/* a disc's span on row y: its left and right edges (the edge's angle taken from where the plain circle crosses) */
-static int disc_span(const VRing *g, float r, int outer, float y, int *x0, int *x1)
-{
-    float dy = y - g->cy;
-    if (dy * dy >= r * r * 1.3f) return 0;
-    float dx = fm_sqrtf(fm_maxf(r * r - dy * dy, 0.0f));
-    float ang = (dx > 0.01f ? fm_fabsf(dy) / (dx + fm_fabsf(dy)) : 1.0f) * 0.25f;   /* (a cheap angle, in turns, 0..1/4) */
-    float a = dy >= 0 ? ang : -ang, rr = vring_edge(g, r, a, outer), rl = vring_edge(g, r, 0.5f - a, outer);
-    if (dy * dy >= rr * rr && dy * dy >= rl * rl) return 0;
-    float xr = fm_sqrtf(fm_maxf(rr * rr - dy * dy, 0.0f)), xl = fm_sqrtf(fm_maxf(rl * rl - dy * dy, 0.0f));
-    *x0 = (int)(g->cx - xl); *x1 = (int)(g->cx + xr);
-    if (*x0 < 0) *x0 = 0;
-    if (*x1 > 239) *x1 = 239;
-    return *x1 > *x0;
-}
-
 static uint16_t dimc(uint16_t c, float k)
 {
     if (k >= 1) return c;
@@ -1033,18 +1017,84 @@ static float cheap_ang(float dx, float dy)       /* an angle in turns, near enou
     return dx >= 0 ? (dy >= 0 ? q : -q) : (dy >= 0 ? 0.5f - q : 0.5f + q);
 }
 
+/* (v0.10, the owner's: "the play heads not that smoothly rendered", "pixely round the edges"): drawing with
+ * coverage. A pixel blended a share (0..256) of the way to a colour, over what's drawn there */
+static inline void cv_blend(int32_t x, int32_t y, uint16_t c, int a)
+{
+    y += cv_oy;
+    if (a <= 0 || (uint32_t)x >= cv_w || y < cv_y0 || y >= cv_y1) return;
+    uint16_t *px = &cv_px[(uint32_t)y * cv_w + (uint32_t)x];
+    if (a >= 256) { *px = swap16(c); return; }
+    uint32_t o = swap16(*px), b = 256u - (uint32_t)a;
+    uint32_t r = (((c >> 11) & 31u) * (uint32_t)a + ((o >> 11) & 31u) * b) >> 8, g = (((c >> 5) & 63u) * (uint32_t)a + ((o >> 5) & 63u) * b) >> 8,
+             bl = ((c & 31u) * (uint32_t)a + (o & 31u) * b) >> 8;
+    *px = swap16((uint16_t)(r << 11 | g << 5 | bl));
+}
+
+/* a line of width w, its ends square, every pixel it touches blended by how much of it it covers: it glides between
+ * pixels instead of stepping */
+static void aa_line(float xa, float ya, float xb, float yb, float w, uint16_t c, int top, int bot)
+{
+    float dx = xb - xa, dy = yb - ya, len = fm_sqrtf(dx * dx + dy * dy);
+    if (len < 0.01f) return;
+    float ux = dx / len, uy = dy / len, hw = 0.5f * w;
+    int x0 = (int)fm_floorf(fm_minf(xa, xb) - hw - 1.0f), x1 = (int)(fm_maxf(xa, xb) + hw + 1.0f);
+    int y0 = (int)fm_floorf(fm_minf(ya, yb) - hw - 1.0f), y1 = (int)(fm_maxf(ya, yb) + hw + 1.0f);
+    if (y0 < top) y0 = top;
+    if (y1 >= bot) y1 = bot - 1;
+    if (x0 < 0) x0 = 0;
+    if (x1 > 239) x1 = 239;
+    for (int y = y0; y <= y1; y++) {
+        float py = (float)y + 0.5f - ya;
+        for (int x = x0; x <= x1; x++) {
+            float px = (float)x + 0.5f - xa, along = px * ux + py * uy, across = fm_fabsf(px * uy - py * ux);
+            float ca = clamp01(hw + 0.5f - across), cl = clamp01(fm_minf(along + 0.5f, len - along + 0.5f));
+            float cv = ca * cl;
+            if (cv > 0.004f) cv_blend(x, y, c, (int)(cv * 256.0f));
+        }
+    }
+}
+
+/* a disc on row y (its centre y + 0.5), its edge soft over s px (1: just smooth), blended over what's under it: the
+ * inside a solid run, only the pixels near the edge worked out one by one */
+static void aa_disc_row(const VRing *g, float r, int outer, int y, float s, uint16_t c)
+{
+    float fy = (float)y + 0.5f, dy = fy - g->cy, hs = 0.5f * s + 0.5f, reach = r * (1.0f + g->wa) + hs;
+    if (dy * dy >= reach * reach) return;
+    float ady = fm_fabsf(dy), inv = 1.0f / s;
+    float q = 0.25f * ady / (fm_sqrtf(fm_maxf(r * r - dy * dy, 0.0f)) + ady + 1e-4f), sq = dy >= 0 ? q : -q;   /* (as cheap_ang) */
+    int C = (int)-fm_floorf(0.5f - g->cx);         /* the first pixel whose centre is right of the disc's */
+    for (int side = 0; side < 2; side++) {       /* the right half, then the left: each its own edge (MOVEMENT's waver) */
+        float e = g->wa > 0.0f ? vring_edge(g, r, side ? 0.5f - sq : sq, outer) : r;
+        float ex = g->wa > 0.0f ? fm_minf(r * g->wa * 0.6f, 4.0f) : 0.0f;   /* (wavering: the edge's place worked out at each pixel
+                                                  * near it, not once for the row: the row's guess was off near the top and bottom) */
+        float eo = e + hs + ex, ei = e - hs - ex;
+        if (dy * dy >= eo * eo) continue;
+        float xo = fm_sqrtf(eo * eo - dy * dy), xi = ei > ady ? fm_sqrtf(ei * ei - dy * dy) : 0.0f;
+        int s0, s1, b0, b1;                      /* the solid run, then the soft edge's pixels */
+        if (!side) { s0 = C; s1 = xi > 0.0f ? (int)fm_floorf(g->cx + xi - 0.5f) : C - 1; b0 = s1 + 1; b1 = (int)fm_floorf(g->cx + xo); }
+        else { s1 = C - 1; s0 = xi > 0.0f ? (int)-fm_floorf(xi + 0.5f - g->cx) : C; b1 = s0 - 1; b0 = (int)fm_floorf(g->cx - xo); }
+        int a0 = s0 < 0 ? 0 : s0, a1 = s1 > 239 ? 239 : s1;
+        if (a1 >= a0) cv_rect(a0, y, a1 - a0 + 1, 1, c);
+        if (b0 < 0) b0 = 0;
+        if (b1 > 239) b1 = 239;
+        for (int x = b0; x <= b1; x++) {
+            float dx = (float)x + 0.5f - g->cx, d = fm_sqrtf(dx * dx + dy * dy);
+            float ep = ex > 0.0f ? vring_edge(g, r, cheap_ang(dx, dy), outer) : e;
+            float cv = clamp01((ep - d) * inv + 0.5f);
+            if (cv > 0.004f) cv_blend(x, y, c, (int)(cv * 256.0f + 0.5f));
+        }
+    }
+}
+
 static void draw_rings(int top, int h, int vh)
 {
-    float ag = (float)set.cur.age * 0.01f;
-    if (ag < 0.08f) {                            /* new tape: solid rings, crisp */
+    float ag = (float)set.cur.age * 0.01f, s_age = 1.0f + 16.0f * ag * ag;
+    if (s_age < 4.0f) {                          /* new tape (AGE under ~43): solid rings, their edges smooth, softening with
+                                                  * AGE; worked out at the edges only */
         for (int y = top; y < top + h && y < vh; y++) {
-            float fy = (float)y + 0.5f;
-            for (int q = 0; q < NTRK; q++) {     /* outside in: each disc over the one outside it */
-                int x0, x1, i = ORD[q];
-                if (disc_span(&vrings[i], vrings[i].ro, 1, fy, &x0, &x1)) cv_rect(x0, y, x1 - x0, 1, vrings[i].col);
-            }
-            int x0, x1;
-            if (disc_span(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, fy, &x0, &x1)) cv_rect(x0, y, x1 - x0, 1, C_BLACK);   /* the centre */
+            for (int q = 0; q < NTRK; q++) { int i = ORD[q]; aa_disc_row(&vrings[i], vrings[i].ro, 1, y, s_age, vrings[i].col); }
+            aa_disc_row(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, y, s_age, C_BLACK);   /* the centre */
         }
     } else {
         /* (v0.5b, the owner's: "just make it go blurry and blend everything together": the rings' edges softening into
@@ -1153,16 +1203,15 @@ static void draw_rings(int top, int h, int vh)
         }
         float aa = pr - 0.25f, c = sine_c(aa + 0.25f), sn = sine_c(aa);
         float ro = vring_edge(g, g->ro, aa, 1), ri = vring_edge(g, g->ri, aa, 0);
-        int xa = (int)(g->cx + ri * c), ya = (int)(g->cy + ri * sn), xb = (int)(g->cx + ro * c), yb = (int)(g->cy + ro * sn);
-        cv_line(xa, ya, xb, yb, C_WHITE); cv_line(xa + 1, ya, xb + 1, yb, C_WHITE);
+        aa_line(g->cx + ri * c, g->cy + ri * sn, g->cx + ro * c, g->cy + ro * sn, 2.0f, C_WHITE, top, top + (h < vh - top ? h : vh - top));
     }
     /* the cuts: each ring's loop point, a thin black line across its own ribbon only */
     for (int i = 0; i < NTRK; i++) {
         const VRing *g = &vrings[i];
         float a = g->cut - 0.25f, c = sine_c(a + 0.25f), s = sine_c(a);
         float ro = vring_edge(g, g->ro, a, 1), ri = vring_edge(g, g->ri, a, 0);
-        int xa = (int)(g->cx + ri * c), ya = (int)(g->cy + ri * s), xb = (int)(g->cx + ro * c), yb = (int)(g->cy + ro * s);
-        cv_line(xa, ya, xb, yb, C_BLACK); cv_line(xa + 1, ya, xb + 1, yb, C_BLACK); cv_line(xa, ya + 1, xb, yb + 1, C_BLACK);
+        /* (a little past both edges, so it cuts the soft edge too; it glides between pixels) */
+        aa_line(g->cx + (ri - 0.6f) * c, g->cy + (ri - 0.6f) * s, g->cx + (ro + 0.6f) * c, g->cy + (ro + 0.6f) * s, 2.2f, C_BLACK, top, top + (h < vh - top ? h : vh - top));
     }
 }
 
@@ -1416,7 +1465,7 @@ void app_frame(void)
         if (ui.touched || now - ui.splash_t0 >= SPLASH_MS) splash_end();
         else { if (now - last >= 30u) { last = now; splash_frame(now - ui.splash_t0); } return; }
     }
-    if (now - ui.last_view >= 40u) {
+    if (now - ui.last_view >= 30u) {   /* (v0.10: ~33 frames a second, was 25: the heads glide) */
         float dt = (float)(now - ui.last_view) / 1000.0f;
         if (dt > 0.2f) dt = 0.2f;
         ui.last_view = now; ui.t += dt;

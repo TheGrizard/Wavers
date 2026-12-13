@@ -213,6 +213,11 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   In the families: drones +CHAOS/SCANNED/GRAINS/TERRAIN, pads +SCANNED/GRAINS/TERRAIN/CHAOS, melodies +PING/BUBBLE/BITS/
   LOGIC/TERRAIN, basses +PING/LOGIC/BITS (new deals only). Not taken: their cross-modulation (Wavers' voices are one
   source each). tools/render ENG=track:engine.
+  The screen (the owner's: "play heads not that smoothly rendered", "pixely round the edges"): rings drawn with
+  coverage (`aa_disc_row`: a solid run each half, the edge's pixels blended by `cv_blend` on `cv_px`, the waver's edge
+  worked out per pixel near it) while AGE's softness s < 4 (AGE < ~43), the grid blur above; the cuts and the record
+  head `aa_line` (2.2 px, sub-pixel). Frames every 30 ms (was 40). callgrind: draw_rings 1.5 M instructions a frame at
+  the default AGE 20 (the grid path's 4.6 M before).
   Glide dealt 1-5 (34-50 ms, the owner's: no more than 50 ms dealt; was 10-89, 70-386 ms); saved patches keep theirs.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
