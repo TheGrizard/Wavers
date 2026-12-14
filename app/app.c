@@ -307,9 +307,9 @@ static const char *const TRK_NAME[NTRK] = { "KICK", "PAD", "MELODY", "BASS" };
 static const char *trk_name(int t) { return t == TR_KICK && set.cur.drone ? "DRONE" : TRK_NAME[t & 3]; }
 
 /* ------------------------------------------------------------------ the pages */
-enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, PG_RVSEND, PG_ECSEND, PG_TUNE, PG_PANS, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
-static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "SPACE", "REVERB", "ECHO", "SPEED", "PANS" };
-static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO, B_ENV };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
+enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, PG_RVSEND, PG_ECSEND, PG_TUNE, PG_PANS, PG_REPEATS, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
+static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "SPACE", "REVERB", "ECHO", "SPEED", "PANS", "REPEATS" };
+static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO, B_ENV, B_FX };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
 enum { K_NONE, K_PCT, K_RVT, K_ECT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
        K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
@@ -340,6 +340,8 @@ static const Knob PAGES[NPAGES][4] = {
     { { "STEPS", K_SPDQ, 0, PO(ext) + EXT_SPDQ }, { "SPEED", K_MOOD, 0, PO(mood) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
     /* PANS (ENV; v0.7, the owner's: "an all up panner"): every track's place, kick, bass, pad, melody */
     { { "KICK", K_PAN, 3, PO(pan) }, { "BASS", K_PAN, 3, PO(pan) }, { "PAD", K_PAN, 3, PO(pan) }, { "MELODY", K_PAN, 3, PO(pan) } },
+    /* REPEATS (FX a fourth time, v0.13, the owner's "no feedback on the delay?") */
+    { { "FEEDBACK", K_CHAR, 0, PO(ext) + EXT_ECFB }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } }
 };
 /* the default of an FX value kept by patch_char (0 stored: this) */
 static int ext_def(int idx)
@@ -349,7 +351,7 @@ static int ext_def(int idx)
     return idx == EXT_REVERB ? 35 : idx == EXT_SIZE ? 55 : idx == EXT_ECHO ? 30 : idx == EXT_ETIME ? 2 : 50;
 }
 /* a page's place among its button's (the owner's: SPACE first on FX; the rest in the enum's order, which the tests use) */
-static int page_rank(int pg) { return pg == PG_RVSEND ? 2 * PG_SPACE - 2 : pg == PG_ECSEND ? 2 * PG_SPACE - 1 : 2 * pg; }   /* (FX: the reverb's sends, the echo's, then SPACE) */
+static int page_rank(int pg) { return pg == PG_RVSEND ? 2 * PG_SPACE - 2 : pg == PG_ECSEND ? 2 * PG_SPACE - 1 : pg == PG_REPEATS ? 2 * PG_SPACE + 1 : 2 * pg; }   /* (v0.13: REPEATS after SPACE) */   /* (FX: the reverb's sends, the echo's, then SPACE) */
 static int page_has_trk(int pg) { return pg == PG_TRACK || pg == PG_TRACK2 || pg == PG_TRACK3; }
 
 #define C_TXT RGB(232, 232, 232)
@@ -578,13 +580,13 @@ static void print_soon(uint32_t mask, int relayout)   /* (after the knob's been 
 }
 static float fit_s(void) { return engine_fit_s(&eng); }
 
-enum { ROLL_ALL, ROLL_PHRASES, ROLL_TRACK, ROLL_SOUNDS, ROLL_LENGTHS, ROLL_FX, ROLL_LFO };
+enum { ROLL_ALL, ROLL_PHRASES, ROLL_TRACK, ROLL_SOUNDS, ROLL_LENGTHS, ROLL_FX, ROLL_LFO, ROLL_EDIT, ROLL_PANS };
 static void roll(int kind)
 {
     hist_push();
     uint32_t seed = (set.cur.seed * 1664525u + 1013904223u) ^ plat_ms() * 2654435761u ^ plat_ticks24();
     Patch np = set.cur;
-    static const char *const WHAT[7] = { "NEW LOOPS", "NEW PHRASES", "NEW TRACK", "NEW SOUNDS", "NEW LENGTHS", "NEW FX", "NEW CHARACTER" };
+    static const char *const WHAT[9] = { "NEW LOOPS", "NEW PHRASES", "NEW TRACK", "NEW SOUNDS", "NEW LENGTHS", "NEW FX", "NEW CHARACTER", "NEW SOUND", "NEW PANS" };
     switch (kind) {
     case ROLL_PHRASES: patch_roll_phrases(&np, seed); break;
     case ROLL_TRACK: patch_roll_track(&np, ui.sel, seed); break;
@@ -592,6 +594,8 @@ static void roll(int kind)
     case ROLL_LENGTHS: patch_roll_lengths(&np, seed); break;
     case ROLL_FX: patch_roll_fx(&np, seed); break;
     case ROLL_LFO: patch_roll_lfo(&np, seed); break;
+    case ROLL_EDIT: patch_roll_edit(&np, ui.sel, seed); break;
+    case ROLL_PANS: patch_roll_pans(&np, seed); break;
     default: patch_roll(&np, seed, !CLK_IN, !set.playing && !CLK_IN, fit_s());
         patch_roll_fx(&np, seed * 747796405u + 1u); patch_roll_lfo(&np, seed * 2891336453u + 7u);   /* (v0.13, the owner's: the
                                                     SPACE page and the LFO pages dealt by REC too) */
@@ -599,14 +603,16 @@ static void roll(int kind)
     }
     /* a print plays on at the pitch it was printed at: SPEED and the tracks' speeds back to x1 (the owner's: else the
      * pitch jumped as the print ended); one track printed, only its own speed */
-    if (kind == ROLL_TRACK) np.spd[ui.sel] = SP_X1;
-    else if (kind != ROLL_LENGTHS && kind != ROLL_FX && kind != ROLL_LFO) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1; }
+    int quiet = kind == ROLL_LENGTHS || kind == ROLL_FX || kind == ROLL_LFO || kind == ROLL_PANS;   /* (nothing printed) */
+    if (kind == ROLL_TRACK || kind == ROLL_EDIT) np.spd[ui.sel] = SP_X1;
+    else if (!quiet) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1; }
     set.cur = np; set.slot = 255; changed();
     if (kind == ROLL_ALL || kind == ROLL_PHRASES || kind == ROLL_SOUNDS) print_now(0xFu, kind == ROLL_ALL);
-    else if (kind == ROLL_TRACK) print_now(1u << ui.sel, 0);
+    else if (kind == ROLL_TRACK || kind == ROLL_EDIT) print_now(1u << ui.sel, 0);
     char nm[32]; patch_name(np.seed, nm);
-    char t[32] = ""; text_cat(t, WHAT[kind]); if (kind != ROLL_LENGTHS && kind != ROLL_FX && kind != ROLL_LFO) text_cat(t, set.playing ? ", NEXT BAR" : ", ON PLAY");
-    pop(t, kind == ROLL_TRACK ? trk_name(ui.sel) : nm, kind == ROLL_TRACK ? TRK_C[ui.sel] : TRK_C[(seed >> 3) % NTRK]);
+    char t[32] = ""; text_cat(t, WHAT[kind]); if (!quiet) text_cat(t, set.playing ? ", NEXT BAR" : ", ON PLAY");
+    int one = kind == ROLL_TRACK || kind == ROLL_EDIT;
+    pop(t, one ? trk_name(ui.sel) : nm, one ? TRK_C[ui.sel] : TRK_C[(seed >> 3) % NTRK]);
     if (kind == ROLL_ALL) {
         text_cat(ui.pop_3, NOTE_NAME[np.key % 12]); text_cat(ui.pop_3, " "); text_cat(ui.pop_3, SCALES[np.scale % NUM_SCALES].name);
         char b[8]; text_cat(ui.pop_3, "  "); int_text(np.bars, b); text_cat(ui.pop_3, b); text_cat(ui.pop_3, np.bars == 1 ? " BAR" : " BARS");
@@ -927,7 +933,7 @@ static void input(void)
             }
             page_to(here ? (next >= 0 ? next : first) : first);
         }
-        if (down >> B_REC & 1u) held_used |= btn & (1u << B_EDIT | 1u << B_SEQ | 1u << B_FX | 1u << B_LFO);
+        if (down >> B_REC & 1u) held_used |= btn & (1u << B_EDIT | 1u << B_SEQ | 1u << B_FX | 1u << B_LFO | 1u << B_ENV);
     }
     if (down >> B_HOME & 1u) { ui.home_used = ui.page != PG_HOME; if (ui.page != PG_HOME) page_to(PG_HOME); }
     if ((up >> B_HOME & 1u) && !ui.home_used) info();
@@ -935,10 +941,12 @@ static void input(void)
     if ((up >> B_SEL & 1u) && !ui.sel_used) select_trk(slot_of(ui.sel) + 1);
     if (down >> B_REC & 1u) {
         if (btn >> B_SEL & 1u) { roll(ROLL_TRACK); ui.sel_used = 1; ui.rec_t = 0; }
-        else if (btn >> B_EDIT & 1u) { roll(ROLL_TRACK); ui.rec_t = 0; }   /* (v0.6, the owner's: EDIT + REC the chosen track anew) */
+        else if (btn >> B_EDIT & 1u) { roll(ROLL_EDIT); ui.rec_t = 0; }    /* (v0.13, the owner's: EDIT + REC the chosen track's EDIT pages
+                                                    alone, its phrase kept; SEL + REC the whole track anew) */
         else if (btn >> B_FX & 1u) { roll(ROLL_FX); ui.rec_t = 0; }        /* (FX + REC: new sends, reverb, echo; nothing printed) */
         else if (btn >> B_SEQ & 1u) { roll(ROLL_LENGTHS); ui.rec_t = 0; }
         else if (btn >> B_LFO & 1u) { roll(ROLL_LFO); ui.rec_t = 0; }     /* (v0.13: LFO + REC, MOVEMENT's and AGE's characters; nothing printed) */
+        else if (btn >> B_ENV & 1u) { roll(ROLL_PANS); ui.rec_t = 0; }    /* (v0.13: ENV + REC, the pans; nothing printed) */
         else { ui.rec_t = plat_ms(); ui.rec_used = 0; }
     }
     if (ui.rec_t && (btn >> B_REC & 1u) && !ui.rec_used && plat_ms() - ui.rec_t >= 900u) { roll(ROLL_PHRASES); ui.rec_used = 1; }
@@ -1359,7 +1367,7 @@ static void draw_panel_rows(int y0)
     } else {
         static const char *const HINT[NPAGES] = { "", "SELECT CHOOSES THE TRACK", "SELECT CHOOSES THE TRACK", "EACH LOOP AT DRIFT 100, STEPS",
             "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "",
-            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB AND THE TAPE ECHO", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: FREE, IN SEMITONES OR OCTAVES", "EVERY TRACK'S PLACE, LEFT TO RIGHT" };
+            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB AND THE TAPE ECHO", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: FREE, IN SEMITONES OR OCTAVES", "EVERY TRACK'S PLACE, LEFT TO RIGHT", "THE ECHO'S REPEATS" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dimc(C_SUB, 0.8f));
     }

@@ -48,7 +48,9 @@ stays on the beat.
 | HOME on any other page | back home |
 | REC | four new loops, printed from the next bar line |
 | REC held (about a second) | new phrases on the same four sounds |
-| SEL held + REC, or EDIT held + REC | the chosen track alone: a new sound and a new phrase |
+| SEL held + REC | the chosen track alone: a new sound and a new phrase |
+| EDIT held + REC | the chosen track's EDIT pages alone: a new sound, envelope, way of playing and glide, its notes kept |
+| ENV held + REC | new pans (nothing printed) |
 | FX held + REC | new reverb and echo: types, size, time and sends (nothing printed) |
 | LFO held + REC | new characters for MOVEMENT and AGE: the MOTION and WEAR pages (nothing printed) |
 | SEQ held + REC | new DRIFT lengths (nothing printed) |
@@ -70,7 +72,7 @@ The pages, one button each, pressed again for the next:
 | EDIT | TRACK, TRACK 2, TRACK 3 |
 | SEQ | LENGTHS |
 | ENV | PANS |
-| FX | REVERB, ECHO, SPACE |
+| FX | REVERB, ECHO, SPACE, REPEATS |
 | LFO | MOTION, WEAR |
 | GLO | MACROS, SCALE, SPEED |
 | ARP | MIDI, USB AUDIO, BLUETOOTH |
@@ -344,7 +346,9 @@ dry so the low end stays clean; never past halfway: going all wet is yours to do
 
 ![ECHO sends](img/fx_echo.png)
 
-Each track's send into the tape echo, 0 to 100. REC often echoes the melody, sometimes the pad.
+Each track's send into the tape echo, 0 to 100. As with the reverb, up to halfway the echo is added under the track;
+**past halfway the track's own dry sound fades away**, so fully right that track is **all echo**, its repeats brought up
+to about where the dry was. REC often echoes the melody, sometimes the pad (never past halfway).
 
 ### SPACE (FX three times)
 
@@ -352,7 +356,7 @@ Each track's send into the tape echo, 0 to 100. REC often echoes the melody, som
 
 | Knob | Setting | Choices |
 |---|---|---|
-| K1 | **REVERB**: its type | **ROOM**: small and close. **HALL**: long and smooth. **SHIMMER**: a hall whose tail rings an octave up (and a little an octave down), climbing as it rings. **DARK**: a muffled old plate, the top rolled right off |
+| K1 | **REVERB**: its type | **ROOM**: small and close. **HALL**: long and smooth. **SHIMMER**: a hall with a bright octave up ringing over its tail (and a little an octave down), wide across the stereo, fed back in so it climbs as it rings. **DARK**: a muffled old plate, the top rolled right off |
 | K2 | **SIZE**: how long it rings | short to a long wash |
 | K3 | **ECHO**: its type | **TAPE**: repeats getting darker and softer. **PING-PONG**: bouncing left and right. **DUB**: many repeats, darker each time, saturating like an old tape echo pushed hard, wobbling more. **REVERSE**: each repeat backwards |
 | K4 | **TIME**: the echo's time, in step with the tempo | 1/16, 1/8 T, 1/8, 1/4 T, 3/16, 1/4, 5/16, 3/8, 1/2 |
@@ -360,6 +364,16 @@ Each track's send into the tape echo, 0 to 100. REC often echoes the melody, som
 Changing TIME bends the repeats' pitch on the way, as a tape echo does. At a slow tempo a time longer than the echo
 can hold plays at half. REC deals them with every new patch; **FX held + REC** deals new types, a new size and time,
 and new sends on their own.
+
+### REPEATS (FX four times)
+
+![REPEATS](img/repeats.png)
+
+| Knob | Setting |
+|---|---|
+| K1 | **FEEDBACK**: how many times the echo repeats. 12 o'clock is each echo type's own (as before); fully left a single repeat, fully right the repeats ring on and on (DUB nearly for ever, its saturation holding it) |
+
+REC deals FEEDBACK round 12 o'clock with the echo; FX held + REC too.
 
 Notes you play on the keys go into the reverb and the echo by their track's sends too.
 
@@ -516,7 +530,9 @@ popup shows the new patch's name, key and scale, its length, and KICK or DRONE.
 |---|---|---|
 | **REC** | the sounds, the phrases, how each track plays, the chords, the glides, the key (round the circle of fifths) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (58 to 96 BPM) | the levels, the mutes, the macros, the tempo while playing |
 | **REC held** (about a second) | the phrases, how each track plays, the chords, the glides, the sends | the four sounds, the key, the loop and everything else |
-| **SEL held + REC**, or **EDIT held + REC** | the chosen track: a new sound, a new phrase and way of playing | the other three, playing on |
+| **SEL held + REC** | the chosen track: a new sound, a new phrase and way of playing | the other three, playing on |
+| **EDIT held + REC** | the chosen track's EDIT pages: its SOUND, TONE, WEIGHT, ENTROPY, ATTACK, RELEASE, PLAYS and GLIDE (a kick stays a kick, a drone a drone) | its notes, and the other three, playing on |
+| **ENV held + REC** | the pans (the pad and the melody either side, the kick and bass near the middle; nothing printed: at once) | everything else |
 | **FX held + REC** | the reverb's and the echo's types, the size, the echo's time, every track's sends (nothing printed: at once) | everything else |
 | **SEQ held + REC** | the DRIFT lengths (nothing printed) | everything else |
 | **LFO held + REC** | MOVEMENT's and AGE's characters, the MOTION and WEAR pages (nothing printed: at once) | everything else |

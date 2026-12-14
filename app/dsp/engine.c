@@ -357,20 +357,26 @@ void engine_block_begin(Engine *e, int n)
         float damp = rt == RV_ROOM ? 0.3f : rt == RV_SHIMMER ? 0.25f : rt == RV_DARK ? 0.85f : 0.35f + 0.35f * sz;
         space_set(&T->sp, RT_A[rt] + RT_B[rt] * sz * sz, damp);
         static const float FB[4] = { 0.42f, 0.5f, 0.72f, 0.35f };
-        T->rv_amt = RV_W * 0.8f; T->ec_amt = 0.35f; T->ec_fb = FB[et];
+        T->rv_amt = RV_W * 0.8f; T->ec_amt = 0.35f;
+        {   /* (v0.13, the owner's "no feedback on the delay?") FEEDBACK: 12 o'clock the type's own, as before; left to none,
+             * right to 0.92 (DUB rings on and on, its saturation holding it) */
+            float fk = u(patch_char(p, EXT_ECFB, 50));
+            T->ec_fb = fk <= 0.5f ? FB[et] * fk * 2.0f : FB[et] + (0.92f - FB[et]) * (fk - 0.5f) * 2.0f;
+        }
         int ti = patch_char(p, EXT_ETIME, 2); ti = ti < 0 ? 0 : ti >= NUM_ETIMES ? NUM_ETIMES - 1 : ti;
         float d = ECHO_STEPS[ti] * 15.0f / fm_maxf(e->bpm, 30.0f) * HR;   /* (a step: a sixteenth) */
         while (d > (float)(SP_ECHO - 8) * 2.0f) d *= 0.5f;   /* (longer than the line holds: half as long) */
         T->ec_d = d;
-        float pmax = 0.0f;
+        float pmax = 0.0f, emax = 0.0f;
         for (int i = 0; i < NTRK; i++) {
             float s = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i])), push = fm_maxf((s - 0.5f) * 2.0f, 0.0f);
-            T->snd_rv[i] = s;
-            T->rv_dry[i] = sine_c(0.25f + 0.25f * push);
-            pmax = fm_maxf(pmax, push);
-            T->snd_ec[i] = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i]));
+            float se = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i])), epush = fm_maxf((se - 0.5f) * 2.0f, 0.0f);
+            T->snd_rv[i] = s; T->snd_ec[i] = se;
+            /* (v0.13, the owner's: the echo full wet as the reverb: a send past halfway fades the track's dry too) */
+            T->rv_dry[i] = sine_c(0.25f + 0.25f * push) * sine_c(0.25f + 0.25f * epush);
+            pmax = fm_maxf(pmax, push); emax = fm_maxf(emax, epush);
         }
-        T->rv_push = pmax;                       /* (tape_mix makes up the return's level as the dry goes) */
+        T->rv_push = pmax; T->ec_push = emax;                       /* (tape_mix makes up the return's level as the dry goes) */
     }
     if (e->frz_req) {                            /* FREEZE pressed: held at once; pressed again, let go at the loop's start */
         e->frz_req = 0;

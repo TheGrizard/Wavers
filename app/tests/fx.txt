@@ -27,6 +27,13 @@ expect char43 7
 turn K4 -1
 shot space.png
 tap FX
+expect page 17
+expect ext48 0
+turn K1 10
+expect ext48 >40
+shot repeats.png
+turn K1 -10
+tap FX
 expect page 13
 tap LFO
 expect page 9

@@ -255,6 +255,16 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   from note 60 (`semis(note - 60)`), the print gave 33 (its body at 8-14 Hz, 92% of its energy under 20 Hz, the owner's
   "virtually inaudible"); now 60 (body ~46-50 Hz) and the keys' kick note + 3. REC also deals the SPACE page
   (`patch_roll_fx`) and the LFO pages (`patch_roll_lfo`: each part 15-80 round 50, DRIFT DOES mostly BOTH); LFO + REC
-  (`ROLL_LFO`) those alone.
+  (`ROLL_LFO`) those alone. EDIT + REC (`ROLL_EDIT`, `patch_roll_edit`): the chosen track's EDIT pages only (sound,
+  tone, weight, entropy, sweep, attack, release, style, glide; a kick stays a kick), its salt kept; SEL + REC still the
+  whole track. ENV + REC (`ROLL_PANS`, `patch_roll_pans`). SHIMMER rebuilt (the owner's "really cheap"): the shifter
+  moved from the reverb's half rate (its octave up past 5.5 kHz folded back, out of tune) to the full rate after the
+  reverb's output (`SP_SHIM` 2048 at HR, +2 KB from the tape), its input low-passed at 4.5 kHz, three Hann heads a
+  direction over 82 ms (two over 46 ms fluttered), L and R a sixth of a window apart, heard at 0.55 on top of the
+  reverb and fed back at 0.4 through `aa_c` (`sh_acc`) into its input. The echo full wet as the reverb (the owner's):
+  an echo send past 50 fades the track's dry too (`rv_dry` the two fades multiplied), the echo's input made up by
+  1 + 1.8 x the furthest push (`ec_push`, glided `ec_now_push`). FEEDBACK (`EXT_ECFB` 48, + 1; 12 o'clock the type's
+  `FB[]`, left to 0, right to 0.92) on a new FX page REPEATS (`PG_REPEATS` 17, after SPACE by `page_rank`); dealt
+  35-70 by `patch_roll_fx`.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

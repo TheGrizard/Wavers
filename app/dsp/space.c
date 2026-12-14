@@ -24,6 +24,11 @@ void space_init(Space *s)
         s->aa_c[0] = (1.0f - cs) * 0.5f / a0; s->aa_c[1] = (1.0f - cs) / a0; s->aa_c[2] = s->aa_c[0];
         s->aa_c[3] = -2.0f * cs / a0; s->aa_c[4] = (1.0f - al) / a0;
     }
+    {   /* (v0.13) SHIMMER's input, a Butterworth low-pass at 4.5 kHz: an octave up it stays under the full rate's 11 kHz */
+        float w = 6.2831853f * 4500.0f / HR_RATE, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
+        s->sh_c[0] = (1.0f - cs) * 0.5f / a0; s->sh_c[1] = (1.0f - cs) / a0; s->sh_c[2] = s->sh_c[0];
+        s->sh_c[3] = -2.0f * cs / a0; s->sh_c[4] = (1.0f - al) / a0;
+    }
     space_set(s, 3.0f, 0.5f);
 }
 
@@ -69,29 +74,11 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     s->rv_half = 0;
     float in[2] = { s->rv_in[0] * 0.5f, s->rv_in[1] * 0.5f };
     s->rv_in[0] = s->rv_in[1] = 0;
-    if (s->rv_type == RV_SHIMMER) {              /* SHIMMER (After Images'): the reverb's last output an octave up (and a
-                                                  * little an octave down), fed back in: the tail climbs as it rings */
-        const float W = 512.0f;                  /* (each head's sweep: 46 ms) */
-        s->sh[s->sh_pos] = sp_to16(s->sh_fb);
-        float o[2] = { 0, 0 };
-        for (int k = 0; k < 2; k++) {
-            s->sh_ph[k] += (k ? 0.5f : -1.0f) / W;
-            if (s->sh_ph[k] >= 1.0f) s->sh_ph[k] -= 1.0f;
-            if (s->sh_ph[k] < 0.0f) s->sh_ph[k] += 1.0f;
-            for (int h = 0; h < 2; h++) {
-                float ph = s->sh_ph[k] + 0.5f * (float)h; if (ph >= 1.0f) ph -= 1.0f;
-                float p = (float)s->sh_pos - (4.0f + ph * W); while (p < 0) p += (float)SP_SHIM;
-                int a = (int)p; float f = p - (float)a; int b = (a + 1) & (SP_SHIM - 1);
-                o[k] += ((float)s->sh[a] + ((float)s->sh[b] - (float)s->sh[a]) * f) * (1.0f / 16384.0f) * (0.5f - 0.5f * sine_c(ph + 0.25f));
-            }
-        }
-        s->sh_pos = (s->sh_pos + 1) & (SP_SHIM - 1);
-        float a = fm_fabsf(s->sh_fb);
-        s->sh_env += (a - s->sh_env) * (a > s->sh_env ? 0.02f : 0.0005f);
-        float lim = 1.0f / (1.0f + 80.0f * fm_maxf(0.0f, s->sh_env - 0.02f));   /* (never running away) */
-        float x = (0.75f * o[0] + 0.25f * o[1]) * 0.3f * lim;
-        in[0] += x; in[1] += x;
+    if (s->rv_type == RV_SHIMMER) {              /* (SHIMMER's octave up, from the full rate below, back into the reverb:
+                                                  * the tail climbs as it rings) */
+        in[0] += s->sh_acc[0] * 0.5f; in[1] += s->sh_acc[1] * 0.5f;
     }
+    s->sh_acc[0] = s->sh_acc[1] = 0.0f;
     for (int a = 0; a < 4; a++) {                /* diffusion: each channel through its own all-pass of the four */
         int p = s->ap_pos[a];
         for (int c = 0; c < 2; c++) {
@@ -119,10 +106,40 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     *ln[2] = sp_to16((b2 + b6) * q - il); *ln[6] = sp_to16((b2 - b6) * q - il);
     *ln[3] = sp_to16((b3 + b7) * q - ir); *ln[7] = sp_to16((b3 - b7) * q - ir);
     for (int k = 0; k < SP_LINES; k++) s->rv_pos[k] = s->rv_pos[k] + 1 >= SP_RV_LEN[k] ? 0 : s->rv_pos[k] + 1;
-    s->sh_fb = 0.5f * (s->rv_out[0] + s->rv_out[1]);
     s->rv_prev[0] = s->rv_out[0]; s->rv_prev[1] = s->rv_out[1];
     s->rv_out[0] = o[0] - o[2] + o[4] - o[6]; s->rv_out[1] = o[1] - o[3] + o[5] - o[7];
     wl = s->rv_out[0]; wr = s->rv_out[1];
+    }
+    if (s->rv_type == RV_SHIMMER) {
+        /* SHIMMER (v0.13, the owner's "really cheap"; After Images' shifter made over): the reverb's output an octave up
+         * (and a little an octave down), now at the full rate so the octave up rings clear to 9 kHz (at the reverb's half
+         * rate it stopped at 5.5 kHz and above that folded back down, out of tune); three heads a direction over 82 ms
+         * windows (two over 46 ms fluttered); the left and right a sixth of a window apart, wide; heard on top of the
+         * reverb, and fed back into it, low-passed, so the tail climbs */
+        const float W = 1800.0f;
+        s->sh[s->sh_pos] = sp_to16(sp_bq(s->sh_c, s->sh_z, 0.5f * (wl + wr)));
+        float up[2] = { 0, 0 }, dn = 0.0f;
+        s->sh_ph[0] -= 1.0f / W; if (s->sh_ph[0] < 0.0f) s->sh_ph[0] += 1.0f;
+        s->sh_ph[1] += 0.5f / W; if (s->sh_ph[1] >= 1.0f) s->sh_ph[1] -= 1.0f;
+        for (int h = 0; h < 3; h++) {
+            for (int c = 0; c < 3; c++) {        /* (c 0, 1: the octave up, left and right; 2: the octave down) */
+                float ph = s->sh_ph[c < 2 ? 0 : 1] + 0.33333333f * (float)h + (c == 1 ? 0.16666667f : 0.0f); ph -= fm_floorf(ph);
+                float p = (float)s->sh_pos - (4.0f + ph * W); while (p < 0) p += (float)SP_SHIM;
+                int a = (int)p; float f = p - (float)a; int b = (a + 1) & (SP_SHIM - 1);
+                float v = ((float)s->sh[a] + ((float)s->sh[b] - (float)s->sh[a]) * f) * (1.0f / 16384.0f) * (0.5f - 0.5f * sine_c(ph + 0.25f));
+                if (c < 2) up[c] += v; else dn += v;
+            }
+        }
+        s->sh_pos = (s->sh_pos + 1) & (SP_SHIM - 1);
+        float e = 0.5f * (fm_fabsf(up[0]) + fm_fabsf(up[1])) * 0.6667f;
+        s->sh_env += (e - s->sh_env) * (e > s->sh_env ? 0.005f : 0.0002f);
+        float lim = 1.0f / (1.0f + 30.0f * fm_maxf(0.0f, s->sh_env - 0.04f));   /* (never running away) */
+        for (int c = 0; c < 2; c++) {            /* (three Hann heads sum to 1.5) */
+            float y = (0.85f * up[c] + 0.15f * dn) * 0.6667f * lim;
+            s->sh_hp[c] += 0.03f * (y - s->sh_hp[c]); y -= s->sh_hp[c];   /* (its lows out: ~110 Hz) */
+            s->sh_acc[c] += sp_bq(s->aa_c, s->sh_fz[c], y) * 0.4f;     /* (back in, kept under the reverb's half rate) */
+            if (c) wr += 0.55f * y; else wl += 0.55f * y;
+        }
     }
 
     /* ---- the tape echo: written at half the rate (each pair averaged), read back between its samples; what comes back

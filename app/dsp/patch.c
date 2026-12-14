@@ -198,6 +198,7 @@ void patch_roll_fx(Patch *p, uint32_t seed)
     patch_char_set(p, EXT_SIZE, 20 + rng_int(&g, 71));
     patch_char_set(p, EXT_ECTYPE, rng_int(&g, 4));
     patch_char_set(p, EXT_ETIME, 1 + rng_int(&g, NUM_ETIMES - 1));
+    patch_char_set(p, EXT_ECFB, 35 + rng_int(&g, 36));   /* (v0.13: FEEDBACK round 12 o'clock) */
 }
 
 /* (v0.13, the owner's: "can the motion pages both roll with the rec?") MOVEMENT's and AGE's characters dealt, each
@@ -239,6 +240,31 @@ void patch_roll_track(Patch *p, int t, uint32_t seed)
     if (t >= TR_MELODY) p->ext[EXT_GLIDE + t] = (seed >> 21) % 100u < (t == TR_MELODY ? 45u : 35u) ? (uint8_t)(1u + (seed >> 3) % 5u) : 0;   /* (34-50 ms) */
     if (t == TR_MELODY) p->ext[EXT_MREG] = 1;
     patch_send_deal(p, t, seed * 2654435761u + 77u);
+}
+
+/* (v0.13, the owner's: "edit + rec ... roll just those settings") the chosen track's EDIT pages alone: its sound (on
+ * track 1 a kick stays a kick, a drone a drone), TONE, WEIGHT, ENTROPY, ATTACK, RELEASE, how it plays, its glide; its
+ * notes' phrase kept */
+void patch_roll_edit(Patch *p, int t, uint32_t seed)
+{
+    Patch q = *p;
+    patch_roll_sounds(&q, seed);
+    p->eng[t] = q.eng[t]; p->tone[t] = q.tone[t]; p->weight[t] = q.weight[t]; p->attack[t] = q.attack[t]; p->release[t] = q.release[t];
+    if (t == TR_KICK) { p->kick = q.kick; p->kweight = q.kweight; p->ktone = q.ktone; }
+    p->ext[EXT_WEIRD + t] = q.ext[EXT_WEIRD + t]; p->ext[EXT_SWEEP + t] = q.ext[EXT_SWEEP + t];
+    p->ext[EXT_STYLE + t] = (uint8_t)(seed >> 17 & 7u);
+    if (t >= TR_MELODY) p->ext[EXT_GLIDE + t] = (seed >> 21) % 100u < (t == TR_MELODY ? 45u : 35u) ? (uint8_t)(1u + (seed >> 3) % 5u) : 0;
+}
+
+/* (v0.13) ENV + REC: the pans alone, as REC deals them (the pad and the melody either side, the kick and bass near the
+ * middle) */
+void patch_roll_pans(Patch *p, uint32_t seed)
+{
+    Rng g; rng_seed(&g, seed ^ 0x9A45u);
+    int side = rng_chance(&g, 0.5f) ? 1 : -1;
+    p->pan[TR_KICK] = (uint8_t)(47 + rng_int(&g, 7)); p->pan[TR_BASS] = (uint8_t)(47 + rng_int(&g, 7));
+    p->pan[TR_PAD] = (uint8_t)(50 - side * (12 + rng_int(&g, 16)));
+    p->pan[TR_MELODY] = (uint8_t)(50 + side * (16 + rng_int(&g, 18)));
 }
 
 void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s)

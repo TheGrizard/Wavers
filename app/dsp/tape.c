@@ -540,7 +540,8 @@ void tape_mix(Tape *T, float *L, float *R, int n)
     static float hl[HBLK], hr[HBLK];             /* (static: not on the audio interrupt's small stack) */
     float lv = 0, e_dry = 0, e_wet = 0;
     float srv[NTRK], sec[NTRK], rv0 = T->rv_now, ec0 = T->ec_now, dy[NTRK], ddy[NTRK];
-    T->rv_now += (T->rv_amt - T->rv_now) * 0.05f; T->ec_now += (T->ec_amt - T->ec_now) * 0.05f;   /* (glided a block at a time,) */
+    T->rv_now += (T->rv_amt - T->rv_now) * 0.05f; T->ec_now += (T->ec_amt - T->ec_now) * 0.05f;
+    T->ec_now_push += (T->ec_push - T->ec_now_push) * 0.05f;   /* (v0.13: full wet, the repeats made up to where the dry was) */   /* (glided a block at a time,) */
     for (int i = 0; i < NTRK; i++) { dy[i] = T->dry_now[i]; T->dry_now[i] += (T->rv_dry[i] - T->dry_now[i]) * 0.05f; ddy[i] = (T->dry_now[i] - dy[i]) * inv_m; }
     float drv = (T->rv_now - rv0) * inv_m, dec = (T->ec_now - ec0) * inv_m;   /* (ramped through it) */
     for (int i = 0; i < NTRK; i++) { srv[i] = T->snd_rv[i]; sec[i] = T->snd_ec[i]; }
@@ -569,7 +570,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         {   /* the space: the sends (after the glue, before the bus squeeze) into the reverb and the echo, back in here so
              * MOVEMENT's chorus and the bass-mono below take them too */
             float ol, orr; rv0 += drv; ec0 += dec;
-            space_tick(&T->sp, (rl + T->key_rv[0][j]) * rv0, (rr + T->key_rv[1][j]) * rv0, (ein + T->key_ec[j]) * 0.5f * ec0, T->ec_d, T->ec_fb, &ol, &orr);
+            space_tick(&T->sp, (rl + T->key_rv[0][j]) * rv0, (rr + T->key_rv[1][j]) * rv0, (ein + T->key_ec[j]) * 0.5f * ec0 * (1.0f + 1.8f * T->ec_now_push), T->ec_d, T->ec_fb, &ol, &orr);
             e_dry += sl * sl + sr * sr; e_wet += T->sp.wl * T->sp.wl + T->sp.wr * T->sp.wr;
             sl = xl * cg0 + ol; sr = xr * cg0 + orr;   /* (a send past halfway: its track's dry fading out, all reverb at 100) */
         }

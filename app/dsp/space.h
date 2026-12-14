@@ -11,7 +11,7 @@
 #define SP_RVTOT 5584                    /* the eight lines' lengths summed (space.c's SP_RV_LEN; at HR/2) */
 #define SP_APTOT 316                     /* the four all-passes' (space.c's SP_AP_LEN) */
 #define SP_ECHO 13312                    /* the echo's line at HR/2: 1.21 s */
-#define SP_SHIM 1024                     /* SHIMMER's pitch shifter's line, at the reverb's rate: 93 ms */
+#define SP_SHIM 2048                     /* SHIMMER's pitch shifter's line, at the full rate (v0.13): 93 ms */
 enum { RV_ROOM, RV_HALL, RV_SHIMMER, RV_DARK, NUM_RVT };
 enum { EC_TAPE, EC_PINGPONG, EC_DUB, EC_REVERSE, NUM_ECT };
 
@@ -27,6 +27,7 @@ typedef struct {
     /* (v0.8, the owner's) the reverb's type and the echo's: ROOM, HALL, SHIMMER, DARK; TAPE, PING-PONG, DUB, REVERSE */
     int rv_type, ec_type; float ec_lpk, ec_wow, ec_drive, ec_rph, o_k;
     int16_t sh[SP_SHIM]; int sh_pos; float sh_ph[2], sh_env, sh_fb;   /* SHIMMER's octaves (After Images' shifter) */
+    float sh_c[5], sh_z[2], sh_hp[2], sh_fz[2][2], sh_acc[2];   /* (v0.13) its input low-passed, its lows out; what goes back in */
 } Space;
 
 void space_init(Space *s);

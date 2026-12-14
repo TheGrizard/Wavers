@@ -96,6 +96,7 @@ typedef struct {
     Space sp;
     float snd_rv[NTRK], snd_ec[NTRK];    /* each track's sends, 0..1 */
     float rv_amt, ec_amt, ec_fb, ec_d;   /* the reverb's and the echo's levels, the echo's repeats, its time (HR samples) */
+    float ec_push, ec_now_push;          /* (v0.13) the furthest echo send past halfway: the echo's input made up (glided) */
     float rv_dry[NTRK], rv_push;         /* each track's dry level (v0.8: its reverb send past halfway fades it, all reverb at
                                           * 100); the furthest any send is past halfway */
     float env_dry, env_wet;              /* (their levels, slowly: full wet made as loud as the dry was) */
