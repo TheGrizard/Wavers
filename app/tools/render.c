@@ -40,7 +40,7 @@ int main(int argc, char **argv)
     const char *sc = argv[1];
     dsp_init();
     patch_default(&pat);
-    float fit = (float)(envi("KB", 262) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
+    float fit = (float)(envi("KB", 263) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
     if (getenv("SEED")) patch_roll(&pat, (uint32_t)strtoul(getenv("SEED"), 0, 0), 1, 1, fit);
     if (getenv("SEED") && getenv("REC")) {       /* REC=1: as the machine's REC deals (its SPACE and LFO pages too) */
         uint32_t sd = (uint32_t)strtoul(getenv("SEED"), 0, 0);
@@ -65,7 +65,7 @@ int main(int argc, char **argv)
     if (torture || getenv("SINES")) { pat.move = 0; pat.age = 0; wv_print_hook = sines; }
     if (getenv("KEYTEST") && atoi(getenv("KEYTEST")) == 1) wv_print_hook = silent;   /* (KEYTEST=1: the tapes printed silent, only the keys heard; 2: over the tape) */
     if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;
-    engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 262) * 1024u);
+    engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 263) * 1024u);
     char nm[32]; patch_name(pat.seed, nm);
     if (pat.ext[EXT_FEEL]) fprintf(stderr, "[%s, plays %s / %s / %s / %s, swing %d, chords %d voice %d] ", FEEL_NAME[pat.ext[EXT_FEEL] - 1],
             style_name(0, pat.drone, pat.ext[EXT_STYLE]), style_name(1, 0, pat.ext[EXT_STYLE + 1]), style_name(2, 0, pat.ext[EXT_STYLE + 2]),

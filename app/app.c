@@ -32,7 +32,7 @@ static Engine eng PLAT_POOL;
  * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track; v0.4 ~278 KB, 7.9 s, the space taking ~40 KB); the
  * simulator the same */
 #ifdef PLAT_HOST
-static uint8_t tape_ram[269200u];            /* (as the FM-1's: v0.11's build left 269,248 B for the tape) */
+static uint8_t tape_ram[269800u];            /* (as the FM-1's: v0.14's build left 269,884 B for the tape) */
 static uint8_t *tape_mem(uint32_t *n) { *n = sizeof tape_ram; return tape_ram; }
 #else
 extern uint32_t _pool_end[], _sram_end[];
