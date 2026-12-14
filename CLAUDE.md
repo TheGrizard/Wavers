@@ -247,5 +247,14 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   1.5 + 4 AGE, soft 2 + 3 AGE px, at 0.55 AGE x (0.4 + 0.6 BLEED/50) opacity, centre drifted (1.5 + 5 AGE) px round a
   slow circle, its waver lagging) drawn after the ring outside it and before itself, only from where its own ring stops
   covering it. callgrind ~3.2 M instructions a frame at AGE 75, MOVEMENT 40 (the old grid's 4.6 M at AGE 20).
+- v0.13 (the owner's): SPEED on NOTES a semitone a click ("I thought it would just be transposing by a note": the FREE
+  curve below x1 is linear, a click there over a semitone, -12 and -24 had no place), on OCTAVES an octave a click:
+  `EXT_SPDPOS` 47 (place + 1; 0 = from mood, so v0.6-v0.12 patches keep their speed), `patch_speed`, `spd_pos_*`,
+  `mood_of_speed` (the bar, and FREE taken up near it; STEPS switched takes up the nearest place); CC 20 picks the place
+  end to end; REC sets it back to 0. The kick was tuned for Expectation Reality's drums wrongly since v0.1: they tune
+  from note 60 (`semis(note - 60)`), the print gave 33 (its body at 8-14 Hz, 92% of its energy under 20 Hz, the owner's
+  "virtually inaudible"); now 60 (body ~46-50 Hz) and the keys' kick note + 3. REC also deals the SPACE page
+  (`patch_roll_fx`) and the LFO pages (`patch_roll_lfo`: each part 15-80 round 50, DRIFT DOES mostly BOTH); LFO + REC
+  (`ROLL_LFO`) those alone.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

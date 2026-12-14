@@ -37,6 +37,42 @@ float mood_speed(int mood, int quant, int mode)
     return s;
 }
 
+/* (v0.13, the owner's: "I thought it would just be transposing by a note": on NOTES every click a semitone, on OCTAVES
+ * an octave. The knob's FREE curve (0..100) is coarse below x1: a click there was over a semitone, so -12 and -24 had no
+ * place. The place is kept in the patch; a patch saved before keeps the speed its mood gave) */
+int spd_npos(int mode) { return mode == 1 ? 74 : mode == 2 ? 8 : 0; }
+float spd_pos_speed(int mode, int pos)
+{
+    if (mode == 2) { static const float O[8] = { -2.0f, -1.0f, -0.5f, -0.25f, 0.25f, 0.5f, 1.0f, 2.0f }; return O[pos < 0 ? 0 : pos > 7 ? 7 : pos]; }
+    pos = pos < 0 ? 0 : pos > 73 ? 73 : pos;
+    if (pos < 37) return -fm_exp2f((float)(12 - pos) * (1.0f / 12.0f));   /* (reversed: +12 at 0, -24 at 36) */
+    return fm_exp2f((float)(pos - 37 - 24) * (1.0f / 12.0f));             /* (forwards: -24 at 37, +12 at 73) */
+}
+int spd_pos_of(int mode, float s)
+{
+    int n = spd_npos(mode), best = 0; float bd = 1e9f;
+    for (int i = 0; i < n; i++) {
+        float q = spd_pos_speed(mode, i), d = (q < 0) != (s < 0) ? 100.0f : fm_fabsf(fm_log2f(fm_fabsf(q)) - fm_log2f(fm_maxf(fm_fabsf(s), 0.01f)));
+        if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+}
+int mood_of_speed(float s)
+{
+    float m;
+    if (s >= 1.0f) m = 50.0f + 50.0f * fm_log2f(fm_minf(s, 2.0f));
+    else if (s >= 0.0f) m = 50.0f - (1.0f - s) * 25.0f;
+    else { float k = fm_powf(fm_minf(-s, 2.0f) * 0.5f, 0.6666667f); m = 25.0f - k * 25.0f; }
+    int v = (int)(m + 0.5f);
+    return v < 0 ? 0 : v > 100 ? 100 : v;
+}
+float patch_speed(const Patch *p, int quant)
+{
+    int mode = p->ext[EXT_SPDQ] % 3;
+    if (mode && p->ext[EXT_SPDPOS]) return spd_pos_speed(mode, p->ext[EXT_SPDPOS] - 1);
+    return mood_speed(p->mood, quant, mode);
+}
+
 void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_bytes)
 {
     memset(e, 0, sizeof *e);
@@ -143,7 +179,9 @@ static void print_synth(Engine *e, int t, int n)
             int off = (int)(at - t0);
             if (drum) {
                 Kick *kk = &e->pk[e->pk_next++ & 1];
-                kick_start(kk, e->rc.kick, 33.0f, vel, e->rc.kweight, e->rc.ktone, e->pp.seed * 31u + (uint32_t)ev);
+                kick_start(kk, e->rc.kick, 60.0f, vel,   /* (v0.13: Expectation Reality's drums are tuned from 60: 33 put the kick's body at 8-14 Hz, felt by
+                                                    nothing, the owner's "virtually inaudible") */
+                           e->rc.kweight, e->rc.ktone, e->pp.seed * 31u + (uint32_t)ev);
                 float tmp[BLK]; for (int j = 0; j < BLK; j++) tmp[j] = 0;
                 kick_render(kk, tmp, BLK - off);         /* (from its own sample on, this control step) */
                 for (int j = off; j < BLK; j++) o[k + j] += tmp[j - off];
@@ -222,7 +260,7 @@ void engine_block_begin(Engine *e, int n)
         int on = (int)(k & 1u), t = (int)(k >> 1 & 3u), note = (int)(k >> 8 & 127u), vel = (int)(k >> 16 & 127u);
         int ko = 12 * (int)fm_floorf((e->key_st + 6.0f) * (1.0f / 12.0f));   /* (the tape's tuning: the nearest octave
                                                     left out, so the keys stay in their register) */
-        if (on && t == TR_KICK && !e->p->drone) { e->kk_live[e->kk_next & 1] = 1; kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note - 24.0f + e->key_st - (float)ko, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
+        if (on && t == TR_KICK && !e->p->drone) { e->kk_live[e->kk_next & 1] = 1; kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note + 3.0f + e->key_st - (float)ko, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
         if (on) {
             Sound s; patch_sound(e->p, t, &s);
             int v = -1;                          /* (a free voice, else the quietest: v0.11, was the next in turn however loud) */
@@ -345,7 +383,7 @@ void engine_block_begin(Engine *e, int n)
      * 12 o'clock both */
     int does = patch_char(p, EXT_DDOES, 0);
     float d_len = T->drift * fm_minf((float)(100 - does) * 0.02f, 1.0f), d_lp = T->drift * fm_minf((float)does * 0.02f, 1.0f);
-    e->mood_spd = mood_speed(p->mood, e->quant, p->ext[EXT_SPDQ] % 3);
+    e->mood_spd = patch_speed(p, e->quant);
     if (e->playing) {   /* the keys follow the tape's tuning: SPEED and a followed clock's tempo (not the tracks' own
                          * octaves, not the wow); as quick as the reels (~20 ms). Stopped, they stay where they were */
         float r = fm_minf(fm_maxf(fm_fabsf(e->mood_spd), 0.25f), 2.0f) * (e->bpm / e->print_bpm);

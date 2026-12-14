@@ -200,6 +200,21 @@ void patch_roll_fx(Patch *p, uint32_t seed)
     patch_char_set(p, EXT_ETIME, 1 + rng_int(&g, NUM_ETIMES - 1));
 }
 
+/* (v0.13, the owner's: "can the motion pages both roll with the rec?") MOVEMENT's and AGE's characters dealt, each
+ * part round 12 o'clock (the sound as before) so no tape comes out far from it; DRIFT DOES mostly BOTH */
+void patch_roll_lfo(Patch *p, uint32_t seed)
+{
+    Rng g; rng_seed(&g, seed ^ 0x1F0u);
+    patch_char_set(p, EXT_WOW, 20 + rng_int(&g, 61));
+    patch_char_set(p, EXT_FLUTTER, 15 + rng_int(&g, 61));
+    patch_char_set(p, EXT_CHORUS, 20 + rng_int(&g, 61));
+    { int r = rng_int(&g, 20); patch_char_set(p, EXT_DDOES, r < 6 ? 0 : r < 9 ? 25 : r < 15 ? 50 : r < 18 ? 75 : 100); }
+    patch_char_set(p, EXT_BLEED, 25 + rng_int(&g, 51));
+    patch_char_set(p, EXT_DULL, 30 + rng_int(&g, 46));
+    patch_char_set(p, EXT_NOISE, 20 + rng_int(&g, 51));
+    patch_char_set(p, EXT_GLUE, 30 + rng_int(&g, 51));
+}
+
 void patch_send_deal(Patch *p, int t, uint32_t r)
 {
     Rng g; rng_seed(&g, r ^ 0x5EEDu);

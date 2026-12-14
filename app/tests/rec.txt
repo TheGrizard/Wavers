@@ -100,3 +100,19 @@ wait 300
 expect samelengths 1
 wait 16000
 expect printed 6
+# v0.13: LFO + REC deals MOVEMENT's and AGE's characters (nothing printed); REC deals them and the SPACE page too
+press LFO
+wait 50
+tap REC
+wait 50
+release LFO
+wait 300
+expect ext18 >0
+expect ext21 >0
+expect pstate 0
+tap REC
+wait 300
+expect ext45 >0
+expect ext46 >0
+expect ext43 >0
+expect ext19 >0

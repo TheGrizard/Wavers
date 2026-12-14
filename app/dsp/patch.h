@@ -66,6 +66,9 @@ typedef struct {
 #define EXT_ECTYPE 46                    /* the echo's: TAPE (the default), PING-PONG, DUB, REVERSE */
 extern const char *const RVT_NAME[4], *const ECT_NAME[4];
 #define EXT_SPDQ 44                      /* SPEED's steps (v0.6): 0 FREE (v0.5's), 1 NOTES (semitones), 2 OCTAVES */
+#define EXT_SPDPOS 47                    /* (v0.13) SPEED's place on NOTES or OCTAVES, + 1 (0: worked out from mood, as v0.6-v0.12):
+                                            NOTES 0..73, -x2 reversed through -x1/4 reversed, then x1/4 up to x2, a semitone each;
+                                            OCTAVES 0..7, -x2 -x1 -x1/2 -x1/4 x1/4 x1/2 x1 x2 */
 extern const float ECHO_STEPS[NUM_ETIMES];
 extern const uint8_t ETIME_ORDER[NUM_ETIMES];   /* (the knob's order, shortest first: the table keeps v0.4's first five where they were) */
 extern const char *const ECHO_NAME[NUM_ETIMES];
@@ -74,6 +77,7 @@ static inline int patch_char(const Patch *p, int idx, int dflt) { return p->ext[
 static inline void patch_char_set(Patch *p, int idx, int v) { p->ext[idx] = (uint8_t)(v + 1); }
 void patch_send_deal(Patch *p, int t, uint32_t r);
 void patch_roll_fx(Patch *p, uint32_t seed);          /* FX + REC: the sends, reverb and echo dealt anew */   /* a track's reverb and echo sends, dealt */
+void patch_roll_lfo(Patch *p, uint32_t seed);   /* (v0.13) MOVEMENT's and AGE's characters, the LFO pages: REC, LFO + REC */
 #define EXT_SALT 60                      /* [4] each track's phrase salt (SEL + REC) */
 #define WV_NPAL 10
 extern const uint8_t WV_PALETTES[WV_NPAL][4][3];

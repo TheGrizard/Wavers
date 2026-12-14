@@ -50,6 +50,7 @@ stays on the beat.
 | REC held (about a second) | new phrases on the same four sounds |
 | SEL held + REC, or EDIT held + REC | the chosen track alone: a new sound and a new phrase |
 | FX held + REC | new reverb and echo: types, size, time and sends (nothing printed) |
+| LFO held + REC | new characters for MOVEMENT and AGE: the MOTION and WEAR pages (nothing printed) |
 | SEQ held + REC | new DRIFT lengths (nothing printed) |
 | HOME held + OCT- / OCT+ | back and forward through the patches REC replaced |
 | OCT- / OCT+ | the white keys' octave |
@@ -357,13 +358,15 @@ Each track's send into the tape echo, 0 to 100. REC often echoes the melody, som
 | K4 | **TIME**: the echo's time, in step with the tempo | 1/16, 1/8 T, 1/8, 1/4 T, 3/16, 1/4, 5/16, 3/8, 1/2 |
 
 Changing TIME bends the repeats' pitch on the way, as a tape echo does. At a slow tempo a time longer than the echo
-can hold plays at half. **FX held + REC** deals new types, a new size and time, and new sends.
+can hold plays at half. REC deals them with every new patch; **FX held + REC** deals new types, a new size and time,
+and new sends on their own.
 
 Notes you play on the keys go into the reverb and the echo by their track's sends too.
 
 ## 11. LFO: the character of MOVEMENT and AGE
 
-GLO's macros say **how much**; these pages say **what kind**. Every knob here is at **12 o'clock** (50) for the
+GLO's macros say **how much**; these pages say **what kind**. REC deals them with every new patch, each part somewhere
+around 12 o'clock so no tape comes out far from the usual sound; **LFO held + REC** deals them on their own, at once. Every knob here is at **12 o'clock** (50) for the
 sound of earlier versions, and patches saved before keep that sound. Turn one fully left to take that part out of
 its macro altogether; fully right doubles it.
 
@@ -448,9 +451,11 @@ Changing any of them prints the tape again once you let go of the knob. (Followi
 | K2 | **SPEED**: the macro itself, here too | |
 
 - **FREE**: a smooth sweep (following or leading a clock, the clock-friendly steps).
-- **NOTES**: whole semitones only, so the tape stays in tune with other instruments: +7 is a fifth up, -12 an octave
-  down. The screen shows it in semitones (ST); reversed it says REV.
-- **OCTAVES**: x2, x1, x1/2, x1/4 and the same reversed, always an octave apart, so the loop stays in its key.
+- **NOTES**: each click of the knob transposes the tape by **one semitone**, so it stays in tune with other
+  instruments: from +12 (an octave up) at the right, down through 0, -12 and -24 (two octaves down), then on into
+  reverse from -24 back up to +12 at the far left. +7 is a fifth up. The screen shows it in semitones (ST); reversed it
+  says REV.
+- **OCTAVES**: each click an octave: x2, x1, x1/2, x1/4, then the same reversed, so the loop stays in its key.
 
 ## 13. ARP: MIDI, USB audio, Bluetooth
 
@@ -509,11 +514,12 @@ popup shows the new patch's name, key and scale, its length, and KICK or DRONE.
 
 | Press | What's new | What's kept |
 |---|---|---|
-| **REC** | the sounds, the phrases, how each track plays, the chords, the glides, the key (round the circle of fifths) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the colours; when stopped, the tempo (58 to 96 BPM) | the levels, the mutes, the macros, the LFO pages, the reverb's and echo's types, size and time, the tempo while playing |
+| **REC** | the sounds, the phrases, how each track plays, the chords, the glides, the key (round the circle of fifths) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (58 to 96 BPM) | the levels, the mutes, the macros, the tempo while playing |
 | **REC held** (about a second) | the phrases, how each track plays, the chords, the glides, the sends | the four sounds, the key, the loop and everything else |
 | **SEL held + REC**, or **EDIT held + REC** | the chosen track: a new sound, a new phrase and way of playing | the other three, playing on |
 | **FX held + REC** | the reverb's and the echo's types, the size, the echo's time, every track's sends (nothing printed: at once) | everything else |
 | **SEQ held + REC** | the DRIFT lengths (nothing printed) | everything else |
+| **LFO held + REC** | MOVEMENT's and AGE's characters, the MOTION and WEAR pages (nothing printed: at once) | everything else |
 
 **The key leads on.** Each REC moves the key round the circle of fifths from the last, a fifth up or down, so a run of
 RECs plays like one record moving through related keys. (Following a clock, REC keeps the key, so it stays with

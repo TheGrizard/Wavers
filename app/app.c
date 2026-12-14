@@ -219,7 +219,11 @@ static void midi_in(void)
         else if (st == 0xFCu && CLK_IN) { eng.playing = set.playing = 0; engine_all_off(&eng); stopped_at = plat_ms(); }
         else if (ty == 0xB0u && set.cc_in) {
             uint8_t *g[4] = { &set.cur.mood, &set.cur.move, &set.cur.age, &set.cur.drift };   /* (CC 20-23 in the knobs' order) */
-            if (d1 >= 20u && d1 < 24u) { cc_set(g[d1 - 20u], d2); cc_moved++; }
+            if (d1 >= 20u && d1 < 24u) {
+                cc_set(g[d1 - 20u], d2); cc_moved++;
+                int md = set.cur.ext[EXT_SPDQ] % 3;   /* (v0.13: on NOTES or OCTAVES CC 20 picks the place, end to end) */
+                if (d1 == 20u && md) set.cur.ext[EXT_SPDPOS] = (uint8_t)(1 + ((int)d2 * (spd_npos(md) - 1) + 63) / 127);
+            }
         }
     }
     if (ext_bpm > 0 && plat_ms() - ext_at > 1000u) ext_bpm = 0;
@@ -484,7 +488,7 @@ static void knob_text(int pg, int k, char *s)
     case K_TEMPO: if (eng.ext_bpm > 20.0f) { int_text(shown_bpm(), s); text_cat(s, " IN"); } else int_text(40 + v, s); break;
     case K_SPDQ: { static const char *const N[3] = { "FREE", "NOTES", "OCTAVES" }; text_cat(s, N[v % 3]); break; }
     case K_MOOD: {                               /* (the speed it gives: x1 at 12 o'clock) */
-        float sp = mood_speed(v, eng.quant, set.cur.ext[EXT_SPDQ] % 3);
+        float sp = patch_speed(&set.cur, eng.quant); (void)v;
         if (fm_fabsf(sp) < 0.02f) { text_cat(s, "STOP"); break; }
         if (set.cur.ext[EXT_SPDQ] % 3 == 1) {    /* (NOTES: in semitones, reversed marked) */
             int st = (int)fm_floorf(12.0f * fm_log2f(fm_fabsf(sp)) + 0.5f); char t[8];
@@ -574,30 +578,34 @@ static void print_soon(uint32_t mask, int relayout)   /* (after the knob's been 
 }
 static float fit_s(void) { return engine_fit_s(&eng); }
 
-enum { ROLL_ALL, ROLL_PHRASES, ROLL_TRACK, ROLL_SOUNDS, ROLL_LENGTHS, ROLL_FX };
+enum { ROLL_ALL, ROLL_PHRASES, ROLL_TRACK, ROLL_SOUNDS, ROLL_LENGTHS, ROLL_FX, ROLL_LFO };
 static void roll(int kind)
 {
     hist_push();
     uint32_t seed = (set.cur.seed * 1664525u + 1013904223u) ^ plat_ms() * 2654435761u ^ plat_ticks24();
     Patch np = set.cur;
-    static const char *const WHAT[6] = { "NEW LOOPS", "NEW PHRASES", "NEW TRACK", "NEW SOUNDS", "NEW LENGTHS", "NEW FX" };
+    static const char *const WHAT[7] = { "NEW LOOPS", "NEW PHRASES", "NEW TRACK", "NEW SOUNDS", "NEW LENGTHS", "NEW FX", "NEW CHARACTER" };
     switch (kind) {
     case ROLL_PHRASES: patch_roll_phrases(&np, seed); break;
     case ROLL_TRACK: patch_roll_track(&np, ui.sel, seed); break;
     case ROLL_SOUNDS: patch_roll_sounds(&np, seed); break;
     case ROLL_LENGTHS: patch_roll_lengths(&np, seed); break;
     case ROLL_FX: patch_roll_fx(&np, seed); break;
-    default: patch_roll(&np, seed, !CLK_IN, !set.playing && !CLK_IN, fit_s()); break;
+    case ROLL_LFO: patch_roll_lfo(&np, seed); break;
+    default: patch_roll(&np, seed, !CLK_IN, !set.playing && !CLK_IN, fit_s());
+        patch_roll_fx(&np, seed * 747796405u + 1u); patch_roll_lfo(&np, seed * 2891336453u + 7u);   /* (v0.13, the owner's: the
+                                                    SPACE page and the LFO pages dealt by REC too) */
+        break;
     }
     /* a print plays on at the pitch it was printed at: SPEED and the tracks' speeds back to x1 (the owner's: else the
      * pitch jumped as the print ended); one track printed, only its own speed */
     if (kind == ROLL_TRACK) np.spd[ui.sel] = SP_X1;
-    else if (kind != ROLL_LENGTHS && kind != ROLL_FX) { np.mood = 50; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1; }
+    else if (kind != ROLL_LENGTHS && kind != ROLL_FX && kind != ROLL_LFO) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1; }
     set.cur = np; set.slot = 255; changed();
     if (kind == ROLL_ALL || kind == ROLL_PHRASES || kind == ROLL_SOUNDS) print_now(0xFu, kind == ROLL_ALL);
     else if (kind == ROLL_TRACK) print_now(1u << ui.sel, 0);
     char nm[32]; patch_name(np.seed, nm);
-    char t[32] = ""; text_cat(t, WHAT[kind]); if (kind != ROLL_LENGTHS && kind != ROLL_FX) text_cat(t, set.playing ? ", NEXT BAR" : ", ON PLAY");
+    char t[32] = ""; text_cat(t, WHAT[kind]); if (kind != ROLL_LENGTHS && kind != ROLL_FX && kind != ROLL_LFO) text_cat(t, set.playing ? ", NEXT BAR" : ", ON PLAY");
     pop(t, kind == ROLL_TRACK ? trk_name(ui.sel) : nm, kind == ROLL_TRACK ? TRK_C[ui.sel] : TRK_C[(seed >> 3) % NTRK]);
     if (kind == ROLL_ALL) {
         text_cat(ui.pop_3, NOTE_NAME[np.key % 12]); text_cat(ui.pop_3, " "); text_cat(ui.pop_3, SCALES[np.scale % NUM_SCALES].name);
@@ -729,7 +737,14 @@ static void knob_turn(int k, int d)
     case K_REC: case K_ONOFF: case K_FOLLOW: hi = 1; step = 1; break;
     case K_ULVL: step = 5; break;
     case K_PAN: step = 2; break;
-    case K_MOOD: step = 1; break;
+    case K_MOOD: {                               /* (on NOTES a click is a semitone, on OCTAVES an octave: v0.13) */
+        int mode = set.cur.ext[EXT_SPDQ] % 3;
+        if (!mode) { step = 1; break; }
+        int n = spd_npos(mode), pos = set.cur.ext[EXT_SPDPOS] ? set.cur.ext[EXT_SPDPOS] - 1 : spd_pos_of(mode, patch_speed(&set.cur, eng.quant));
+        pos += d > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos >= n ? n - 1 : pos;
+        set.cur.ext[EXT_SPDPOS] = (uint8_t)(pos + 1);
+        set.cur.mood = (uint8_t)mood_of_speed(spd_pos_speed(mode, pos));   /* (the bar, and FREE taken up near it) */
+        goto stored; }
     case K_SPEED: hi = NUM_SPEEDS - 1; step = 1; break;
     case K_STYLE: v %= style_n(ui.sel, set.cur.drone); hi = style_n(ui.sel, set.cur.drone) - 1; step = 1; wrap = 1; break;
     case K_CHAR: v = v ? v - 1 : ext_def((int)(p - set.cur.ext)); step = 2; break;
@@ -740,7 +755,13 @@ static void knob_turn(int k, int d)
     case K_RVT: v = v ? v - 1 : RV_HALL; hi = 3; step = 1; break;
     case K_ECT: v = v ? v - 1 : EC_TAPE; hi = 3; step = 1; break;
     case K_GLIDE: if (ui.sel < TR_MELODY) return; step = 2; break;   /* (the melody's and the bass's: one note at a time) */
-    case K_SPDQ: v %= 3; hi = 2; step = 1; break;
+    case K_SPDQ: {                               /* (a new mode takes up the speed nearest the one playing) */
+        float now = patch_speed(&set.cur, eng.quant);
+        v = v % 3 + (d > 0 ? 1 : -1); v = v < 0 ? 0 : v > 2 ? 2 : v;
+        *p = (uint8_t)v;
+        if (v) set.cur.ext[EXT_SPDPOS] = (uint8_t)(spd_pos_of(v, now) + 1);
+        else { set.cur.ext[EXT_SPDPOS] = 0; set.cur.mood = (uint8_t)mood_of_speed(now); }
+        goto stored; }
     case K_DDOES: v = v ? v - 1 : 0; step = 2; break;
     case K_LEN: lo = 4; hi = 96; step = 1; break;
     case K_KEY: hi = 11; step = 1; wrap = 1; break;
@@ -832,7 +853,7 @@ static void keys_input(uint32_t keys)
              * middle, the melody above */
             static const uint8_t BASE[NTRK] = { 36, 60, 72, 36 };   /* (by track: kick or drone, pad, melody, bass) */
             int t = ui.sel & 3, vel = touch_vel((uint32_t)kk); if (vel <= 0) vel = 96;
-            int base = t == TR_KICK && !set.cur.drone ? 57 : BASE[t];   /* (the kick: note - 24 its pitch, 33 printed) */
+            int base = t == TR_KICK && !set.cur.drone ? 57 : BASE[t];   /* (the kick: note + 3 its pitch, 60 printed: v0.13) */
             int note = base + set.cur.key % 12 + 12 * (i / sc->n + ui.oct) + sc->st[i % sc->n];
             note = note < 12 ? 12 : note > 108 ? 108 : note;
             ui.key_note[kk] = (int8_t)note; ui.key_trk[kk] = (uint8_t)t; ui.key_on |= b;
@@ -906,7 +927,7 @@ static void input(void)
             }
             page_to(here ? (next >= 0 ? next : first) : first);
         }
-        if (down >> B_REC & 1u) held_used |= btn & (1u << B_EDIT | 1u << B_SEQ | 1u << B_FX);
+        if (down >> B_REC & 1u) held_used |= btn & (1u << B_EDIT | 1u << B_SEQ | 1u << B_FX | 1u << B_LFO);
     }
     if (down >> B_HOME & 1u) { ui.home_used = ui.page != PG_HOME; if (ui.page != PG_HOME) page_to(PG_HOME); }
     if ((up >> B_HOME & 1u) && !ui.home_used) info();
@@ -917,6 +938,7 @@ static void input(void)
         else if (btn >> B_EDIT & 1u) { roll(ROLL_TRACK); ui.rec_t = 0; }   /* (v0.6, the owner's: EDIT + REC the chosen track anew) */
         else if (btn >> B_FX & 1u) { roll(ROLL_FX); ui.rec_t = 0; }        /* (FX + REC: new sends, reverb, echo; nothing printed) */
         else if (btn >> B_SEQ & 1u) { roll(ROLL_LENGTHS); ui.rec_t = 0; }
+        else if (btn >> B_LFO & 1u) { roll(ROLL_LFO); ui.rec_t = 0; }     /* (v0.13: LFO + REC, MOVEMENT's and AGE's characters; nothing printed) */
         else { ui.rec_t = plat_ms(); ui.rec_used = 0; }
     }
     if (ui.rec_t && (btn >> B_REC & 1u) && !ui.rec_used && plat_ms() - ui.rec_t >= 900u) { roll(ROLL_PHRASES); ui.rec_used = 1; }

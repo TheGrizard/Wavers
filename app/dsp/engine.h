@@ -94,6 +94,11 @@ void engine_block_begin(Engine *e, int n);
 void engine_block_track(Engine *e, int i, int n);
 void engine_block_mix(Engine *e, float *L, float *R, int n);
 void engine_all_off(Engine *e);
-float mood_speed(int mood, int quant, int mode);   /* mode: 0 free (clock-friendly steps when a clock's followed or led), 1 semitones, 2 octaves */
+float mood_speed(int mood, int quant, int mode);
+int spd_npos(int mode);                          /* (v0.13) how many places SPEED has on NOTES (74) or OCTAVES (8) */
+float spd_pos_speed(int mode, int pos);          /* a place's speed */
+int spd_pos_of(int mode, float s);               /* the place nearest a speed */
+int mood_of_speed(float s);                      /* the knob's FREE value nearest a speed */
+float patch_speed(const Patch *p, int quant);    /* the SPEED macro's speed, every mode */   /* mode: 0 free (clock-friendly steps when a clock's followed or led), 1 semitones, 2 octaves */
 extern void (*wv_print_hook)(int t, float *buf, int n, int32_t at, int32_t loop_end);   /* (tools/render's torture test: sines in place of the synth) */
 #endif
