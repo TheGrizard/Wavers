@@ -298,5 +298,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   under 0 to exactly the line's length in float and read one past the end: a lone impulse (0.2 peak) into the echo
   every so often, worst with REVERSE; now masked.
 - Releases: v0.12 and v0.13 were given as links but never published (GitHub's latest is v0.11); v0.14 carries them all.
+  v0.14's device build: free 278,076 B, the tape 269,884 B (host `tape_ram` 269,800, render KB 263).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
