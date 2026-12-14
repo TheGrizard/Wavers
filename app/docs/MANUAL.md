@@ -536,7 +536,7 @@ KICK or DRONE.
 
 | Press | What's new | What's kept |
 |---|---|---|
-| **REC** | the kind of tape, and with it: the sounds, the phrases, how each track plays, the chords (how often they change and how they're voiced), the swing, the glides, the key (any other) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (65 to 112 BPM, as the kind likes) | the levels, the mutes, the tempo while playing |
+| **REC** | the kind of tape, and with it: the sounds, the phrases, how each track plays, the chords (how often they change and how they're voiced), the swing, the glides, the key (any other) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (65 to 112 BPM, as the kind likes) | the mutes, the tempo while playing |
 | **REC held** (about a second) | the phrases, how each track plays, the chords, the swing, the glides, the sends (in the same kind of tape) | the four sounds, the kind, the key, the loop and everything else |
 | **SEL held + REC** | the chosen track: a new sound, a new phrase and way of playing | the other three, playing on |
 | **EDIT held + REC** | the chosen track's EDIT pages: its SOUND, TONE, WEIGHT, ENTROPY, ATTACK, RELEASE, PLAYS and GLIDE (a kick stays a kick, a drone a drone) | its notes, and the other three, playing on |
@@ -567,9 +567,9 @@ clock, REC keeps the key. A patch saved before v0.14 has no kind, and plays exac
 
 **A new tape starts clean.** REC (and REC held) sets every macro back to its start: **SPEED** x1 (so the print plays on
 at the pitch it was printed at), **MOVEMENT** 30, **AGE** 20, **DRIFT** 0, and every track's speed back to x1. SEL + REC
-and EDIT + REC set only the chosen track's speed back and leave the macros alone. Your HOME levels stay where you set
-them; underneath them each print is balanced afresh (the pink-noise balance), so at equal levels the four tracks come
-out matched.
+and EDIT + REC set only the chosen track's speed back and leave the macros alone. REC and REC held also set the four
+HOME levels back to 80; underneath them each print is balanced afresh (the pink-noise balance), so the new tape comes
+out with its four tracks matched.
 
 **HOME held + OCT-** goes back to the patch REC replaced (printing it again), **OCT+** forward again, through the last
 twelve.

@@ -311,6 +311,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   with it. Test hook `frames` (rings_drawn). FREE no longer forced to octaves by a clock (`eng.quant` 0: the owner's
   "FREE seems to be octaves"; v0.1-v0.14 quantised FREE whenever CLOCK was IN or OUT; OCTAVES does that now). REC (and
   REC held) sets MOVEMENT 30, AGE 20, DRIFT 0 as well as SPEED (the owner's "all the macros reset with a rec");
-  SEL/EDIT + REC leave them. tests/keep.txt.
+  SEL/EDIT + REC leave them. REC and REC held also set the four levels back to 80 (the owner's). tests/keep.txt.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

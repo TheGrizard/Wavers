@@ -616,7 +616,9 @@ static void roll(int kind)
     int quiet = kind == ROLL_LENGTHS || kind == ROLL_FX || kind == ROLL_LFO || kind == ROLL_PANS;   /* (nothing printed) */
     if (kind == ROLL_TRACK || kind == ROLL_EDIT) np.spd[ui.sel] = SP_X1;
     else if (!quiet) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1;
-        np.move = 30; np.age = 20; np.drift = 0; }   /* (v0.15, the owner's: every macro back to its start with REC: MOVEMENT 30,
+        np.move = 30; np.age = 20; np.drift = 0;
+        for (int t = 0; t < NTRK; t++) np.level[t] = 80; }   /* (and the four levels back to 80, the owner's: the balance underneath
+                                                  * then matches them) */   /* (v0.15, the owner's: every macro back to its start with REC: MOVEMENT 30,
                                                   * AGE 20, DRIFT 0, as a new patch has them) */
     set.cur = np; set.slot = 255; changed();
     if (kind == ROLL_ALL || kind == ROLL_PHRASES || kind == ROLL_SOUNDS) print_now(0xFu, kind == ROLL_ALL);

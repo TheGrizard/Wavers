@@ -24,7 +24,11 @@ expect setver 1
 expect pstate >0
 wait 16000
 expect printed 1
-# (v0.15, the owner's) REC sets every macro back to its start: MOVEMENT 30, AGE 20, DRIFT 0 (SPEED x1)
+# (v0.15, the owner's) REC sets every macro back to its start: MOVEMENT 30, AGE 20, DRIFT 0 (SPEED x1), the levels to 80
+tap HOME
+wait 100
+turn K1 -10
+wait 200
 tap GLO
 wait 100
 turn K3 20
@@ -37,3 +41,4 @@ wait 300
 expect move 30
 expect age 20
 expect drift 0
+expect level0 80
