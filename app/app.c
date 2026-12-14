@@ -253,7 +253,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (full != full_was) { gain_now = full ? gain_now / m_last : gain_now * m_last; full_was = full; }
     }
     midi_in();
-    eng.midi_clock = CLK_OUT; eng.quant = set.sync != SYNC_INT;
+    eng.midi_clock = CLK_OUT; eng.quant = 0;   /* (v0.15, the owner's "FREE seems to be octaves": a clock no longer forces SPEED's FREE into
+                                                  * octave steps; OCTAVES is there for that, and the engine follows the clock at any speed) */
     {   static int was_out = -1; int out = CLK_OUT;
         if (was_out >= 0 && out != was_out && set.playing) { if (out) eng.sync_req = 1; plat_midi_send(0x0Fu | (out ? 0xFAu : 0xFCu) << 8, MIDI_TO); }
         was_out = out;
@@ -614,7 +615,9 @@ static void roll(int kind)
      * pitch jumped as the print ended); one track printed, only its own speed */
     int quiet = kind == ROLL_LENGTHS || kind == ROLL_FX || kind == ROLL_LFO || kind == ROLL_PANS;   /* (nothing printed) */
     if (kind == ROLL_TRACK || kind == ROLL_EDIT) np.spd[ui.sel] = SP_X1;
-    else if (!quiet) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1; }
+    else if (!quiet) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1;
+        np.move = 30; np.age = 20; np.drift = 0; }   /* (v0.15, the owner's: every macro back to its start with REC: MOVEMENT 30,
+                                                  * AGE 20, DRIFT 0, as a new patch has them) */
     set.cur = np; set.slot = 255; changed();
     if (kind == ROLL_ALL || kind == ROLL_PHRASES || kind == ROLL_SOUNDS) print_now(0xFu, kind == ROLL_ALL);
     else if (kind == ROLL_TRACK || kind == ROLL_EDIT) print_now(1u << ui.sel, 0);
@@ -1032,13 +1035,21 @@ static uint16_t mixc(int a, int b, float k, float br)   /* a track's colour lean
     return RGB((int)r, (int)g, (int)bl);
 }
 
-typedef struct { float cx, cy, ro, ri, wa, wph; uint16_t col; float cut; } VRing;
+typedef struct { float cx, cy, ro, ri, wa, wph; uint16_t col; float cut; float pux, puy; uint8_t prt; uint16_t blank; } VRing;   /* (prt: printing, 1 under half written, 2 over; the record head's direction pux, puy) */
 static VRing vrings[NTRK];
 
 static float vring_edge(const VRing *g, float r, float ang, int outer)   /* a ring's edge at an angle: wavering with MOVEMENT */
 {
     float w = g->wa * (0.65f * sine_c(3.0f * ang + g->wph) + 0.35f * sine_c(7.0f * ang - 1.7f * g->wph));
     return r * (1.0f + (outer ? w : -w));
+}
+
+static uint16_t dimc(uint16_t c, float k)
+{
+    if (k >= 1) return c;
+    if (k <= 0) return C_BLACK;
+    uint32_t r = (c >> 11) & 31u, g = (c >> 5) & 63u, b = c & 31u;
+    return (uint16_t)(((uint32_t)((float)r * k) << 11) | ((uint32_t)((float)g * k) << 5) | (uint32_t)((float)b * k));
 }
 
 static void vrings_step(int vis_h)
@@ -1062,16 +1073,13 @@ static void vrings_step(int vis_h)
         float bl = 0.35f * ag * (0.5f + 0.5f * sine_c(t * 0.2f + (float)i * 0.25f));
         g->col = mixc(i, ORD[(q + 1) % NTRK], bl, br * (set.cur.ext[EXT_MUTE] >> i & 1u ? 0.28f : 1.0f));   /* (muted: dim) */
         g->cut = eng.ui_ph[i];                   /* (a turn of the loop: clockwise as it plays forwards) */
+        {   float pr = eng.ui_rec[i];            /* (v0.15) printing: the tape not yet written drawn in the ring itself, as it wavers */
+            g->prt = (uint8_t)(pr >= 0.0f && pr < 1.0f ? (pr > 0.5f ? 2 : 1) : 0);
+            if (g->prt) { g->pux = sine_c(pr); g->puy = -sine_c(pr + 0.25f); g->blank = dimc(g->col, 0.16f); }
+        }
     }
 }
 
-static uint16_t dimc(uint16_t c, float k)
-{
-    if (k >= 1) return c;
-    if (k <= 0) return C_BLACK;
-    uint32_t r = (c >> 11) & 31u, g = (c >> 5) & 63u, b = c & 31u;
-    return (uint16_t)(((uint32_t)((float)r * k) << 11) | ((uint32_t)((float)g * k) << 5) | (uint32_t)((float)b * k));
-}
 
 /* AGE's wear (v0.4, the owner's: "more of a bleeding/blurring with breakup into black background at extreme", not
  * dots): the rings' edges soften and run into each other like wet ink, ragged where a slow noise pushes them, and from
@@ -1095,6 +1103,22 @@ static inline void cv_blend(int32_t x, int32_t y, uint16_t c, int a)
     uint32_t r = (((c >> 11) & 31u) * (uint32_t)a + ((o >> 11) & 31u) * b) >> 8, g = (((c >> 5) & 63u) * (uint32_t)a + ((o >> 5) & 63u) * b) >> 8,
              bl = ((c & 31u) * (uint32_t)a + (o & 31u) * b) >> 8;
     *px = swap16((uint16_t)(r << 11 | g << 5 | bl));
+}
+
+/* (v0.15) a run of pixels on row y all blended the same share (0..256) of the way to c: no geometry per pixel */
+static void cv_blend_run(int32_t x0, int32_t x1, int32_t y, uint16_t c, int a)
+{
+    y += cv_oy;
+    if (a <= 0 || y < cv_y0 || y >= cv_y1) return;
+    if (x0 < 0) x0 = 0;
+    if (x1 > (int32_t)cv_w - 1) x1 = (int32_t)cv_w - 1;
+    if (x1 < x0) return;
+    uint16_t *px = &cv_px[(uint32_t)y * cv_w + (uint32_t)x0];
+    uint32_t cr = ((c >> 11) & 31u) * (uint32_t)a, cg = ((c >> 5) & 63u) * (uint32_t)a, cb = (c & 31u) * (uint32_t)a, b = 256u - (uint32_t)(a > 256 ? 256 : a);
+    for (int32_t x = x0; x <= x1; x++, px++) {
+        uint32_t o = swap16(*px);
+        *px = swap16((uint16_t)((((o >> 11) & 31u) * b + cr) >> 8 << 11 | (((o >> 5) & 63u) * b + cg) >> 8 << 5 | ((o & 31u) * b + cb) >> 8));
+    }
 }
 
 /* a line of width w, its ends square, every pixel it touches blended by how much of it it covers: it glides between
@@ -1121,6 +1145,22 @@ static void aa_line(float xa, float ya, float xb, float yb, float w, uint16_t c,
     }
 }
 
+/* (v0.15) a wavering edge along one row: worked out every 8 px and drawn straight between (the waver's slowest bend is
+ * far wider than 8 px), not at every pixel: two sines and a division saved at seven pixels in eight */
+typedef struct { const VRing *g; float r, dy; int outer, xa, xb; float ea, eb, k; } EdgeWalk;
+static float ew_edge(const EdgeWalk *w, int x) { return vring_edge(w->g, w->r, cheap_ang((float)x + 0.5f - w->g->cx, w->dy), w->outer); }
+static inline float ew_at(EdgeWalk *w, int x, int xend)
+{
+    if (x < w->xa || x > w->xb) {
+        if (x == w->xb + 1 && w->xb > w->xa) { w->xa = w->xb; w->ea = w->eb; } else { w->xa = x; w->ea = ew_edge(w, x); }
+        w->xb = w->xa + 8 > xend ? xend : w->xa + 8;
+        if (w->xb < x) w->xb = x;
+        w->eb = w->xb > w->xa ? ew_edge(w, w->xb) : w->ea;
+        w->k = w->xb > w->xa ? (w->eb - w->ea) / (float)(w->xb - w->xa) : 0.0f;
+    }
+    return w->ea + w->k * (float)(x - w->xa);
+}
+
 /* a disc on row y (its centre y + 0.5), its edge soft over s px (1: just smooth), blended over what's under it: the
  * inside a solid run, only the pixels near the edge worked out one by one */
 static void aa_disc_row(const VRing *g, float r, int outer, int y, float s, uint16_t c)
@@ -1140,17 +1180,33 @@ static void aa_disc_row(const VRing *g, float r, int outer, int y, float s, uint
         int s0, s1, b0, b1;                      /* the solid run, then the soft edge's pixels */
         if (!side) { s0 = C; s1 = xi > 0.0f ? (int)fm_floorf(g->cx + xi - 0.5f) : C - 1; b0 = s1 + 1; b1 = (int)fm_floorf(g->cx + xo); }
         else { s1 = C - 1; s0 = xi > 0.0f ? (int)-fm_floorf(xi + 0.5f - g->cx) : C; b1 = s0 - 1; b0 = (int)fm_floorf(g->cx - xo); }
-        int a0 = s0 < 0 ? 0 : s0, a1 = s1 > 239 ? 239 : s1;
-        if (a1 >= a0) cv_rect(a0, y, a1 - a0 + 1, 1, c);
+        int a0 = s0 < 0 ? 0 : s0, a1 = s1 > 239 ? 239 : s1, wd = outer && g->prt;
+        /* (v0.15, the owner's "when printing ... the screen really glitches": the tape not yet written was a hard-edged,
+         * unwavering disc laid over the rings afterwards. Now each of the ring's own pixels takes the dark shade when it
+         * lies between 12 o'clock and the record head (V = 12 o'clock, U the head; cross > 0: clockwise of)) */
+#define WEDGE(dx) (g->prt == 2 ? (g->pux * dy - g->puy * (dx) >= 0.0f && (dx) <= 0.0f) : !((dx) >= 0.0f && (dx) * g->puy - dy * g->pux >= 0.0f))
+        if (a1 >= a0 && !wd) cv_rect(a0, y, a1 - a0 + 1, 1, c);
+        else if (a1 >= a0) {
+            int run = a0, was = WEDGE((float)a0 + 0.5f - g->cx);
+            for (int x = a0 + 1; x <= a1 + 1; x++) {
+                int in = x <= a1 ? WEDGE((float)x + 0.5f - g->cx) : !was;
+                if (in != was) { cv_rect(run, y, x - run, 1, was ? g->blank : c); run = x; was = in; }
+            }
+        }
         if (b0 < 0) b0 = 0;
         if (b1 > 239) b1 = 239;
+        EdgeWalk ew = { g, r, dy, outer, 1, 0, 0, 0, 0 };
+        float dy2 = dy * dy;
         for (int x = b0; x <= b1; x++) {
-            float dx = (float)x + 0.5f - g->cx, d = fm_sqrtf(dx * dx + dy * dy);
-            float ep = ex > 0.0f ? vring_edge(g, r, cheap_ang(dx, dy), outer) : e;
-            float cv = clamp01((ep - d) * inv + 0.5f);
-            if (cv > 0.004f) cv_blend(x, y, c, (int)(cv * 256.0f + 0.5f));
+            float dx = (float)x + 0.5f - g->cx, d2 = dx * dx + dy2;
+            uint16_t cc = wd && WEDGE(dx) ? g->blank : c;
+            float ep = ex > 0.0f ? ew_at(&ew, x, b1) : e;
+            /* (v0.15: ep - d as (ep^2 - d^2) / 2 ep, near enough within the few pixels of a soft edge: no root a pixel) */
+            float cv = clamp01((ep * ep - d2) * (0.5f / fm_maxf(ep, 1.0f)) * inv + 0.5f);
+            if (cv > 0.004f) cv_blend(x, y, cc, (int)(cv * 256.0f + 0.5f));
         }
     }
+#undef WEDGE
 }
 
 /* a ghost's visible part on row y (PRINT-THROUGH): the disc of radius r, soft over s px, a share al of the way to its
@@ -1159,7 +1215,12 @@ static void ghost_row(const VRing *g, float r, float rin, int y, float s, uint16
 {
     float fy = (float)y + 0.5f, dy = fy - g->cy, hs = 0.5f * s + 0.5f, reach = r * (1.0f + g->wa) + hs;
     if (dy * dy >= reach * reach || al <= 0.004f) return;
-    float ady = fm_fabsf(dy), inv = 1.0f / s, xo = fm_sqrtf(reach * reach - dy * dy), xi = rin > ady ? fm_sqrtf(rin * rin - dy * dy) : 0.0f;
+    float ady = fm_fabsf(dy), inv = 1.0f / s, dy2 = dy * dy, xo = fm_sqrtf(reach * reach - dy2), xi = rin > ady ? fm_sqrtf(rin * rin - dy2) : 0.0f;
+    /* (v0.15, the owner's "jerky with MOVEMENT and AGE up": most of a ghost lies wholly inside its softened, wavering edge,
+     * the same share everywhere: that run is blended without any geometry; only the band its edge can reach is worked
+     * out pixel by pixel. Inside r (1 - wa) - hs the share is al exactly, as before) */
+    float rs = r * (1.0f - g->wa) - hs, xs = rs > ady ? fm_sqrtf(rs * rs - dy2) : 0.0f;
+    int aal = (int)(al * 256.0f + 0.5f);
     for (int side = 0; side < 2; side++) {
         int C = (int)-fm_floorf(0.5f - g->cx);   /* (the first pixel right of the centre: each pixel on one side only) */
         int x0 = side ? (int)fm_floorf(g->cx + xi) : (int)fm_floorf(g->cx - xo), x1 = side ? (int)(g->cx + xo) : (int)fm_floorf(g->cx - xi);
@@ -1167,11 +1228,21 @@ static void ghost_row(const VRing *g, float r, float rin, int y, float s, uint16
         if (!side && x1 > C - 1) x1 = C - 1;
         if (x0 < 0) x0 = 0;
         if (x1 > 239) x1 = 239;
+        int f0 = 1, f1 = 0;                      /* (the solid run's pixels: their centres inside rs and outside rin) */
+        if (xs > xi + 1.0f) {
+            if (side) { f0 = (int)-fm_floorf(-(g->cx + xi - 0.5f)); f1 = (int)fm_floorf(g->cx + xs - 0.5f); }
+            else { f0 = (int)-fm_floorf(-(g->cx - xs - 0.5f)); f1 = (int)fm_floorf(g->cx - xi - 0.5f); }
+            if (f0 < x0) f0 = x0;
+            if (f1 > x1) f1 = x1;
+            if (f1 >= f0) cv_blend_run(f0, f1, y, c, aal);
+        }
+        EdgeWalk ew = { g, r, dy, 1, 1, 0, 0, 0, 0 };
         for (int x = x0; x <= x1; x++) {
-            float dx = (float)x + 0.5f - g->cx, d = fm_sqrtf(dx * dx + dy * dy);
-            if (d < rin) continue;
-            float e = g->wa > 0.0f ? vring_edge(g, r, cheap_ang(dx, dy), 1) : r;
-            float cv = clamp01((e - d) * inv + 0.5f) * al;
+            if (x == f0 && f1 >= f0) { x = f1; continue; }
+            float dx = (float)x + 0.5f - g->cx, d2 = dx * dx + dy2;
+            if (rin > 0.0f && d2 < rin * rin) continue;
+            float e = g->wa > 0.0f ? ew_at(&ew, x, x1) : r;
+            float cv = clamp01((e * e - d2) * (0.5f / fm_maxf(e, 1.0f)) * inv + 0.5f) * al;   /* (no root a pixel, as aa_disc_row) */
             if (cv > 0.004f) cv_blend(x, y, c, (int)(cv * 256.0f + 0.5f));
         }
     }
@@ -1181,8 +1252,10 @@ static void ghost_row(const VRing *g, float r, float rin, int y, float s, uint16
  * copy of itself onto the next layer, each ring grows a soft ghost of itself, a little bigger, drifted a few pixels and
  * lagging (its waver behind the ring's), stronger with AGE and its BLEED; the rings themselves only a little softer.
  * Each row: ring by ring outside in, the ghost of the next one in over it, then that ring over its own ghost */
+static uint32_t rings_drawn;                     /* (a test hook: frames whose rings were drawn) */
 static void draw_rings(int top, int h, int vh)
 {
+    rings_drawn++;
     float ag = (float)set.cur.age * 0.01f, s_age = 1.0f + 3.0f * ag * ag;
     float kb = (float)patch_char(&set.cur, EXT_BLEED, 50) * 0.02f;   /* (WEAR's BLEED: 1 at 12 o'clock, 2 fully right) */
     float gal = fm_minf(0.55f * ag * (0.4f + 0.6f * kb), 0.8f), gsoft = 2.0f + 3.0f * ag, grow = 1.5f + 4.0f * ag;
@@ -1203,37 +1276,12 @@ static void draw_rings(int top, int h, int vh)
         aa_disc_row(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, y, s_age, C_BLACK);   /* the centre */
     }
     /* REC printing: a ring being printed winds on round from 12 o'clock as its record head writes it (as the opening
-     * does): the tape not yet written a dark shade of its colour, filled row by row (two cross products a pixel: which
-     * side of 12 o'clock and of the record head it lies), the record head a bright line */
+     * does): the tape not yet written a dark shade of its colour (drawn with the ring itself, aa_disc_row's WEDGE, so it
+     * wavers and softens with it), the record head a bright line */
     for (int i = 0; i < NTRK; i++) {
         float pr = eng.ui_rec[i];
         if (pr < 0.0f || pr >= 1.0f) continue;
         const VRing *g = &vrings[i];
-        uint16_t blank = dimc(g->col, 0.16f);
-        float ux = sine_c(pr), uy = -sine_c(pr + 0.25f);   /* the record head's direction (clockwise from 12, y down) */
-        int big = pr > 0.5f;                     /* written more than half: what's left a wedge under 180 degrees */
-        for (int y = top; y < top + h && y < vh; y++) {
-            float dy = (float)y + 0.5f - g->cy;
-            if (dy * dy >= g->ro * g->ro) continue;
-            float xo = fm_sqrtf(g->ro * g->ro - dy * dy), xi = dy * dy < g->ri * g->ri ? fm_sqrtf(g->ri * g->ri - dy * dy) : 0.0f;
-            for (int side = 0; side < 2; side++) {
-                int xa = (int)(side ? g->cx + xi : g->cx - xo), xb = (int)(side ? g->cx + xo : g->cx - xi);
-                if (xa < 0) xa = 0;
-                if (xb > 239) xb = 239;
-                int run = -1;
-                for (int x = xa; x <= xb + 1; x++) {
-                    int in = 0;
-                    if (x <= xb) {
-                        float dx = (float)x + 0.5f - g->cx;
-                        /* (V = 12 o'clock (0, -1), U the head; cross(a, b) > 0: b clockwise of a) */
-                        float cvp = dx, cpu = dx * uy - dy * ux, cup = ux * dy - uy * dx, cpv = -dx;
-                        in = big ? (cup >= 0.0f && cpv >= 0.0f) : !(cvp >= 0.0f && cpu >= 0.0f);
-                    }
-                    if (in && run < 0) run = x;
-                    else if (!in && run >= 0) { cv_rect(run, y, x - run, 1, blank); run = -1; }
-                }
-            }
-        }
         float aa = pr - 0.25f, c = sine_c(aa + 0.25f), sn = sine_c(aa);
         float ro = vring_edge(g, g->ro, aa, 1), ri = vring_edge(g, g->ri, aa, 0);
         aa_line(g->cx + ri * c, g->cy + ri * sn, g->cx + ro * c, g->cy + ro * sn, 2.0f, C_WHITE, top, top + (h < vh - top ? h : vh - top));
@@ -1584,6 +1632,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bars")) *got = set.cur.bars;
     else if (!strcmp(what, "mood")) *got = set.cur.mood;
     else if (!strcmp(what, "drift")) *got = set.cur.drift;
+    else if (!strcmp(what, "frames")) *got = (int)rings_drawn;
     else if (!strcmp(what, "move")) *got = set.cur.move;
     else if (!strcmp(what, "age")) *got = set.cur.age;
     else if (!strcmp(what, "drone")) *got = set.cur.drone;

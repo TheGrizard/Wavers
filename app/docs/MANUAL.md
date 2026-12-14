@@ -436,9 +436,9 @@ The parts of AGE:
 (Where the siblings have MOOD, ACTIVITY, EVOLVE, DRIFT; MIDI CC 20 to 23 the same order.)
 
 - **SPEED**: 12 o'clock is x1; to the right up to x2; to the left down through x1/2 and x1/4 to a stop at about a
-  quarter of the way, then on **into reverse**, -x2 at the far left. On its own clock it sweeps smoothly; following or
-  leading a MIDI clock it steps through the clock-friendly speeds (x2, x1, x1/2, x1/4 and reversed). The SPEED page,
-  below, makes it move in semitones or octaves instead.
+  quarter of the way, then on **into reverse**, -x2 at the far left. It sweeps smoothly, on its own clock or with a
+  MIDI clock (the tape stays in time at any speed). The SPEED page, below, makes it move in semitones, or in octaves:
+  the clock-friendly speeds x2, x1, x1/2, x1/4 and reversed.
 - **MOVEMENT**: a slow pitch wander (wow), a fast wobble (flutter) and a chorus. It wobbles the pitch, never the
   timing: the loops stay on the beat.
 - **AGE**: hiss, dropouts, the top rolling off, a little crosstalk between the tracks, tape compression and
@@ -536,7 +536,7 @@ KICK or DRONE.
 
 | Press | What's new | What's kept |
 |---|---|---|
-| **REC** | the kind of tape, and with it: the sounds, the phrases, how each track plays, the chords (how often they change and how they're voiced), the swing, the glides, the key (any other) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (65 to 112 BPM, as the kind likes) | the levels, the mutes, the macros, the tempo while playing |
+| **REC** | the kind of tape, and with it: the sounds, the phrases, how each track plays, the chords (how often they change and how they're voiced), the swing, the glides, the key (any other) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (65 to 112 BPM, as the kind likes) | the levels, the mutes, the tempo while playing |
 | **REC held** (about a second) | the phrases, how each track plays, the chords, the swing, the glides, the sends (in the same kind of tape) | the four sounds, the kind, the key, the loop and everything else |
 | **SEL held + REC** | the chosen track: a new sound, a new phrase and way of playing | the other three, playing on |
 | **EDIT held + REC** | the chosen track's EDIT pages: its SOUND, TONE, WEIGHT, ENTROPY, ATTACK, RELEASE, PLAYS and GLIDE (a kick stays a kick, a drone a drone) | its notes, and the other three, playing on |
@@ -565,8 +565,11 @@ While it plays (or follows a clock) REC keeps the tempo, so it leans towards the
 moves to any other key (before v0.14 a fifth away, so one tape after another shared most of its notes); following a
 clock, REC keeps the key. A patch saved before v0.14 has no kind, and plays exactly as it did.
 
-**A print plays on at the pitch it was printed at**, so REC (and REC held) sets **SPEED** and every track's speed back
-to **x1**; SEL + REC and EDIT + REC set only the chosen track's back. DRIFT stays where you left it.
+**A new tape starts clean.** REC (and REC held) sets every macro back to its start: **SPEED** x1 (so the print plays on
+at the pitch it was printed at), **MOVEMENT** 30, **AGE** 20, **DRIFT** 0, and every track's speed back to x1. SEL + REC
+and EDIT + REC set only the chosen track's speed back and leave the macros alone. Your HOME levels stay where you set
+them; underneath them each print is balanced afresh (the pink-noise balance), so at equal levels the four tracks come
+out matched.
 
 **HOME held + OCT-** goes back to the patch REC replaced (printing it again), **OCT+** forward again, through the last
 twelve.

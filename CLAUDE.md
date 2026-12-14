@@ -299,5 +299,18 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   every so often, worst with REVERSE; now masked.
 - Releases: v0.12 and v0.13 were given as links but never published (GitHub's latest is v0.11); v0.14 carries them all.
   v0.14's device build: free 278,076 B, the tape 269,884 B (host `tape_ram` 269,800, render KB 263).
+- v0.15 (the owner's: "jerky when MOVEMENT and AGE are up", "when printing ... the screen really glitches out and lags";
+  device load ~43%): the screen measured with callgrind on the host (app_frame's instructions a simulated second, /tmp
+  script toggling app_frame): default 210 M, MOVEMENT/AGE 100 377 M, and printing 412 M; ghost_row half of it (a root,
+  a division and two sines per pixel across each ghost's whole band). Now: a ghost's inside (within r (1 - wa) - hs,
+  outside rin) blended as one run (`cv_blend_run`); the wavering edge worked out every 8 px and drawn straight between
+  (`EdgeWalk`, `ew_at`) in ghost_row and aa_disc_row; e - d as (e^2 - d^2) / 2e (no root a pixel). 154 / ~265 M.
+  Pictures checked against v0.14's (mean difference 0.09 of 255). The tape not yet written while printing was a
+  hard-edged, unwavering disc painted over the rings after them (the "glitch"): now each ring's own pixels take its dark
+  shade between 12 o'clock and the record head (`VRing.prt/pux/puy/blank`, `WEDGE` in aa_disc_row), wavering and soft
+  with it. Test hook `frames` (rings_drawn). FREE no longer forced to octaves by a clock (`eng.quant` 0: the owner's
+  "FREE seems to be octaves"; v0.1-v0.14 quantised FREE whenever CLOCK was IN or OUT; OCTAVES does that now). REC (and
+  REC held) sets MOVEMENT 30, AGE 20, DRIFT 0 as well as SPEED (the owner's "all the macros reset with a rec");
+  SEL/EDIT + REC leave them. tests/keep.txt.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
