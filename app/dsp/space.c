@@ -25,11 +25,28 @@ void space_init(Space *s)
         s->aa_c[3] = -2.0f * cs / a0; s->aa_c[4] = (1.0f - al) / a0;
     }
     {   /* (v0.13) SHIMMER's input, a Butterworth low-pass at 4.5 kHz: an octave up it stays under the full rate's 11 kHz */
-        float w = 6.2831853f * 4500.0f / HR_RATE, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
+        float w = 6.2831853f * 4000.0f / HR_RATE, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
         s->sh_c[0] = (1.0f - cs) * 0.5f / a0; s->sh_c[1] = (1.0f - cs) / a0; s->sh_c[2] = s->sh_c[0];
         s->sh_c[3] = -2.0f * cs / a0; s->sh_c[4] = (1.0f - al) / a0;
     }
+    s->sz_g = 1.0f;
+    space_cuts(s, 140.0f, 4500.0f, 110.0f);
     space_set(s, 3.0f, 0.5f);
+}
+
+/* (v0.13) the cuts: one-pole low cuts on the reverb's send and the echo's repeats; the reverb's high cut a 4-pole
+ * Butterworth on its return at the full rate, which also takes out the half rate's images (the one-pole there let them
+ * through: 12 dB of junk over 6 kHz, the owner's "top end aliasing") */
+void space_cuts(Space *s, float rv_hp_hz, float rv_lp_hz, float ec_hp_hz)
+{
+    s->rv_hpk = 1.0f - fm_expf(-6.2831853f * rv_hp_hz / HR_RATE);
+    s->ec_hpk = 1.0f - fm_expf(-6.2831853f * ec_hp_hz / HR_RATE);
+    rv_lp_hz = fm_minf(fm_maxf(rv_lp_hz, 300.0f), 5000.0f);
+    if (fm_fabsf(rv_lp_hz - s->lp_hz) < 1.0f) return;
+    s->lp_hz = rv_lp_hz;
+    float w = 6.2831853f * rv_lp_hz / HR_RATE, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
+    s->lp_c[0] = (1.0f - cs) * 0.5f / a0; s->lp_c[1] = (1.0f - cs) / a0; s->lp_c[2] = s->lp_c[0];
+    s->lp_c[3] = -2.0f * cs / a0; s->lp_c[4] = (1.0f - al) / a0;
 }
 
 void space_types(Space *s, int rv_type, int ec_type)
@@ -45,6 +62,8 @@ void space_set(Space *s, float rt60, float damp)
 {
     if (fm_fabsf(rt60 - s->rt60_now) < 0.02f && fm_fabsf(damp - s->rv_damp) < 0.005f) return;
     s->rt60_now = rt60; s->rv_damp = damp;
+    s->sz_g = fm_powf(2.0f / fm_maxf(rt60, 0.2f), 0.5f);   /* (v0.13, the owner's "SIZE just makes it louder": the return
+                                                    kept level as the tail lengthens; 2 s the reference) */
     for (int i = 0; i < SP_LINES; i++) s->rv_g[i] = fm_exp2f(-9.9658f * (float)SP_RV_LEN[i] / (rt60 * HR_RATE * 0.5f));   /* (-60 dB in rt60) */
 }
 
@@ -61,8 +80,8 @@ static inline float sp_soft(float x) { return x * (27.0f + x * x) / (27.0f + 9.0
 void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb, float *ol, float *or_)
 {
     /* ---- the reverb: its send's lows taken out first (no mud: the bass and the kick stay dry underneath) */
-    s->hp[0] += 0.04f * (rl - s->hp[0]); rl -= s->hp[0];
-    s->hp[1] += 0.04f * (rr - s->hp[1]); rr -= s->hp[1];
+    s->hp[0] += s->rv_hpk * (rl - s->hp[0]); rl -= s->hp[0];   /* (LOW CUT: 140 Hz at 12 o'clock, as before) */
+    s->hp[1] += s->rv_hpk * (rr - s->hp[1]); rr -= s->hp[1];
     /* the reverb runs at half the rate (half the work, half the memory: its tail is dark anyway): each pair of samples
      * averaged in, its output eased between the two it made last */
     s->rv_in[0] += sp_bq(s->aa_c, s->aa_z[0], rl); s->rv_in[1] += sp_bq(s->aa_c, s->aa_z[1], rr);
@@ -110,6 +129,9 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     s->rv_out[0] = o[0] - o[2] + o[4] - o[6]; s->rv_out[1] = o[1] - o[3] + o[5] - o[7];
     wl = s->rv_out[0]; wr = s->rv_out[1];
     }
+    /* (v0.13) the return's HIGH CUT: two Butterworth stages at the full rate (the half rate's images out) */
+    wl = sp_bq(s->lp_c, s->lp_z[0][1], sp_bq(s->lp_c, s->lp_z[0][0], wl));
+    wr = sp_bq(s->lp_c, s->lp_z[1][1], sp_bq(s->lp_c, s->lp_z[1][0], wr));
     if (s->rv_type == RV_SHIMMER) {
         /* SHIMMER (v0.13, the owner's "really cheap"; After Images' shifter made over): the reverb's output an octave up
          * (and a little an octave down), now at the full rate so the octave up rings clear to 9 kHz (at the reverb's half
@@ -117,7 +139,7 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
          * windows (two over 46 ms fluttered); the left and right a sixth of a window apart, wide; heard on top of the
          * reverb, and fed back into it, low-passed, so the tail climbs */
         const float W = 1800.0f;
-        s->sh[s->sh_pos] = sp_to16(sp_bq(s->sh_c, s->sh_z, 0.5f * (wl + wr)));
+        s->sh[s->sh_pos] = sp_to16(sp_bq(s->sh_c, s->sh_z2, sp_bq(s->sh_c, s->sh_z, 0.5f * (wl + wr))));   /* (v0.13: 4 poles at 4 kHz: the octave up under 8 kHz, nothing folding back) */
         float up[2] = { 0, 0 }, dn = 0.0f;
         s->sh_ph[0] -= 1.0f / W; if (s->sh_ph[0] < 0.0f) s->sh_ph[0] += 1.0f;
         s->sh_ph[1] += 0.5f / W; if (s->sh_ph[1] >= 1.0f) s->sh_ph[1] -= 1.0f;
@@ -171,7 +193,7 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
         back = et == EC_PINGPONG ? er : el;
     }
 #undef EC_TAP
-    s->ec_hp += 0.03f * (back - s->ec_hp); back -= s->ec_hp;        /* (~110 Hz out of the repeats) */
+    s->ec_hp += s->ec_hpk * (back - s->ec_hp); back -= s->ec_hp;    /* (the echo's LOW CUT: ~110 Hz at 12 o'clock, as before) */
     s->ec_lp += s->ec_lpk * (back - s->ec_lp); back = s->ec_lp;     /* (each repeat darker: DUB's the darkest) */
     float w = sp_soft((sp_bq(s->aa_c, s->aa_z[2], ein) + fb * back) * s->ec_drive) / s->ec_drive;
     s->ec_acc += w;
@@ -181,6 +203,7 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     }
     s->ec_half ^= 1;
     s->ret_now += (s->ret - s->ret_now) * 0.0005f; s->wl = wl; s->wr = wr;
-    s->o_lp[0] += s->o_k * (wl - s->o_lp[0]); s->o_lp[1] += s->o_k * (wr - s->o_lp[1]);   /* (~4.5 kHz: the half rate's images out) */
+    if (s->rv_type == RV_DARK) { s->o_lp[0] += s->o_k * (wl - s->o_lp[0]); s->o_lp[1] += s->o_k * (wr - s->o_lp[1]); }   /* (DARK: darker still) */
+    else { s->o_lp[0] = wl; s->o_lp[1] = wr; }
     *ol = s->ret_now * s->o_lp[0] + el; *or_ = s->ret_now * s->o_lp[1] + er;
 }

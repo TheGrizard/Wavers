@@ -266,5 +266,16 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   1 + 1.8 x the furthest push (`ec_push`, glided `ec_now_push`). FEEDBACK (`EXT_ECFB` 48, + 1; 12 o'clock the type's
   `FB[]`, left to 0, right to 0.92) on a new FX page REPEATS (`PG_REPEATS` 17, after SPACE by `page_rank`); dealt
   35-70 by `patch_roll_fx`.
+  Then (the owner's, still v0.13): the reverb and the echo's settings apart (FX: REVERB SENDS `PG_RVSEND`, REVERB
+  `PG_SPACE` TYPE/SIZE/LOW CUT/HIGH CUT, ECHO SENDS `PG_ECSEND`, ECHO `PG_REPEATS` TYPE/TIME/FEEDBACK/LOW CUT; `page_rank`
+  200-203; the enum's numbers kept); `K_HZ` (`cut_hz`: 12 o'clock as before, reverb low 30 Hz-140-1.2 kHz, high 400 Hz-
+  4.5-5 kHz, echo low 30 Hz-110-1.5 kHz; `EXT_RVHP` 49, `EXT_RVLP` 50, `EXT_ECHP` 51; `space_cuts`). The reverb's
+  return: a 4-pole Butterworth (`lp_c`, at the HIGH CUT) at the full rate in place of the one-pole: the half rate's
+  images were -23 dB of the return (the owner's "top end aliasing"), now -57; SHIMMER's input 4 poles at 4 kHz. SIZE
+  kept level (`sz_g` = sqrt(2 s / rt60), in tape_mix's `ret` under the full-wet make-up): was +12-14 dB from 0 to 100,
+  now within 2 (ROOM 6). The echo twice as loud (`ec_amt` 0.7; its full-wet make-up 1 + 0.6 push). GLUE's dirt (the
+  owner's "more dirt at the top end like overdriven tape"): per track, its sound pre-emphasised (+9 dB over ~2.5 kHz),
+  driven by its own level (`gd_env`, quick up, slow down) into a biased rational tanh, two one-pole high-passes and a
+  ~6 kHz softening (`gd_*`), added at 0.75 glue x level: 3-8 kHz +4.5 dB at AGE 70, +10 dB GLUE full.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

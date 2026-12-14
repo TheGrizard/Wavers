@@ -99,6 +99,8 @@ int spd_npos(int mode);                          /* (v0.13) how many places SPEE
 float spd_pos_speed(int mode, int pos);          /* a place's speed */
 int spd_pos_of(int mode, float s);               /* the place nearest a speed */
 int mood_of_speed(float s);                      /* the knob's FREE value nearest a speed */
-float patch_speed(const Patch *p, int quant);    /* the SPEED macro's speed, every mode */   /* mode: 0 free (clock-friendly steps when a clock's followed or led), 1 semitones, 2 octaves */
+float patch_speed(const Patch *p, int quant);
+float cut_hz(int which, float u);                /* (v0.13) a cut's frequency from its knob (0..1, 12 o'clock as before): 0 the reverb's
+                                                    low, 1 its high, 2 the echo's low */    /* the SPEED macro's speed, every mode */   /* mode: 0 free (clock-friendly steps when a clock's followed or led), 1 semitones, 2 octaves */
 extern void (*wv_print_hook)(int t, float *buf, int n, int32_t at, int32_t loop_end);   /* (tools/render's torture test: sines in place of the synth) */
 #endif

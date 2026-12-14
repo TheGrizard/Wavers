@@ -40,6 +40,14 @@ float mood_speed(int mood, int quant, int mode)
 /* (v0.13, the owner's: "I thought it would just be transposing by a note": on NOTES every click a semitone, on OCTAVES
  * an octave. The knob's FREE curve (0..100) is coarse below x1: a click there was over a semitone, so -12 and -24 had no
  * place. The place is kept in the patch; a patch saved before keeps the speed its mood gave) */
+float cut_hz(int which, float u)
+{
+    float h = (u - 0.5f) * 2.0f;
+    if (which == 1) return h >= 0.0f ? 4500.0f + 500.0f * h : 4500.0f * fm_powf(400.0f / 4500.0f, -h);
+    float mid = which == 0 ? 140.0f : 110.0f, hi = which == 0 ? 1200.0f : 1500.0f;
+    return h >= 0.0f ? mid * fm_powf(hi / mid, h) : mid * fm_powf(30.0f / mid, -h);
+}
+
 int spd_npos(int mode) { return mode == 1 ? 74 : mode == 2 ? 8 : 0; }
 float spd_pos_speed(int mode, int pos)
 {
@@ -356,8 +364,9 @@ void engine_block_begin(Engine *e, int n)
         static const float RT_A[4] = { 0.3f, 0.8f, 1.5f, 1.2f }, RT_B[4] = { 1.6f, 9.0f, 9.0f, 10.0f };
         float damp = rt == RV_ROOM ? 0.3f : rt == RV_SHIMMER ? 0.25f : rt == RV_DARK ? 0.85f : 0.35f + 0.35f * sz;
         space_set(&T->sp, RT_A[rt] + RT_B[rt] * sz * sz, damp);
+        space_cuts(&T->sp, cut_hz(0, u(patch_char(p, EXT_RVHP, 50))), cut_hz(1, u(patch_char(p, EXT_RVLP, 50))), cut_hz(2, u(patch_char(p, EXT_ECHP, 50))));
         static const float FB[4] = { 0.42f, 0.5f, 0.72f, 0.35f };
-        T->rv_amt = RV_W * 0.8f; T->ec_amt = 0.35f;
+        T->rv_amt = RV_W * 0.8f; T->ec_amt = 0.7f;   /* (v0.13, the owner's "the delay is very subtle": twice as loud, +6 dB) */
         {   /* (v0.13, the owner's "no feedback on the delay?") FEEDBACK: 12 o'clock the type's own, as before; left to none,
              * right to 0.92 (DUB rings on and on, its saturation holding it) */
             float fk = u(patch_char(p, EXT_ECFB, 50));

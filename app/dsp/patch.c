@@ -199,6 +199,9 @@ void patch_roll_fx(Patch *p, uint32_t seed)
     patch_char_set(p, EXT_ECTYPE, rng_int(&g, 4));
     patch_char_set(p, EXT_ETIME, 1 + rng_int(&g, NUM_ETIMES - 1));
     patch_char_set(p, EXT_ECFB, 35 + rng_int(&g, 36));   /* (v0.13: FEEDBACK round 12 o'clock) */
+    patch_char_set(p, EXT_RVHP, 35 + rng_int(&g, 26));   /* (v0.13: the cuts round 12 o'clock, the reverb's top a little darker or open) */
+    patch_char_set(p, EXT_RVLP, 35 + rng_int(&g, 36));
+    patch_char_set(p, EXT_ECHP, 35 + rng_int(&g, 31));
 }
 
 /* (v0.13, the owner's: "can the motion pages both roll with the rec?") MOVEMENT's and AGE's characters dealt, each

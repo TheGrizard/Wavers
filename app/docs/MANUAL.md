@@ -72,7 +72,7 @@ The pages, one button each, pressed again for the next:
 | EDIT | TRACK, TRACK 2, TRACK 3 |
 | SEQ | LENGTHS |
 | ENV | PANS |
-| FX | REVERB, ECHO, SPACE, REPEATS |
+| FX | REVERB SENDS, REVERB, ECHO SENDS, ECHO |
 | LFO | MOTION, WEAR |
 | GLO | MACROS, SCALE, SPEED |
 | ARP | MIDI, USB AUDIO, BLUETOOTH |
@@ -333,47 +333,50 @@ and in the middle (section 20).
 
 ## 10. FX: the reverb and the echo
 
-### REVERB (FX)
+FX goes through four pages: the reverb's sends, the reverb itself, the echo's sends, the echo itself.
 
-![REVERB sends](img/fx_reverb.png)
+### REVERB SENDS (FX)
+
+![REVERB SENDS](img/fx_reverb.png)
 
 Each track's **send** into the reverb, K1 to K4 kick, bass, pad, melody, 0 to 100. Up to halfway the reverb is added
 under the track. **Past halfway the track's own dry sound fades away**, so fully right that track is **all reverb**
 (kept about as loud as it was). REC deals the sends: the pad and the melody in the room, the kick a little, the bass
 dry so the low end stays clean; never past halfway: going all wet is yours to do.
 
-### ECHO (FX again)
+### REVERB (FX again)
 
-![ECHO sends](img/fx_echo.png)
+![REVERB](img/fx_reverb_set.png)
+
+| Knob | Setting | Choices |
+|---|---|---|
+| K1 | **TYPE** | **ROOM**: small and close. **HALL**: long and smooth. **SHIMMER**: a hall with a bright octave up ringing over its tail (and a little an octave down), wide across the stereo, fed back in so it climbs as it rings. **DARK**: a muffled old plate, the top rolled right off |
+| K2 | **SIZE**: how long it rings | short to a long wash; it stays about as loud, only longer |
+| K3 | **LOW CUT**: the lows kept out of the reverb | 30 Hz to 1.2 kHz (12 o'clock 140 Hz, as before) |
+| K4 | **HIGH CUT**: how bright its tail is | 400 Hz to 5 kHz (12 o'clock 4.5 kHz, as before) |
+
+### ECHO SENDS (FX three times)
+
+![ECHO SENDS](img/fx_echo.png)
 
 Each track's send into the tape echo, 0 to 100. As with the reverb, up to halfway the echo is added under the track;
 **past halfway the track's own dry sound fades away**, so fully right that track is **all echo**, its repeats brought up
 to about where the dry was. REC often echoes the melody, sometimes the pad (never past halfway).
 
-### SPACE (FX three times)
+### ECHO (FX four times)
 
-![SPACE](img/space.png)
+![ECHO](img/fx_echo_set.png)
 
 | Knob | Setting | Choices |
 |---|---|---|
-| K1 | **REVERB**: its type | **ROOM**: small and close. **HALL**: long and smooth. **SHIMMER**: a hall with a bright octave up ringing over its tail (and a little an octave down), wide across the stereo, fed back in so it climbs as it rings. **DARK**: a muffled old plate, the top rolled right off |
-| K2 | **SIZE**: how long it rings | short to a long wash |
-| K3 | **ECHO**: its type | **TAPE**: repeats getting darker and softer. **PING-PONG**: bouncing left and right. **DUB**: many repeats, darker each time, saturating like an old tape echo pushed hard, wobbling more. **REVERSE**: each repeat backwards |
-| K4 | **TIME**: the echo's time, in step with the tempo | 1/16, 1/8 T, 1/8, 1/4 T, 3/16, 1/4, 5/16, 3/8, 1/2 |
+| K1 | **TYPE** | **TAPE**: repeats getting darker and softer. **PING-PONG**: bouncing left and right. **DUB**: many repeats, darker each time, saturating like an old tape echo pushed hard, wobbling more. **REVERSE**: each repeat backwards |
+| K2 | **TIME**: in step with the tempo | 1/16, 1/8 T, 1/8, 1/4 T, 3/16, 1/4, 5/16, 3/8, 1/2 |
+| K3 | **FEEDBACK**: how many times it repeats | 12 o'clock each type's own; fully left a single repeat; fully right the repeats ring on and on (DUB nearly for ever, its saturation holding it) |
+| K4 | **LOW CUT**: the lows taken out of the repeats | 30 Hz to 1.5 kHz (12 o'clock 110 Hz, as before) |
 
 Changing TIME bends the repeats' pitch on the way, as a tape echo does. At a slow tempo a time longer than the echo
-can hold plays at half. REC deals them with every new patch; **FX held + REC** deals new types, a new size and time,
-and new sends on their own.
-
-### REPEATS (FX four times)
-
-![REPEATS](img/repeats.png)
-
-| Knob | Setting |
-|---|---|
-| K1 | **FEEDBACK**: how many times the echo repeats. 12 o'clock is each echo type's own (as before); fully left a single repeat, fully right the repeats ring on and on (DUB nearly for ever, its saturation holding it) |
-
-REC deals FEEDBACK round 12 o'clock with the echo; FX held + REC too.
+can hold plays at half. REC deals all of these with every new patch (the cuts and FEEDBACK round 12 o'clock);
+**FX held + REC** deals new types, size, time, cuts, feedback and sends on their own.
 
 Notes you play on the keys go into the reverb and the echo by their track's sends too.
 
@@ -411,7 +414,7 @@ The parts of AGE:
 | K1 | **BLEED**: crosstalk between the tracks, and the ghost of the old recording under a new print (on the screen, the rings' print-through ghosts) |
 | K2 | **DULL**: how much the top end rolls off (towards the top of AGE a long way: an old, muffled tape) |
 | K3 | **NOISE**: hiss and dropouts (far more towards the top of AGE) |
-| K4 | **GLUE**: tape compression and saturation holding the tracks together |
+| K4 | **GLUE**: tape compression and saturation holding the tracks together, and, as AGE rises, the gritty top of tape driven hard (each track saturating by its own level, so quiet parts get dirty too) |
 
 ## 12. GLO: the macros, the scale and the speed
 

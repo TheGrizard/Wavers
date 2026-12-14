@@ -27,13 +27,17 @@ typedef struct {
     /* (v0.8, the owner's) the reverb's type and the echo's: ROOM, HALL, SHIMMER, DARK; TAPE, PING-PONG, DUB, REVERSE */
     int rv_type, ec_type; float ec_lpk, ec_wow, ec_drive, ec_rph, o_k;
     int16_t sh[SP_SHIM]; int sh_pos; float sh_ph[2], sh_env, sh_fb;   /* SHIMMER's octaves (After Images' shifter) */
-    float sh_c[5], sh_z[2], sh_hp[2], sh_fz[2][2], sh_acc[2];   /* (v0.13) its input low-passed, its lows out; what goes back in */
+    float sh_c[5], sh_z[2], sh_hp[2], sh_fz[2][2], sh_acc[2];
+    /* (v0.13, the owner's: the reverb's LOW CUT and HIGH CUT, the echo's LOW CUT; the return's images out; SIZE not
+     * louder) */
+    float rv_hpk, ec_hpk, lp_hz, lp_c[5], lp_z[2][2][2], sh_z2[2], sz_g;   /* (v0.13) its input low-passed, its lows out; what goes back in */
 } Space;
 
 void space_init(Space *s);
 /* rt60 seconds, damp 0..1 (darker); echo_d: the echo's time in HR samples (glided to it), fb 0..0.9 */
 void space_set(Space *s, float rt60, float damp);
 void space_types(Space *s, int rv_type, int ec_type);   /* the reverb's and the echo's types (their characters) */
+void space_cuts(Space *s, float rv_hp_hz, float rv_lp_hz, float ec_hp_hz);   /* (v0.13) the reverb's low and high cuts, the echo's low cut */
 /* one sample: the reverb's send (stereo) and the echo's (mono) in, their returns out */
 void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb, float *ol, float *or_);
 #endif

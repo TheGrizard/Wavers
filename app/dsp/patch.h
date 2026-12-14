@@ -66,6 +66,9 @@ typedef struct {
 #define EXT_ECTYPE 46                    /* the echo's: TAPE (the default), PING-PONG, DUB, REVERSE */
 extern const char *const RVT_NAME[4], *const ECT_NAME[4];
 #define EXT_SPDQ 44                      /* SPEED's steps (v0.6): 0 FREE (v0.5's), 1 NOTES (semitones), 2 OCTAVES */
+#define EXT_RVHP 49                      /* (v0.13) the reverb's LOW CUT, + 1 (0: 50, 140 Hz as before) */
+#define EXT_RVLP 50                      /* (v0.13) the reverb's HIGH CUT, + 1 (0: 50, 4.5 kHz as before) */
+#define EXT_ECHP 51                      /* (v0.13) the echo's LOW CUT, + 1 (0: 50, 110 Hz as before) */
 #define EXT_ECFB 48                      /* (v0.13) the echo's FEEDBACK, + 1 (0: 50, the type's own, as before) */
 #define EXT_SPDPOS 47                    /* (v0.13) SPEED's place on NOTES or OCTAVES, + 1 (0: worked out from mood, as v0.6-v0.12):
                                             NOTES 0..73, -x2 reversed through -x1/4 reversed, then x1/4 up to x2, a semitone each;

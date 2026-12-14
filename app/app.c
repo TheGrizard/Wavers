@@ -308,9 +308,9 @@ static const char *trk_name(int t) { return t == TR_KICK && set.cur.drone ? "DRO
 
 /* ------------------------------------------------------------------ the pages */
 enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, PG_RVSEND, PG_ECSEND, PG_TUNE, PG_PANS, PG_REPEATS, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
-static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "SPACE", "REVERB", "ECHO", "SPEED", "PANS", "REPEATS" };
+static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "REVERB", "REVERB SENDS", "ECHO SENDS", "SPEED", "PANS", "ECHO" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO, B_ENV, B_FX };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
-enum { K_NONE, K_PCT, K_RVT, K_ECT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
+enum { K_NONE, K_PCT, K_HZ, K_RVT, K_ECT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
        K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
@@ -332,7 +332,7 @@ static const Knob PAGES[NPAGES][4] = {
     /* TRACK 3 (EDIT a third time; the owner's legato): the melody's or the bass's notes sliding into each other */
     { { "GLIDE", K_GLIDE, 1, PO(ext) + EXT_GLIDE }, { "", K_NONE, 1, 0 }, { "", K_NONE, 1, 0 }, { "", K_NONE, 1, 0 } },
     /* SPACE (FX a third time; the owner's reverb and delay): the returns, the reverb's size, the echo's time */
-    { { "REVERB", K_RVT, 0, PO(ext) + EXT_RVTYPE }, { "SIZE", K_CHAR, 0, PO(ext) + EXT_SIZE }, { "ECHO", K_ECT, 0, PO(ext) + EXT_ECTYPE }, { "TIME", K_ETIME, 0, PO(ext) + EXT_ETIME } },   /* (v0.8: the types, not levels: the sends set how much) */
+    { { "TYPE", K_RVT, 0, PO(ext) + EXT_RVTYPE }, { "SIZE", K_CHAR, 0, PO(ext) + EXT_SIZE }, { "LOW CUT", K_HZ, 0, PO(ext) + EXT_RVHP }, { "HIGH CUT", K_HZ, 0, PO(ext) + EXT_RVLP } },   /* (v0.13: the reverb's alone; was SPACE, with the echo's) */
     /* (v0.5, the owner's: FX the sends, a page each, then SPACE's settings) each track's share into the reverb, the echo */
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_RVS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_RVS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_RVS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_RVS } },
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_ECS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_ECS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_ECS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_ECS } },
@@ -341,7 +341,7 @@ static const Knob PAGES[NPAGES][4] = {
     /* PANS (ENV; v0.7, the owner's: "an all up panner"): every track's place, kick, bass, pad, melody */
     { { "KICK", K_PAN, 3, PO(pan) }, { "BASS", K_PAN, 3, PO(pan) }, { "PAD", K_PAN, 3, PO(pan) }, { "MELODY", K_PAN, 3, PO(pan) } },
     /* REPEATS (FX a fourth time, v0.13, the owner's "no feedback on the delay?") */
-    { { "FEEDBACK", K_CHAR, 0, PO(ext) + EXT_ECFB }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } }
+    { { "TYPE", K_ECT, 0, PO(ext) + EXT_ECTYPE }, { "TIME", K_ETIME, 0, PO(ext) + EXT_ETIME }, { "FEEDBACK", K_CHAR, 0, PO(ext) + EXT_ECFB }, { "LOW CUT", K_HZ, 0, PO(ext) + EXT_ECHP } }
 };
 /* the default of an FX value kept by patch_char (0 stored: this) */
 static int ext_def(int idx)
@@ -351,7 +351,9 @@ static int ext_def(int idx)
     return idx == EXT_REVERB ? 35 : idx == EXT_SIZE ? 55 : idx == EXT_ECHO ? 30 : idx == EXT_ETIME ? 2 : 50;
 }
 /* a page's place among its button's (the owner's: SPACE first on FX; the rest in the enum's order, which the tests use) */
-static int page_rank(int pg) { return pg == PG_RVSEND ? 2 * PG_SPACE - 2 : pg == PG_ECSEND ? 2 * PG_SPACE - 1 : pg == PG_REPEATS ? 2 * PG_SPACE + 1 : 2 * pg; }   /* (v0.13: REPEATS after SPACE) */   /* (FX: the reverb's sends, the echo's, then SPACE) */
+/* (v0.13, the owner's: the reverb's and the echo's settings apart: FX the reverb's sends, its settings, the echo's sends,
+ * its settings) */
+static int page_rank(int pg) { return pg == PG_RVSEND ? 200 : pg == PG_SPACE ? 201 : pg == PG_ECSEND ? 202 : pg == PG_REPEATS ? 203 : 2 * pg; }
 static int page_has_trk(int pg) { return pg == PG_TRACK || pg == PG_TRACK2 || pg == PG_TRACK3; }
 
 #define C_TXT RGB(232, 232, 232)
@@ -477,6 +479,12 @@ static void knob_text(int pg, int k, char *s)
     case K_SPEED: text_cat(s, SPEED_NAME[v % NUM_SPEEDS]); break;
     case K_STYLE: text_cat(s, style_name(ui.sel, set.cur.drone, v)); break;
     case K_CHAR: int_text(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext)), s); break;
+    case K_HZ: {                                 /* (v0.13: a cut, in Hz or kHz) */
+        int idx = (int)(knob_ptr(pg, k) - set.cur.ext);
+        float hz = cut_hz(idx == EXT_RVHP ? 0 : idx == EXT_RVLP ? 1 : 2, (float)(v ? v - 1 : 50) * 0.01f); char t[8];
+        if (hz >= 1000.0f) { int d = (int)(hz / 100.0f + 0.5f); int_text(d / 10, t); text_cat(s, t); text_cat(s, "."); t[0] = (char)('0' + d % 10); t[1] = 0; text_cat(s, t); text_cat(s, " KHZ"); }
+        else { int_text((int)(hz + 0.5f), t); text_cat(s, t); text_cat(s, " HZ"); }
+        break; }
     case K_ETIME: text_cat(s, ECHO_NAME[(v ? v - 1 : 2) % NUM_ETIMES]); break;
     case K_RVT: text_cat(s, RVT_NAME[(v ? v - 1 : RV_HALL) & 3]); break;
     case K_ECT: text_cat(s, ECT_NAME[(v ? v - 1 : EC_TAPE) & 3]); break;
@@ -524,6 +532,7 @@ static float knob_frac(int pg, int k)
     case K_STYLE: { int n = style_n(ui.sel, set.cur.drone); return (float)(v % n) / (float)(n - 1); }
     case K_SPDQ: return (float)(v % 3) * 0.5f;
     case K_CHAR: return (float)(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext))) / 100.0f;
+    case K_HZ: return (float)(v ? v - 1 : 50) / 100.0f;
     case K_ETIME: { int ix = (v ? v - 1 : 2) % NUM_ETIMES, o = 0; for (int q = 0; q < NUM_ETIMES; q++) if (ETIME_ORDER[q] == ix) o = q; return (float)o / (float)(NUM_ETIMES - 1); }
     case K_RVT: return (float)((v ? v - 1 : RV_HALL) & 3) / 3.0f;
     case K_ECT: return (float)((v ? v - 1 : EC_TAPE) & 3) / 3.0f;
@@ -753,7 +762,7 @@ static void knob_turn(int k, int d)
         goto stored; }
     case K_SPEED: hi = NUM_SPEEDS - 1; step = 1; break;
     case K_STYLE: v %= style_n(ui.sel, set.cur.drone); hi = style_n(ui.sel, set.cur.drone) - 1; step = 1; wrap = 1; break;
-    case K_CHAR: v = v ? v - 1 : ext_def((int)(p - set.cur.ext)); step = 2; break;
+    case K_CHAR: case K_HZ: v = v ? v - 1 : ext_def((int)(p - set.cur.ext)); step = 2; break;
     case K_ETIME: {                              /* (stepped in length order; stored by the table's index) */
         int ix = (v ? v - 1 : 2) % NUM_ETIMES, o = 0; for (int q = 0; q < NUM_ETIMES; q++) if (ETIME_ORDER[q] == ix) o = q;
         o += d > 0 ? 1 : -1; o = o < 0 ? 0 : o >= NUM_ETIMES ? NUM_ETIMES - 1 : o;
@@ -781,7 +790,7 @@ static void knob_turn(int k, int d)
     if (wrap) v = ((v - lo) % (hi - lo + 1) + (hi - lo + 1)) % (hi - lo + 1) + lo;
     else v = v < lo ? lo : v > hi ? hi : v;
     if (kn->kind == K_REC) *p = (uint8_t)((*p & 2u) | (unsigned)v);
-    else if (kn->kind == K_CHAR || kn->kind == K_DDOES || kn->kind == K_RVT || kn->kind == K_ECT) *p = (uint8_t)(v + 1);   /* (stored + 1: zero is the default) */
+    else if (kn->kind == K_CHAR || kn->kind == K_HZ || kn->kind == K_DDOES || kn->kind == K_RVT || kn->kind == K_ECT) *p = (uint8_t)(v + 1);   /* (stored + 1: zero is the default) */
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
 stored:
@@ -1367,7 +1376,7 @@ static void draw_panel_rows(int y0)
     } else {
         static const char *const HINT[NPAGES] = { "", "SELECT CHOOSES THE TRACK", "SELECT CHOOSES THE TRACK", "EACH LOOP AT DRIFT 100, STEPS",
             "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "",
-            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB AND THE TAPE ECHO", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: FREE, IN SEMITONES OR OCTAVES", "EVERY TRACK'S PLACE, LEFT TO RIGHT", "THE ECHO'S REPEATS" };
+            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB: TYPE, SIZE, ITS CUTS", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: FREE, IN SEMITONES OR OCTAVES", "EVERY TRACK'S PLACE, LEFT TO RIGHT", "THE ECHO: TYPE, TIME, REPEATS, CUT" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dimc(C_SUB, 0.8f));
     }

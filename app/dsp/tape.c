@@ -559,6 +559,21 @@ void tape_mix(Tape *T, float *L, float *R, int n)
                 float k = u != 0.0f ? s / u * dr * dri : 1.0f;
                 k = k > 1.5f ? 1.5f : k;
                 yl *= k; yr *= k;
+                /* (v0.13, the owner's "more dirt at the top end like overdriven tape"): as a tape driven hard, the highs
+                 * saturate first (the record pre-emphasis): the track's sound with its top lifted ~9 dB, driven into an
+                 * uneven curve (even harmonics too), and the grit that makes heard over it, its harshest top softened */
+                float z = (yl + yr) * 0.7071f;
+                T->gd_hp[i] += 0.51f * (z - T->gd_hp[i]);
+                { float az = fm_fabsf(z); T->gd_env[i] += (az - T->gd_env[i]) * (az > T->gd_env[i] ? 0.03f : 0.0008f); }   /* (quick up: a note
+                                                    out of silence not driven as if it were quiet) */
+                float pre = z + 2.0f * (z - T->gd_hp[i]), D = 1.0f / fm_maxf(T->gd_env[i], 0.004f) * (0.6f + 1.2f * glue), v = pre * D;
+                float vb = v + 0.3f, sb = vb * (27.0f + vb * vb) / (27.0f + 9.0f * vb * vb);   /* (driven by the track's own level: as hard
+                                                    on a quiet pad as on a loud one; uneven: even harmonics too) */
+                float h1 = sb - T->gd_h1[i]; T->gd_h1[i] += 0.51f * h1;   /* (two one-pole high-passes ~2.5 kHz: the grit, */
+                float h2 = h1 - T->gd_h2[i]; T->gd_h2[i] += 0.51f * h2;   /*  not the body) */
+                T->gd_lp[i] += 0.6f * (h2 - T->gd_lp[i]);                 /* (its harshest top softened, ~6 kHz) */
+                float dg = fm_minf(glue, 1.6f) * 0.75f * T->gd_env[i] * T->gd_lp[i];
+                yl += dg * 0.7071f; yr += dg * 0.7071f;
             }
             sl += yl; sr += yr; dy[i] += ddy[i]; xl += yl * dy[i]; xr += yr * dy[i];
             rl += yl * srv[i]; rr += yr * srv[i]; ein += (yl + yr) * sec[i];
@@ -570,7 +585,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         {   /* the space: the sends (after the glue, before the bus squeeze) into the reverb and the echo, back in here so
              * MOVEMENT's chorus and the bass-mono below take them too */
             float ol, orr; rv0 += drv; ec0 += dec;
-            space_tick(&T->sp, (rl + T->key_rv[0][j]) * rv0, (rr + T->key_rv[1][j]) * rv0, (ein + T->key_ec[j]) * 0.5f * ec0 * (1.0f + 1.8f * T->ec_now_push), T->ec_d, T->ec_fb, &ol, &orr);
+            space_tick(&T->sp, (rl + T->key_rv[0][j]) * rv0, (rr + T->key_rv[1][j]) * rv0, (ein + T->key_ec[j]) * 0.5f * ec0 * (1.0f + 0.6f * T->ec_now_push), T->ec_d, T->ec_fb, &ol, &orr);
             e_dry += sl * sl + sr * sr; e_wet += T->sp.wl * T->sp.wl + T->sp.wr * T->sp.wr;
             sl = xl * cg0 + ol; sr = xr * cg0 + orr;   /* (a send past halfway: its track's dry fading out, all reverb at 100) */
         }
@@ -601,7 +616,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
         T->env_dry += (e_dry * inv_m - T->env_dry) * 0.01f; T->env_wet += (e_wet * inv_m - T->env_wet) * 0.01f;
         float match = T->env_wet > 1e-9f ? fm_sqrtf(T->env_dry / T->env_wet) : 1.1f;
         match = fm_minf(fm_maxf(match, 0.5f), 4.0f);
-        T->sp.ret = 1.1f + (match - 1.1f) * T->rv_push;
+        T->sp.ret = 1.1f * T->sp.sz_g + (match - 1.1f * T->sp.sz_g) * T->rv_push;   /* (v0.13: SIZE kept level, sz_g; full wet made up as before) */
     }
     for (int j = 0; j < m; j++) {
         int w = T->up_w = (T->up_w + 15) & 15;   /* (each input written twice, 16 apart: the last 16 in one run) */
