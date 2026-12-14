@@ -112,6 +112,7 @@ expect ext21 >0
 expect pstate 0
 tap REC
 wait 300
+expect ext52 >0
 expect ext45 >0
 expect ext46 >0
 expect ext43 >0

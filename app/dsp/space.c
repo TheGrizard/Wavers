@@ -147,7 +147,7 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
             for (int c = 0; c < 3; c++) {        /* (c 0, 1: the octave up, left and right; 2: the octave down) */
                 float ph = s->sh_ph[c < 2 ? 0 : 1] + 0.33333333f * (float)h + (c == 1 ? 0.16666667f : 0.0f); ph -= fm_floorf(ph);
                 float p = (float)s->sh_pos - (4.0f + ph * W); while (p < 0) p += (float)SP_SHIM;
-                int a = (int)p; float f = p - (float)a; int b = (a + 1) & (SP_SHIM - 1);
+                int a = (int)p; float f = p - (float)a; a &= SP_SHIM - 1; int b = (a + 1) & (SP_SHIM - 1);   /* (v0.14: p a hair under 0 wraps to SP_SHIM in float) */
                 float v = ((float)s->sh[a] + ((float)s->sh[b] - (float)s->sh[a]) * f) * (1.0f / 16384.0f) * (0.5f - 0.5f * sine_c(ph + 0.25f));
                 if (c < 2) up[c] += v; else dn += v;
             }
@@ -171,7 +171,9 @@ void space_tick(Space *s, float rl, float rr, float ein, float echo_d, float fb,
     int et = s->ec_type;
     float d = s->ec_d * 0.5f + s->ec_wow * sine_c(s->ec_ph);   /* (in half-rate samples, the tape's wow) */
     float wpos = (float)s->ec_w + (s->ec_half ? 0.5f : 0.0f), el, er, back;
-#define EC_TAP(dd, out) do { float p_ = wpos - (dd); if (p_ < 0) p_ += (float)SP_ECHO; int a_ = (int)p_; float f_ = p_ - (float)a_; \
+    /* (v0.14: a read a hair behind the line's start wrapped to exactly its length in float, one past its end: a sample
+     * of whatever lay beyond, an impulse into the echo every few minutes, heard with REVERSE most) */
+#define EC_TAP(dd, out) do { float p_ = wpos - (dd); if (p_ < 0) p_ += (float)SP_ECHO; int a_ = (int)p_; if (a_ >= SP_ECHO) { a_ = 0; p_ = 0; } float f_ = p_ - (float)a_; \
         int b_ = a_ + 1 >= SP_ECHO ? 0 : a_ + 1; out = ((float)s->ec[a_] + ((float)s->ec[b_] - (float)s->ec[a_]) * f_) * (1.0f / 16384.0f); } while (0)
     if (et == EC_REVERSE) {                      /* REVERSE: the line read backwards in windows of the echo's time, two heads
                                                   * crossfaded (Hann), the right a quarter window on: each repeat backwards */

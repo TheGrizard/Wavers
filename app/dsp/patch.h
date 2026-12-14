@@ -18,7 +18,7 @@ enum { SP_X2, SP_X1, SP_HALF, SP_QUARTER, SP_RQUARTER, SP_RHALF, SP_RX1, SP_RX2,
 extern const float SPEED_VAL[NUM_SPEEDS];
 extern const char *const SPEED_NAME[NUM_SPEEDS];
 
-#define NUM_SCALES 6
+#define NUM_SCALES 8
 typedef struct { const char *name; uint8_t n; int8_t st[7]; } Scale;
 extern const Scale SCALES[NUM_SCALES];
 
@@ -85,9 +85,22 @@ void patch_roll_lfo(Patch *p, uint32_t seed);   /* (v0.13) MOVEMENT's and AGE's 
 void patch_roll_edit(Patch *p, int t, uint32_t seed);   /* (v0.13) EDIT + REC: the chosen track's EDIT pages, its phrase kept */
 void patch_roll_pans(Patch *p, uint32_t seed);   /* (v0.13) ENV + REC: the pans */
 #define EXT_SALT 60                      /* [4] each track's phrase salt (SEL + REC) */
+/* (v0.14, the owner's "every loop sounds quite similar": REC deals a kind of tape first, and it steers the rest; each 0 in
+ * an older patch, and 0 means as before) */
+#define EXT_FEEL 52                      /* the kind of tape: 0 none (as v0.13), else FEEL_NAME[n - 1] */
+#define EXT_SWING 53                     /* the swing: the and of each beat late by n % of a step (the sixteenths between by half) */
+#define EXT_VOICE 54                     /* the pad's chords: 0 triads (as before), SUS2, SUS4, SEVENTHS, OPEN NINTHS, WIDE TENTHS */
+#define EXT_HARM 55                      /* how often the chords change: 0 a bar (as before), 1 every two bars, 2 every half bar */
+#define EXT_REG 56                       /* bit 0: the pad an octave up; bit 1: the bass an octave up */
+#define NUM_FEELS 8
+extern const char *const FEEL_NAME[NUM_FEELS];
+/* the PLAYS knob: a track's ways of playing; saved bytes 0-7 the old ones (wrapped by the old count), 8 on the new */
+int style_count(int t, int drone);       /* all of them, old and new */
+int style_of(int t, int drone, int raw); /* the byte to 0 .. style_count - 1 */
+int style_raw(int t, int drone, int idx);
 #define WV_NPAL 10
 extern const uint8_t WV_PALETTES[WV_NPAL][4][3];
-extern const char *const STYLE_NAME[4][6];
+extern const char *const STYLE_NAME[4][8];
 int style_n(int t, int drone);
 const char *style_name(int t, int drone, int s);
 #define PATCH_V1_SIZE ((int)sizeof(Patch))
@@ -95,7 +108,7 @@ const char *style_name(int t, int drone, int s);
 void patch_default(Patch *p);
 int patch_ok(const Patch *p);
 void patch_fix(Patch *p);                /* (v0.11) every field brought back into range, the rest kept */
-/* REC: a new patch (the tempo kept unless new_tempo; the key moved round the circle of fifths unless following a clock,
+/* REC: a new patch (the tempo kept unless new_tempo; the key moved to any other unless following a clock,
  * new_key 0); fit_s: the seconds of tape a track has (the loop dealt to fit at the tempo) */
 void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s);
 void patch_roll_sounds(Patch *p, uint32_t seed);
@@ -111,6 +124,7 @@ typedef struct { uint8_t step, len; int8_t note; uint8_t vel; } PhEv;
 typedef struct { PhEv ev[PH_MAX]; int n; } Phrase;
 typedef struct {
     int L0;                              /* the loop, steps */
+    float swing;                         /* (v0.14) the and of each beat late by this much of a step */
     Phrase ph[NTRK];
     Sound snd[NTRK];                     /* (track 1's when it's the drone) */
     uint8_t drone, kick; float kweight, ktone;

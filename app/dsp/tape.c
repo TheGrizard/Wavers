@@ -598,7 +598,7 @@ void tape_mix(Tape *T, float *L, float *R, int n)
             for (int c = 0; c < 2; c++) {
                 float dl = (10.0f + 3.0f * sine_c(T->ch_ph + 0.5f * (float)c)) * 0.001f * HR;
                 float pos = (float)T->ch_w - dl; if (pos < 0) pos += 512.0f;
-                int a = (int)pos; float f = pos - (float)a; int b = (a + 1) & 511;
+                int a = (int)pos; float f = pos - (float)a; a &= 511; int b = (a + 1) & 511;   /* (v0.14: pos a hair under 0 wraps to 512.0 in float: one past the end) */
                 wet[c] = T->ch_buf[c][a] + (T->ch_buf[c][b] - T->ch_buf[c][a]) * f;
             }
             T->ch_w = (T->ch_w + 1) & 511;

@@ -42,6 +42,10 @@ int main(int argc, char **argv)
     patch_default(&pat);
     float fit = (float)(envi("KB", 262) * 1024 / NTRK / TBB * TB) / (float)TAPE_SR;
     if (getenv("SEED")) patch_roll(&pat, (uint32_t)strtoul(getenv("SEED"), 0, 0), 1, 1, fit);
+    if (getenv("SEED") && getenv("REC")) {       /* REC=1: as the machine's REC deals (its SPACE and LFO pages too) */
+        uint32_t sd = (uint32_t)strtoul(getenv("SEED"), 0, 0);
+        patch_roll_fx(&pat, sd * 747796405u + 1u); patch_roll_lfo(&pat, sd * 2891336453u + 7u);
+    }
     if (getenv("DRONE")) pat.drone = (uint8_t)envi("DRONE", 0);
     if (getenv("BPM")) pat.tempo = (uint8_t)(envi("BPM", 80) - 40);
     pat.move = (uint8_t)envi("MOVE", pat.move); pat.age = (uint8_t)envi("AGE", pat.age);
@@ -63,6 +67,9 @@ int main(int argc, char **argv)
     if (getenv("SOLO")) for (int i = 0; i < NTRK; i++) if (i != envi("SOLO", 0)) pat.level[i] = 0;
     engine_init(&eng, &pat, mem, (uint32_t)envi("KB", 262) * 1024u);
     char nm[32]; patch_name(pat.seed, nm);
+    if (pat.ext[EXT_FEEL]) fprintf(stderr, "[%s, plays %s / %s / %s / %s, swing %d, chords %d voice %d] ", FEEL_NAME[pat.ext[EXT_FEEL] - 1],
+            style_name(0, pat.drone, pat.ext[EXT_STYLE]), style_name(1, 0, pat.ext[EXT_STYLE + 1]), style_name(2, 0, pat.ext[EXT_STYLE + 2]),
+            style_name(3, 0, pat.ext[EXT_STYLE + 3]), pat.ext[EXT_SWING], pat.ext[EXT_HARM], pat.ext[EXT_VOICE]);
     fprintf(stderr, "%s: %s %s, %d BPM, %d bars; %s, pad %s, melody %s, bass %s; %.2f s of tape a track\n", nm,
             (const char *[]){ "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }[pat.key], SCALES[pat.scale].name,
             40 + pat.tempo, pat.bars, pat.drone ? ENGINE_NAME[pat.eng[0]] : KICK_NAME[pat.kick], ENGINE_NAME[pat.eng[1]],

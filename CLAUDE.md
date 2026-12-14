@@ -277,5 +277,25 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   owner's "more dirt at the top end like overdriven tape"): per track, its sound pre-emphasised (+9 dB over ~2.5 kHz),
   driven by its own level (`gd_env`, quick up, slow down) into a biased rational tanh, two one-pole high-passes and a
   ~6 kHz softening (`gd_*`), added at 0.75 glue x level: 3-8 kHz +4.5 dB at AGE 70, +10 dB GLUE full.
+- v0.14 (the owner's "despite the engines and different sequencers every loop sounds quite similar"): the causes found:
+  REC moved the key a fifth each time (one tape after the next shared six of seven notes), every tape the same band
+  (pad a triad a bar, a melody of eighths, a bass every bar), slow pads dealt to short-chord styles (inaudible), one
+  bar at slow tempos. Now REC deals a kind of tape first (`EXT_FEEL` 52, `FEEL_NAME`, `FEELS[]` in patch.c: AIRPORT,
+  BOARDS, PULSE, LULLABY, DUB, HAZE, CHORALE, MACHINE; never the same twice running; tempo kept: kinds near it x3)
+  steering tempo (65-112, the slow kinds >= 65 so two bars fit), drone chance, scales, bars, how often the chords
+  change (`EXT_HARM` 55: a bar / two bars / half a bar; `rt[8]` half-bar roots, `RT(step)`, identical for 0), voicing
+  (`EXT_VOICE` 54: triad, sus2, sus4, 7th no 5th, open 9th, wide 10th; 3 notes so 4 voices never steal a held chord),
+  swing (`EXT_SWING` 53: the and of a beat late by n% of a step, odd 16ths by half: `Recipe.swing`, print_synth), the
+  pad or bass an octave up (`EXT_REG` 56), styles, engine lists (a fifth from the old whole family: `pick_eng`), tone
+  offsets, the pad's attack, sends, reverb/echo types; each note's velocity +-7. New ways of playing, two a track,
+  saved as bytes 8/9 (`style_of`/`style_raw`/`style_count`; bytes 0-7 wrap by the old count as before): kick LOOSE,
+  ONE; drone CLUSTER, BREATHES; pad OFFBEAT, STABS; melody GHOST, BELLS; bass OCTAVES, HELD. Scales MAJOR, SUS PENT
+  (NUM_SCALES 8). Progressions 9-16 (`PROGS3`: vamps, one chord). Any other key on REC. Echo sends dealt at most 50
+  (past 50 the dry fades since v0.13). A short-chord pad style deals a quick attack in every kind. Old patches (FEEL
+  0): phrases_make checked identical on 3000 random v0.13 patches (/tmp harness against HEAD's patch.c). REC's popup
+  headed by the kind (DUB, NEXT BAR). tools/render REC=1 deals as the machine (FX and LFO pages too) and prints the kind.
+  Found on the way (old bugs): three delay-line reads (the echo's EC_TAP, SHIMMER's heads, the chorus) wrapped a hair
+  under 0 to exactly the line's length in float and read one past the end: a lone impulse (0.2 peak) into the echo
+  every so often, worst with REVERSE; now masked.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

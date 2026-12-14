@@ -529,7 +529,7 @@ static float knob_frac(int pg, int k)
     case K_REC: return (float)(v & 1);
     case K_SOUND: return (float)sound_pos(ui.sel) / (float)(sound_n(ui.sel) - 1);
     case K_SPEED: return (float)v / (NUM_SPEEDS - 1);
-    case K_STYLE: { int n = style_n(ui.sel, set.cur.drone); return (float)(v % n) / (float)(n - 1); }
+    case K_STYLE: { int n = style_count(ui.sel, set.cur.drone); return (float)style_of(ui.sel, set.cur.drone, v) / (float)(n - 1); }
     case K_SPDQ: return (float)(v % 3) * 0.5f;
     case K_CHAR: return (float)(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext))) / 100.0f;
     case K_HZ: return (float)(v ? v - 1 : 50) / 100.0f;
@@ -619,7 +619,8 @@ static void roll(int kind)
     if (kind == ROLL_ALL || kind == ROLL_PHRASES || kind == ROLL_SOUNDS) print_now(0xFu, kind == ROLL_ALL);
     else if (kind == ROLL_TRACK || kind == ROLL_EDIT) print_now(1u << ui.sel, 0);
     char nm[32]; patch_name(np.seed, nm);
-    char t[32] = ""; text_cat(t, WHAT[kind]); if (!quiet) text_cat(t, set.playing ? ", NEXT BAR" : ", ON PLAY");
+    char t[32] = ""; text_cat(t, kind == ROLL_ALL && np.ext[EXT_FEEL] ? FEEL_NAME[(np.ext[EXT_FEEL] - 1) % NUM_FEELS] : WHAT[kind]);   /* (v0.14: REC's popup headed by its kind of tape: DUB, NEXT BAR) */
+    if (!quiet) text_cat(t, set.playing ? ", NEXT BAR" : ", ON PLAY");
     int one = kind == ROLL_TRACK || kind == ROLL_EDIT;
     pop(t, one ? trk_name(ui.sel) : nm, one ? TRK_C[ui.sel] : TRK_C[(seed >> 3) % NTRK]);
     if (kind == ROLL_ALL) {
@@ -761,7 +762,10 @@ static void knob_turn(int k, int d)
         set.cur.mood = (uint8_t)mood_of_speed(spd_pos_speed(mode, pos));   /* (the bar, and FREE taken up near it) */
         goto stored; }
     case K_SPEED: hi = NUM_SPEEDS - 1; step = 1; break;
-    case K_STYLE: v %= style_n(ui.sel, set.cur.drone); hi = style_n(ui.sel, set.cur.drone) - 1; step = 1; wrap = 1; break;
+    case K_STYLE: {                              /* (v0.14: the old ways saved 0-7, the new 8 on) */
+        int n = style_count(ui.sel, set.cur.drone), i = style_of(ui.sel, set.cur.drone, v) + (d > 0 ? 1 : -1);
+        i = (i % n + n) % n;
+        *p = (uint8_t)style_raw(ui.sel, set.cur.drone, i); goto stored; }
     case K_CHAR: case K_HZ: v = v ? v - 1 : ext_def((int)(p - set.cur.ext)); step = 2; break;
     case K_ETIME: {                              /* (stepped in length order; stored by the table's index) */
         int ix = (v ? v - 1 : 2) % NUM_ETIMES, o = 0; for (int q = 0; q < NUM_ETIMES; q++) if (ETIME_ORDER[q] == ix) o = q;

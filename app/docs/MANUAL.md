@@ -46,7 +46,7 @@ stays on the beat.
 | HOME held + the bottom four white keys | mute and unmute each track (they light while HOME is held) |
 | HOME tapped at home | the FM-1's health: processor, cores, drops, seconds of tape, saving |
 | HOME on any other page | back home |
-| REC | four new loops, printed from the next bar line |
+| REC | four new loops, printed from the next bar line: a new kind of tape (AIRPORT, BOARDS, PULSE, LULLABY, DUB, HAZE, CHORALE, MACHINE) |
 | REC held (about a second) | new phrases on the same four sounds |
 | SEL held + REC | the chosen track alone: a new sound and a new phrase |
 | EDIT held + REC | the chosen track's EDIT pages alone: a new sound, envelope, way of playing and glide, its notes kept |
@@ -297,11 +297,15 @@ LADDER, SINE, REESE, FM, SQUARE, STRING, PING, LOGIC and BITS. With SOUND you ca
 
 | Track | Its ways of playing |
 |---|---|
-| KICK | **1 AND 3**, **FOUR** (every beat), **HALF TIME**, **HEARTBEAT**, **DOTTED** |
-| DRONE | **ROOT FIFTH**, **OCTAVES**, **LOW AND HIGH**, **FOLLOWS** (the chords' roots) |
-| BASS | **ROOT FIFTH**, **PEDAL**, **PULSE** (eighths), **WALK**, **SYNCOPATED**, **SPARSE** |
-| PAD | **HELD** (the bar's chord), **STILL** (one chord the whole loop), **PULSE** (every beat), **ARPEGGIO**, **SWELLS** |
-| MELODY | **FALL**, **RISE**, **SPARSE** (a few long notes), **ARPEGGIO**, **MOTIF** (one figure at each bar), **WANDER** |
+| KICK | **1 AND 3**, **FOUR** (every beat), **HALF TIME**, **HEARTBEAT**, **DOTTED**, **LOOSE** (1, a ghost, a late 3), **ONE** (the downbeat alone) |
+| DRONE | **ROOT FIFTH**, **OCTAVES**, **LOW AND HIGH**, **FOLLOWS** (the chords' roots), **CLUSTER** (root, fifth and a ninth), **BREATHES** (the root swelling in and away every two bars over a held fifth) |
+| BASS | **ROOT FIFTH**, **PEDAL**, **PULSE** (eighths), **WALK**, **SYNCOPATED**, **SPARSE**, **OCTAVES** (eighths, low and high), **HELD** (each chord's root, legato) |
+| PAD | **HELD** (the chord held), **STILL** (one chord the whole loop), **PULSE** (every beat), **ARPEGGIO**, **SWELLS**, **OFFBEAT** (short chords on the and of each beat), **STABS** (three short chords a bar, off the beat) |
+| MELODY | **FALL**, **RISE**, **SPARSE** (a few long notes), **ARPEGGIO**, **MOTIF** (one figure at each bar), **WANDER**, **GHOST** (one or two long notes in the whole loop), **BELLS** (the chord's notes on the beats, ringing) |
+
+The chords, the swing and the voicing come with the kind of tape (REC), not from a knob: a pad may play sus chords,
+sevenths, open ninths or wide tenths, the chords may change every half bar or every two bars, and the and of each beat
+may come late (swing).
 
 ### TRACK 3 (EDIT three times)
 
@@ -452,7 +456,7 @@ The parts of AGE:
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **KEY** | C to B |
-| K2 | **SCALE** | AEOLIAN, DORIAN, MINOR PENT, MAJOR PENT, LYDIAN, MIXOLYDIAN |
+| K2 | **SCALE** | AEOLIAN, DORIAN, MINOR PENT, MAJOR PENT, LYDIAN, MIXOLYDIAN, MAJOR, SUS PENT (no third: neither major nor minor) |
 | K3 | **LOOP**: the loop's length | 1 to 4 bars, as many as fit on the tape at the tempo |
 | K4 | **TEMPO** | 40 to 200 BPM (following a clock: the clock's, shown IN) |
 
@@ -527,12 +531,13 @@ under the page's name says what it's doing (its name on FIND ME, WAITING, CONNEC
 
 Pressing **REC** deals a new patch and **prints** it: the old tape dips out just before the next bar line and the new
 phrases are played onto the tape from that bar line, once round the loop. Stopped, the print waits for PLAY. The
-popup shows the new patch's name, key and scale, its length, and KICK or DRONE.
+popup is headed by the new kind of tape (DUB, NEXT BAR) and shows the patch's name, key and scale, its length, and
+KICK or DRONE.
 
 | Press | What's new | What's kept |
 |---|---|---|
-| **REC** | the sounds, the phrases, how each track plays, the chords, the glides, the key (round the circle of fifths) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (58 to 96 BPM) | the levels, the mutes, the macros, the tempo while playing |
-| **REC held** (about a second) | the phrases, how each track plays, the chords, the glides, the sends | the four sounds, the key, the loop and everything else |
+| **REC** | the kind of tape, and with it: the sounds, the phrases, how each track plays, the chords (how often they change and how they're voiced), the swing, the glides, the key (any other) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (65 to 112 BPM, as the kind likes) | the levels, the mutes, the macros, the tempo while playing |
+| **REC held** (about a second) | the phrases, how each track plays, the chords, the swing, the glides, the sends (in the same kind of tape) | the four sounds, the kind, the key, the loop and everything else |
 | **SEL held + REC** | the chosen track: a new sound, a new phrase and way of playing | the other three, playing on |
 | **EDIT held + REC** | the chosen track's EDIT pages: its SOUND, TONE, WEIGHT, ENTROPY, ATTACK, RELEASE, PLAYS and GLIDE (a kick stays a kick, a drone a drone) | its notes, and the other three, playing on |
 | **ENV held + REC** | the pans (the pad and the melody either side, the kick and bass near the middle; nothing printed: at once) | everything else |
@@ -540,9 +545,25 @@ popup shows the new patch's name, key and scale, its length, and KICK or DRONE.
 | **SEQ held + REC** | the DRIFT lengths (nothing printed) | everything else |
 | **LFO held + REC** | MOVEMENT's and AGE's characters, the MOTION and WEAR pages (nothing printed: at once) | everything else |
 
-**The key leads on.** Each REC moves the key round the circle of fifths from the last, a fifth up or down, so a run of
-RECs plays like one record moving through related keys. (Following a clock, REC keeps the key, so it stays with
-whatever it's following.)
+**Kinds of tape.** REC first deals a kind of tape, never the same one twice running, and the kind steers everything
+else: the tempo (when REC may change it), kick or drone, the scales, how often the chords change and how they're
+voiced, the swing, how each track plays, which sounds it's dealt and how bright they are, and how wet. About a fifth of
+every choice still comes from anywhere, so two tapes of the same kind aren't alike.
+
+| Kind | What it's like |
+|---|---|
+| **AIRPORT** | Music for Airports: open chords that hardly change, a few long notes, a held low end, mostly a drone, wetter |
+| **BOARDS** | Boards of Canada: a lazy, swung beat, a detuned, warbling pad with sevenths and ninths, a small motif or bells |
+| **PULSE** | Steve Reich: everything on the beat, chords that barely move, a bright arpeggio over a pulsing or octave bass |
+| **LULLABY** | a music box: major and bright, a wandering bell or glass melody over a walking bass |
+| **DUB** | short chords on the offbeats into a long dark echo, a syncopated round bass, a spare kick |
+| **HAZE** | Basinski: one wide dark chord, a held low note, a ghost of a melody, always a drone |
+| **CHORALE** | a hymn: voices and organ, the chords moving every half bar, the bass following |
+| **MACHINE** | bright and busy: square and bit-crushed voices, a four-on-the-floor or dotted kick, a pulsing bass |
+
+While it plays (or follows a clock) REC keeps the tempo, so it leans towards the kinds at home near it. Each REC
+moves to any other key (before v0.14 a fifth away, so one tape after another shared most of its notes); following a
+clock, REC keeps the key. A patch saved before v0.14 has no kind, and plays exactly as it did.
 
 **A print plays on at the pitch it was printed at**, so REC (and REC held) sets **SPEED** and every track's speed back
 to **x1**; SEL + REC and EDIT + REC set only the chosen track's back. DRIFT stays where you left it.

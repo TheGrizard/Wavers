@@ -181,7 +181,8 @@ static void print_synth(Engine *e, int t, int n)
         if (t0 + BLK <= 0) continue;
         int from = t0 < 0 ? -t0 : 0;
         for (int ev = 0; ev < ph->n; ev++) {
-            int32_t at = (int32_t)(ph->ev[ev].step * step_smp + 0.5f);
+            int st = ph->ev[ev].step;            /* (v0.14) the swing: the and of each beat late, the sixteenths between by half */
+            int32_t at = (int32_t)(((float)st + ((st & 3) == 2 ? e->rc.swing : st & 1 ? 0.5f * e->rc.swing : 0.0f)) * step_smp + 0.5f);
             if (at < t0 || at >= t0 + BLK || at >= loop_end) continue;
             float vel = (float)ph->ev[ev].vel / 127.0f;
             int off = (int)(at - t0);
