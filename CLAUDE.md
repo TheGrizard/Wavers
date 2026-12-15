@@ -360,5 +360,14 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   gain_now, rms, this block's peak out, the first read x and wow d, NaN counts (read, after the tone, out:
   `Track.dg_n`), locked; the mix's peak and NaN blocks before the limiter (`dg_mixnan`), inc0, sps, the balances. The
   main FM-1 stays on v0.16.2 (v0.15's code).
+- v0.16.3 on the main FM-1 (the owner's photo): it plays, every number healthy (no NaN, the second core on, gains
+  fine, ~10 minutes of blocks). So v0.16.1 plus the numbers works where v0.16.1 went silent: layout- or timing-
+  sensitive (the Track struct +24 B, tape_track's code, app.c's), not a wrong value. Ruled out on the host: ASan and
+  UBSan over every test (v0.16.1's tree), gcc -Wall -Wextra on the dsp (clean). The owner asked to REC, SEL + REC and
+  PRINT LONG on v0.16.3 to catch it with the numbers up. HOME held shows the speeds (no meters): by design.
+- Branch `next` (from v0.16.2, i.e. v0.15's code; not on main yet): v0.17's USB AUDIO OUTPUT (K1: MIX, or CLEAN: the
+  reverb and the echo out, `Engine.clean`, `set.usb_full` bit 1 as the siblings'; their sends 0 and every dry 1, glided,
+  tails ring out; render CLEAN=1/2; tests/clean.txt), the meters in decibels (`meter_shown`: -42 dB..0) and behind the
+  speeds when HOME is held.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
