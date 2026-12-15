@@ -14,6 +14,7 @@ usb_audio_out = false          # the computer's audio never played through the F
 cpu2 = true                    # the second core: two of the four tracks (and their record heads)
 cpu2_fallback = true           # if it fails, carry on with one core instead of restarting
 cpu2_stack = 8192
+stack_check = true
 ble = true                     # Bluetooth MIDI (BLUETOOTH, ARP three times; off until turned on): its siblings, an iPad, a Mac
 ble_stack = "own"              # Henri David's stack (Optimist's): no JieLi library, no task
 ble_central = 3                # HOST: it connects to a device itself (another FM-1), no pairing
