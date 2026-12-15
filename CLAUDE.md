@@ -331,5 +331,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   identical under four). SPARSE and GHOST scale their counts past four bars. CPU: printing ~+3 M instructions a second
   (two more biquads a track), playing unchanged; a LONG print lasts twice as long. Host `tape_ram` 268,000 (render KB
   261) for the ~1.7 KB more RAM. tests/print.txt (hooks `tape_sr`, `loop_ms`). Renders: BOARDS and LULLABY at all three.
+  v0.16's device build: free 276,392 B, the tape 268,200 B (host `tape_ram` 268,000 under it).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
