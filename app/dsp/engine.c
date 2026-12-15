@@ -90,6 +90,7 @@ void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_byt
     e->bpm = (float)(40 + p->tempo); e->print_bpm = e->bpm;
     e->mood_spd = 1.0f; e->playing = 1;
     e->pstep_s = 15.0f / e->bpm;
+    tape_set_rate(&e->T, patch_tape_sr(p));      /* (v0.16: PRINT's speed) */
     tape_layout(&e->T, p->bars * 16, e->pstep_s);
     /* (the clock starts just before the bar, so the first print's downbeat is the first bar line: no wait) */
     e->step = -(((float)TAPE_LAG / TAPE_SR + FADE_S) / e->pstep_s + 0.02f);
@@ -100,7 +101,7 @@ void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_byt
 
 void (*wv_print_hook)(int t, float *buf, int n, int32_t at, int32_t loop_end);
 
-float engine_fit_s(const Engine *e) { return (float)tape_cap_samples(&e->T) / (float)TAPE_SR; }
+float engine_fit_s(const Engine *e) { return (float)tape_cap_samples(&e->T) / patch_tape_sr(e->p); }   /* (at the patch's PRINT speed: the next print's) */
 
 void engine_print(Engine *e, uint32_t mask, int relayout)
 {
@@ -143,7 +144,10 @@ static void print_synth_start(Engine *e, float synth_at, int n)
 {
     e->pp = *e->p;
     int relayout = e->preq_relayout;
+    if (e->pmask == 0xFu && patch_tape_sr(&e->pp) != TAPE_SR) relayout = 1;   /* (v0.16: PRINT's speed changed: every
+                                                  track has dipped out, the tape's rate changes here, before anything's written) */
     if (relayout) {
+        tape_set_rate(&e->T, patch_tape_sr(&e->pp));
         e->print_bpm = e->bpm; e->pstep_s = 15.0f / e->print_bpm;
         int bars = e->pp.bars, fit = patch_bars_fit(&e->pp, engine_fit_s(e), e->print_bpm);
         if (bars > fit) bars = fit;

@@ -13,7 +13,11 @@
 #ifndef NTRK
 #define NTRK 4
 #endif
-#define TAPE_SR 16000                    /* the tape's rate: the owner's, on the demos ("the lower one sounds better") */
+#define TAPE_SR_FULL 16000               /* the tape's rate: the owner's, on the demos ("the lower one sounds better") */
+extern float tape_sr;                    /* (v0.16) the rate the tape is printed at: 16000, or slower for PRINT's LONG (8000)
+                                            and LONGER (5333): twice and three times the time, darker. Changed only as a
+                                            whole print starts (`tape_set_rate`), when every track has dipped out */
+#define TAPE_SR tape_sr
 #define TB 64                            /* samples a block */
 #define TBB 35                           /* bytes a block: the first sample (int16), the step, 63 nibbles */
 #define NCACHE 4                         /* decoded blocks kept, a track */
@@ -51,7 +55,8 @@ typedef struct {
     int32_t wait;                        /* HR samples of silence before its head starts (a print's first downbeat, exactly) */
     float fade, fade_t;                  /* its level into the mix: the old recording dipping out before a new print */
     int snap;                            /* (its gains taken at once, not glided: it was silent, a print's downbeat comes in whole) */
-    Svf tone, tone2;                     /* the tape's top: with the speed and AGE (two in a row: 24 dB an octave, v0.5) */
+    Svf tone, tone2, tone3;              /* the tape's top: with the speed and AGE (two in a row: 24 dB an octave, v0.5; a slower
+                                            tape three: 36 dB an octave, v0.16) */
     Rng rng;                             /* its own noises (hiss, dropouts, wow): no core shares it */
     float drop, drop_t, drop_left, hiss_lp, wow_v, wow_t, wow_left, fl_ph, fl_hz;
     float gain, gain_now;                /* its level: the pink balance (while printing, a running level match), and as it glides */
@@ -59,7 +64,7 @@ typedef struct {
     float shelf_db, shelf_g, sh_z;       /* the balance's top cut (a shelf from ~1.5 kHz, 0 to -9 dB): a piercing part tamed */
     float bleed_lp, dc;                  /* AGE's crosstalk (the mix's); the DC blocker's */
     /* its record head */
-    float aa[2][2], rph, rprev;          /* anti-alias, resampler */
+    float aa[4][2], rph, rprev;          /* anti-alias (two sections; four on a slower tape, v0.16), resampler */
     int16_t rblk[TB]; int rbn;           /* the block being filled */
     int32_t rn;                          /* tape samples written */
     int rstep, rpred, fstep, fpred;      /* the ADPCM's step and value carried block to block (the fold's its own) */
@@ -85,7 +90,7 @@ typedef struct {
     int len_steps[NTRK];                 /* each track's loop now, steps (DRIFT) */
     float pan[NTRK], level[NTRK];        /* -1..1; 0..1 */
     /* the print */
-    int printing; float bleed; int32_t fold; float aa_c[5], bc[NBAND][5];
+    int printing; float bleed; int32_t fold; float aa_c[4][5], bc[NBAND][5]; int aa_n, nband;
     /* the mix */
     float g_l[NTRK], g_r[NTRK], comp_env, comp_g;
     float ch_buf[2][512]; int ch_w; float ch_ph, ch_mv;
@@ -115,6 +120,7 @@ void adpcm_dec_block(const uint8_t *in, int16_t *out);
 
 void tape_init(Tape *T, uint8_t *mem, uint32_t bytes);
 int32_t tape_cap_samples(const Tape *T);                  /* a track's room, tape samples */
+void tape_set_rate(Tape *T, float sr);    /* (v0.16) the rate the next whole print is made at */
 void tape_layout(Tape *T, int L0, float step_s);           /* the next print's loop: L0 steps of step_s seconds */
 
 /* the record head: print_begin, then each track's synth (44.1 kHz) block by block (either core, a track each), then

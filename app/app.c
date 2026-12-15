@@ -32,7 +32,7 @@ static Engine eng PLAT_POOL;
  * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track; v0.4 ~278 KB, 7.9 s, the space taking ~40 KB); the
  * simulator the same */
 #ifdef PLAT_HOST
-static uint8_t tape_ram[269800u];            /* (as the FM-1's: v0.14's build left 269,884 B for the tape) */
+static uint8_t tape_ram[268000u];            /* (as the FM-1's: v0.15 left 269,836 B; v0.16's longer phrases take ~1.7 KB) */
 static uint8_t *tape_mem(uint32_t *n) { *n = sizeof tape_ram; return tape_ram; }
 #else
 extern uint32_t _pool_end[], _sram_end[];
@@ -311,7 +311,7 @@ static const char *trk_name(int t) { return t == TR_KICK && set.cur.drone ? "DRO
 enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, PG_USB, PG_BT, PG_MOTION, PG_WEAR, PG_TRACK3, PG_SPACE, PG_RVSEND, PG_ECSEND, PG_TUNE, PG_PANS, PG_REPEATS, NPAGES };   /* (new pages at the end: the tests' numbers kept) */
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "REVERB", "REVERB SENDS", "ECHO SENDS", "SPEED", "PANS", "ECHO" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO, B_ENV, B_FX };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
-enum { K_NONE, K_PCT, K_HZ, K_RVT, K_ECT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW,
+enum { K_NONE, K_PCT, K_HZ, K_RVT, K_ECT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW, K_TSPD,
        K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
@@ -338,7 +338,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_RVS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_RVS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_RVS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_RVS } },
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_ECS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_ECS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_ECS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_ECS } },
     /* SPEED (GLO a third time; v0.6, the owner's): how SPEED moves: freely, in semitones (in tune with other synths) or octaves */
-    { { "STEPS", K_SPDQ, 0, PO(ext) + EXT_SPDQ }, { "SPEED", K_MOOD, 0, PO(mood) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
+    { { "STEPS", K_SPDQ, 0, PO(ext) + EXT_SPDQ }, { "SPEED", K_MOOD, 0, PO(mood) }, { "PRINT", K_TSPD, 0, PO(ext) + EXT_TSPD }, { "", K_NONE, 0, 0 } },   /* (v0.16: PRINT, the owner's: the tape slower, longer and darker) */
     /* PANS (ENV; v0.7, the owner's: "an all up panner"): every track's place, kick, bass, pad, melody */
     { { "KICK", K_PAN, 3, PO(pan) }, { "BASS", K_PAN, 3, PO(pan) }, { "PAD", K_PAN, 3, PO(pan) }, { "MELODY", K_PAN, 3, PO(pan) } },
     /* REPEATS (FX a fourth time, v0.13, the owner's "no feedback on the delay?") */
@@ -498,6 +498,7 @@ static void knob_text(int pg, int k, char *s)
     case K_BARS: int_text(v, s); text_cat(s, v == 1 ? " BAR" : " BARS"); break;
     case K_TEMPO: if (eng.ext_bpm > 20.0f) { int_text(shown_bpm(), s); text_cat(s, " IN"); } else int_text(40 + v, s); break;
     case K_SPDQ: { static const char *const N[3] = { "FREE", "NOTES", "OCTAVES" }; text_cat(s, N[v % 3]); break; }
+    case K_TSPD: { static const char *const N[3] = { "NORMAL", "LONG", "LONGER" }; text_cat(s, N[v % 3]); break; }
     case K_MOOD: {                               /* (the speed it gives: x1 at 12 o'clock) */
         float sp = patch_speed(&set.cur, eng.quant); (void)v;
         if (fm_fabsf(sp) < 0.02f) { text_cat(s, "STOP"); break; }
@@ -532,6 +533,7 @@ static float knob_frac(int pg, int k)
     case K_SPEED: return (float)v / (NUM_SPEEDS - 1);
     case K_STYLE: { int n = style_count(ui.sel, set.cur.drone); return (float)style_of(ui.sel, set.cur.drone, v) / (float)(n - 1); }
     case K_SPDQ: return (float)(v % 3) * 0.5f;
+    case K_TSPD: return (float)(v % 3) * 0.5f;
     case K_CHAR: return (float)(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext))) / 100.0f;
     case K_HZ: return (float)(v ? v - 1 : 50) / 100.0f;
     case K_ETIME: { int ix = (v ? v - 1 : 2) % NUM_ETIMES, o = 0; for (int q = 0; q < NUM_ETIMES; q++) if (ETIME_ORDER[q] == ix) o = q; return (float)o / (float)(NUM_ETIMES - 1); }
@@ -542,7 +544,7 @@ static float knob_frac(int pg, int k)
     case K_LEN: return (float)(v - 4) / 92.0f;
     case K_KEY: return (float)v / 11.0f;
     case K_SCALE: return (float)v / (NUM_SCALES - 1);
-    case K_BARS: return (float)(v - 1) / 3.0f;
+    case K_BARS: return (float)(v - 1) / 7.0f;   /* (v0.16: up to eight bars) */
     case K_TEMPO: return (float)v / 160.0f;
     case K_ONOFF: case K_FOLLOW: return v ? 1.0f : 0.0f;
     case K_CLOCK: return (float)(CLK_THRU ? NSYNC : v) / NSYNC;
@@ -791,6 +793,14 @@ static void knob_turn(int k, int d)
     case K_KEY: hi = 11; step = 1; wrap = 1; break;
     case K_SCALE: hi = NUM_SCALES - 1; step = 1; wrap = 1; break;
     case K_BARS: lo = 1; hi = patch_bars_fit(&set.cur, fit_s(), (float)shown_bpm()); step = 1; break;
+    case K_TSPD: {                               /* (v0.16) PRINT: the loop as many times longer (as fits), every track printed again */
+        int was = v % 3, now = was + (d > 0 ? 1 : -1);
+        if (now < 0 || now > 2) return;
+        *p = (uint8_t)now;
+        int b = set.cur.bars * (now + 1) / (was + 1), fit = patch_bars_fit(&set.cur, fit_s(), (float)shown_bpm());
+        set.cur.bars = (uint8_t)(b < 1 ? 1 : b > fit ? fit : b);
+        print_soon(0xFu, 1);
+        goto stored; }
     case K_TEMPO: hi = 160; step = 1; break;
     case K_CLOCK: hi = NSYNC; step = 1; break;
     default: break;
@@ -1430,7 +1440,7 @@ static void draw_panel_rows(int y0)
     } else {
         static const char *const HINT[NPAGES] = { "", "SELECT CHOOSES THE TRACK", "SELECT CHOOSES THE TRACK", "EACH LOOP AT DRIFT 100, STEPS",
             "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "",
-            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB: TYPE, SIZE, ITS CUTS", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: FREE, IN SEMITONES OR OCTAVES", "EVERY TRACK'S PLACE, LEFT TO RIGHT", "THE ECHO: TYPE, TIME, REPEATS, CUT" };
+            "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB: TYPE, SIZE, ITS CUTS", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: STEPS; PRINT: LONGER, DARKER", "EVERY TRACK'S PLACE, LEFT TO RIGHT", "THE ECHO: TYPE, TIME, REPEATS, CUT" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dimc(C_SUB, 0.8f));
     }
@@ -1656,6 +1666,8 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "lensteps", 8)) *got = eng.T.len_steps[atoi(what + 8) & 3];
     else if (!strncmp(what, "meter", 5)) *got = (int)(eng.meter[atoi(what + 5) & 3] * 1000.0f);
     else if (!strcmp(what, "tape_ms")) *got = (int)(engine_fit_s(&eng) * 1000.0f);
+    else if (!strcmp(what, "tape_sr")) *got = (int)TAPE_SR;   /* (v0.16: the rate the tape playing was printed at) */
+    else if (!strcmp(what, "loop_ms")) *got = (int)((float)eng.T.t[0].len0 / TAPE_SR * 1000.0f);
     else return 0;
     return 1;
 }

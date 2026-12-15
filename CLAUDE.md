@@ -313,5 +313,23 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   REC held) sets MOVEMENT 30, AGE 20, DRIFT 0 as well as SPEED (the owner's "all the macros reset with a rec");
   SEL/EDIT + REC leave them. REC and REC held also set the four levels back to 80 (the owner's). tests/keep.txt.
   v0.15's device build: free 278,028 B, the tape 269,836 B (host `tape_ram` 269,800 still under it).
+- v0.16 (the owner's: "the tape machine technique of playing the tape slower to get a longer recording time", "a glo
+  menu for print speed", "a low pass filter on it to cut out the digital aliasing"): PRINT on GLO's SPEED page (K3,
+  `K_TSPD`, `EXT_TSPD` 57: 0 NORMAL 16 kHz as before, 1 LONG 8 kHz, 2 LONGER 5.333 kHz; `patch_tape_sr`,
+  `patch_tape_mult`). TAPE_SR is now `tape_sr` (a global, tape.h), set only as a whole print starts
+  (`print_synth_start`: every track dipped out; a mask-0xF print at another rate relayouts) or at `engine_init`;
+  `engine_fit_s` at the patch's rate. A slower tape: the record's anti-alias eight poles Butterworth at 0.30 x rate (four
+  biquads, `aa_c[4]`, `aa_n`; NORMAL's two at 0.33 unchanged), the play heads' top six poles (`tone3`). Record aliasing
+  measured on clean saws (/tmp/var/lp/alias.py, the same filters and resampler in numpy): LONG -34..-44 dB to -55..-64,
+  LONGER -37..-42 to -59..-65 (NORMAL as before, -42..-52: the steeper filter would give -49..-60, not applied). The
+  playback's images already at the noise floor (-49.5 dB above the tape's Nyquist, either way). The pink balance's
+  bands only those under 0.36 x rate (`nband`, `mix_nb`). Loops up to 8 bars (`patch_bars_fit`, patch_ok/fix, LOOP's
+  arc /7); REC deals the kind's bars x the multiple (capped by the fit); the knob scales the bars by the multiple and
+  reprints all. `PH_MAX` 40 to 128: four bars of PULSE or OFFBEAT chords (48 notes) had lost their last; the
+  humanised velocities of notes past the old 40 from their own dice (`h2`), so a saved patch's other notes keep theirs
+  (checked: 3000 random patches, every old note identical, only the lost ones added). `rt[16]` (eight bars of chords;
+  identical under four). SPARSE and GHOST scale their counts past four bars. CPU: printing ~+3 M instructions a second
+  (two more biquads a track), playing unchanged; a LONG print lasts twice as long. Host `tape_ram` 268,000 (render KB
+  261) for the ~1.7 KB more RAM. tests/print.txt (hooks `tape_sr`, `loop_ms`). Renders: BOARDS and LULLABY at all three.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

@@ -169,6 +169,9 @@ void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
 
 int32_t tape_cap_samples(const Tape *T) { return T->t[0].cap / TBB * TB; }
 
+float tape_sr = (float)TAPE_SR_FULL;
+void tape_set_rate(Tape *T, float sr) { tape_sr = sr; T->inc0 = sr / HR; }
+
 void tape_layout(Tape *T, int L0, float step_s)
 {
     T->L0 = L0;
@@ -180,6 +183,11 @@ void tape_layout(Tape *T, int L0, float step_s)
 }
 
 /* ------------------------------------------------------------------ the record head */
+static void bq_lpq(float *c, float fc, float sr, float q)
+{
+    float w = TWO_PI_F * fc / sr, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * q), a0 = 1.0f + al;
+    c[0] = (1.0f - cs) * 0.5f / a0; c[1] = (1.0f - cs) / a0; c[2] = c[0]; c[3] = -2.0f * cs / a0; c[4] = (1.0f - al) / a0;
+}
 static void bq_lp(float *c, float fc, float sr)
 {
     float w = TWO_PI_F * fc / sr, cs = fm_cosf(w), al = fm_sinf(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
@@ -196,9 +204,20 @@ static inline float bq(const float *c, float *z, float x)
 void print_begin(Tape *T, uint32_t mask, float bleed, int relayout)
 {
     (void)relayout;
-    bq_lp(T->aa_c, 0.33f * TAPE_SR, SR);         /* (v0.5: 5.3 kHz, was 6.9: less for the 4-bit grain to crunch on) */
-    for (int b = 0; b < NBAND; b++) {            /* octave band-passes, 63 Hz .. 4 kHz, at the tape's rate */
+    if (TAPE_SR >= (float)TAPE_SR_FULL) {        /* (v0.5: 5.3 kHz, was 6.9: less for the 4-bit grain to crunch on) */
+        T->aa_n = 2; bq_lp(T->aa_c[0], 0.33f * TAPE_SR, SR); bq_lp(T->aa_c[1], 0.33f * TAPE_SR, SR);
+    } else {                                     /* (v0.16, the owner's "a low pass to cut out the digital aliasing": a slower tape
+                                                    folds far more of the synth back; eight poles, Butterworth, a little lower) */
+        static const float Q8[4] = { 0.5098f, 0.6013f, 0.8999f, 2.5629f };
+        T->aa_n = 4;
+        for (int k = 0; k < 4; k++) bq_lpq(T->aa_c[k], 0.30f * TAPE_SR, SR, Q8[k]);
+    }
+    T->nband = 0;
+    for (int b = 0; b < NBAND; b++) {            /* octave band-passes, 63 Hz .. 4 kHz, at the tape's rate (v0.16: those under a
+                                                    slower tape's top only: past its Nyquist a band-pass is nonsense) */
         float fc = 62.5f * (float)(1 << b), w = TWO_PI_F * fc / TAPE_SR, al = fm_sinf(w) / (2.0f * 1.41f), a0 = 1.0f + al;
+        if (fc > 0.36f * TAPE_SR) { for (int k = 0; k < 5; k++) T->bc[b][k] = 0.0f; continue; }
+        T->nband = b + 1;
         T->bc[b][0] = al / a0; T->bc[b][1] = 0; T->bc[b][2] = -al / a0; T->bc[b][3] = -2.0f * fm_cosf(w) / a0; T->bc[b][4] = (1.0f - al) / a0;
     }
     T->bleed = bleed;
@@ -251,7 +270,7 @@ int print_track(Tape *T, int i, const float *in, int n)
     if (!t->rec || t->rn >= total) return 0;
     for (int j = 0; j < n; j++) {
         float v = in[j] * t->pre;
-        v = bq(T->aa_c, t->aa[0], v); v = bq(T->aa_c, t->aa[1], v);
+        for (int k = 0; k < T->aa_n; k++) v = bq(T->aa_c[k], t->aa[k], v);
         float ph0 = t->rph; t->rph += r;
         if (t->rph >= 1.0f) {                    /* a tape sample due between the last input and this one */
             t->rph -= 1.0f;
@@ -290,18 +309,19 @@ int print_track(Tape *T, int i, const float *in, int n)
  * reads as louder than its meter says: the owner's "piercing"), and how much of a track's top cut each band feels */
 static const float LOUD_DB[NBAND] = { 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3.0f, 4.0f };
 static const float SHELF_F[NBAND] = { 0.0f, 0.0f, 0.0f, 0.08f, 0.3f, 0.6f, 0.85f };
+static int mix_nb = NBAND;                 /* (v0.16: the bands a slower tape has) */
 static float mix_err(const float bd[NTRK][NBAND], const float *x, const float *sh)
 {
     float m[NBAND], mean = 0;
-    for (int b = 0; b < NBAND; b++) {
+    for (int b = 0; b < mix_nb; b++) {
         float e = 1e-12f;
         for (int i = 0; i < NTRK; i++) e += fm_exp2f((bd[i][b] + x[i] + sh[i] * SHELF_F[b]) * 0.33219f);
         m[b] = 3.0103f * fm_log2f(e) + LOUD_DB[b] - PINK_TILT * (float)b;
         mean += m[b];
     }
-    mean /= NBAND;
+    mean /= (float)mix_nb;
     float err = 0, xm = 0;
-    for (int b = 0; b < NBAND; b++) { float d = m[b] - mean; err += (b == 0 ? 0.5f : 1.0f) * d * d; }
+    for (int b = 0; b < mix_nb; b++) { float d = m[b] - mean; err += (b == 0 ? 0.5f : 1.0f) * d * d; }
     for (int i = 0; i < NTRK; i++) xm += x[i];
     xm /= NTRK;
     for (int i = 0; i < NTRK; i++) { float d = x[i] - xm; err += 0.04f * d * d; if (d < -9.0f) err += (d + 9.0f) * (d + 9.0f) * 4.0f; if (d > 6.0f) err += (d - 6.0f) * (d - 6.0f) * 4.0f; }
@@ -312,6 +332,7 @@ static float mix_err(const float bd[NTRK][NBAND], const float *x, const float *s
 void print_end(Tape *T)
 {
     float bd[NTRK][NBAND], x[NTRK];
+    mix_nb = T->nband > 2 ? T->nband : NBAND;
     for (int i = 0; i < NTRK; i++) {
         Track *t = &T->t[i];
         if (t->nss) {                            /* (a track just printed: measured anew; the others as they were) */
@@ -404,7 +425,7 @@ void tape_start(Tape *T, int i, int32_t wait)
     t->corr = 0; t->wait = wait; t->locked = 1; t->fade = t->fade_t = 1.0f; t->snap = 1;
     /* (v0.11: the play filters emptied too: they held the last of the old tape as it dipped out, and with the gain back
      * at once on the downbeat that came out as a click, a spike a few ms wide, at every print) */
-    memset(&t->tone, 0, sizeof t->tone); memset(&t->tone2, 0, sizeof t->tone2);
+    memset(&t->tone, 0, sizeof t->tone); memset(&t->tone2, 0, sizeof t->tone2); memset(&t->tone3, 0, sizeof t->tone3);
     t->sh_z = 0.0f; t->dc = 0.0f; t->hiss_lp = 0.0f;
     T->len_steps[i] = T->L0;
 }
@@ -427,8 +448,12 @@ void tape_track(Tape *T, int i, int m)
         /* (v0.5, the owner's: AGE more extreme at its top, the top end going much further) */
         float top = 0.31f * TAPE_SR * fm_maxf(sp, 0.25f) * fm_maxf(1.0f - (0.45f * ag * ag + 0.47f * ag * ag * ag * ag) * T->k_dull, 0.06f);
         top = fm_minf(fm_maxf(top, 500.0f), 0.42f * HR);
+        if (TAPE_SR >= (float)TAPE_SR_FULL) {
         svf_set(&t->tone, top * 2.0f, 0.54f);    /* (svf_set's rate is SR: twice the cutoff at half the rate) */
-        svf_set(&t->tone2, top * 2.0f, 1.31f);   /* (with the first, a Butterworth's four poles: the grain above the
+        svf_set(&t->tone2, top * 2.0f, 1.31f);
+        } else {                                 /* (v0.16: a slower tape: six poles, its images above its top gone) */
+            svf_set(&t->tone, top * 2.0f, 0.518f); svf_set(&t->tone2, top * 2.0f, 0.707f); svf_set(&t->tone3, top * 2.0f, 1.932f);
+        }   /* (with the first, a Butterworth's four poles: the grain above the
                                                     recording's top taken away, v0.5, the owner's "faint crunchy aliasing") */
         if (t->kin_on) {                         /* (the keys' tone: the tape's top at x1, softened by AGE as it is) */
             float kt = 0.31f * TAPE_SR * fm_maxf(1.0f - (0.45f * ag * ag + 0.47f * ag * ag * ag * ag) * T->k_dull, 0.06f);
@@ -493,7 +518,9 @@ void tape_track(Tape *T, int i, int m)
             t->gh.g += t->gh.gd; head_move(&t->gh, t->gh.spd * inc);
             if (--t->gh.left <= 0) t->gh.on = 0;
         }
-        x = svf_lp(&t->tone2, svf_lp(&t->tone, x * (1.0f / 32000.0f))) * 32000.0f;
+        x = svf_lp(&t->tone2, svf_lp(&t->tone, x * (1.0f / 32000.0f)));
+        if (TAPE_SR < (float)TAPE_SR_FULL) x = svf_lp(&t->tone3, x);
+        x *= 32000.0f;
         shg += dshg; t->sh_z += 0.35f * (x - t->sh_z); x = t->sh_z + shg * (x - t->sh_z);   /* (the top cut: ~1.5 kHz up) */
         t->dc += 0.0014f * (x - t->dc); x -= t->dc;   /* (DC out, ~5 Hz: a head slowing to a stop holds no step) */
         t->drop += ((1.0f - t->drop_t) - t->drop) * 0.003f;
