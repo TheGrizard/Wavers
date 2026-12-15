@@ -373,5 +373,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   diag counters in tape_track and app_render kept running) + branch next's CLEAN and meters; `diag_draw` only while
   HOME is held 3 s (manual 21: photo it if it goes silent). If it goes silent: v0.16.2/v0.16.3 are the fallbacks.
   v0.17's device build: free 276,276 B, the tape 268,084 B (host `tape_ram` 268,000 under it).
+  On the owner's main FM-1: "It works!" (sound, PRINT, numbers hidden). The root cause is still unknown.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
