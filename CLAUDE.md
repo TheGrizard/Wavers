@@ -346,5 +346,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   file-scope variable but tables filled at boot (g_sine); state goes in the structs it is handed. Also: turning PRINT
   sets SPEED, MOVEMENT, AGE, DRIFT and the tracks' speeds back, as REC (the owner's: the screen simple while a long
   print runs, which takes the load to ~90%).
+  v0.16.1's device build: free 276,392 B, the tape 268,200 B, as v0.16.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
