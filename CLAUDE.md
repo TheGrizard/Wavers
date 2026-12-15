@@ -383,6 +383,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   the info popup's LATE and NO SAVING moved to its title; popup lines too wide take a smaller font.
   v0.17.1's FM-1 build failed (`strcmp` in draw_panel_rows: the FM-1 has no C library; host and browser have one):
   `str_same` instead, and tests/run_tests.sh now fails on str* calls in app.c outside #ifdef PLAT_HOST. Released as
-  v0.17.2 (v0.17.1's release has no files).
+  v0.17.2 (v0.17.1's release has no files). v0.17.2's device build passed: free 276,276 B, as v0.17.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
