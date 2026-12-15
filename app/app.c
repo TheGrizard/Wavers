@@ -799,6 +799,9 @@ static void knob_turn(int k, int d)
         *p = (uint8_t)now;
         int b = set.cur.bars * (now + 1) / (was + 1), fit = patch_bars_fit(&set.cur, fit_s(), (float)shown_bpm());
         set.cur.bars = (uint8_t)(b < 1 ? 1 : b > fit ? fit : b);
+        /* (v0.16.1, the owner's: a new print speed starts clean, as REC does: the screen simple while the long print runs) */
+        set.cur.mood = 50; set.cur.ext[EXT_SPDPOS] = 0; set.cur.move = 30; set.cur.age = 20; set.cur.drift = 0;
+        for (int t = 0; t < NTRK; t++) set.cur.spd[t] = SP_X1;
         print_soon(0xFu, 1);
         goto stored; }
     case K_TEMPO: hi = 160; step = 1; break;
