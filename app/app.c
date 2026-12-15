@@ -54,7 +54,8 @@ typedef struct {
     uint32_t magic;
     uint8_t ver, slot, nsaved, playing;  /* slot: the saved patch playing (255: none) */
     uint8_t sync, cc_in, bt_on, usb_full; /* CLOCK INT / IN / OUT; CC IN; BT MIDI (bits 0-1 OFF, FIND ME, HOST; bit 2 CLOCK
-                                          * THRU); USB AUDIO's CONTROL (bit 0: FIXED) */
+                                          * THRU); USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT
+                                          * (bit 1: CLEAN, v0.17) */
     uint8_t usb_lvl, bright, follow, spare0;   /* its GAIN; the screen's BRIGHT; a followed tempo moving: VARISPEED or REPRINT */
     uint8_t spare[8];
     Patch cur;
@@ -85,7 +86,7 @@ static void settings_defaults(void)
 static int settings_ok(void)
 {
     if (set.magic != SET_MAGIC || set.ver < 1 || set.ver > SET_VER || set.nsaved > NSAVED || (set.slot != 255 && set.slot >= set.nsaved)) return 0;
-    if (set.sync >= NSYNC || set.cc_in > 1 || set.usb_full > 1 || set.usb_lvl > 100 || set.bright > 100 || set.follow > 1) return 0;
+    if (set.sync >= NSYNC || set.cc_in > 1 || set.usb_full > 3 || set.usb_lvl > 100 || set.bright > 100 || set.follow > 1) return 0;
     if (!patch_ok(&set.cur)) return 0;
     for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) return 0;
     return 1;
@@ -106,7 +107,7 @@ static void settings_load(void)
                                                     each brought back into range, the rest kept) */
         if (set.sync >= NSYNC) set.sync = SYNC_INT;
         if (set.cc_in > 1) set.cc_in = 1;
-        if (set.usb_full > 1) set.usb_full &= 1u;
+        if (set.usb_full > 3) set.usb_full &= 3u;
         if (set.usb_lvl > 100) set.usb_lvl = 80;
         if (set.bright > 100) set.bright = 80;
         if (set.follow > 1) set.follow = FOLLOW_VARI;
@@ -315,7 +316,7 @@ enum { PG_HOME, PG_TRACK, PG_TRACK2, PG_LENGTHS, PG_MACROS, PG_SCALE, PG_MIDI, P
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "TRACK", "TRACK 2", "LENGTHS", "MACROS", "SCALE", "MIDI", "USB AUDIO", "BLUETOOTH", "MOTION", "WEAR", "TRACK 3", "REVERB", "REVERB SENDS", "ECHO SENDS", "SPEED", "PANS", "ECHO" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_LFO, B_LFO, B_EDIT, B_FX, B_FX, B_FX, B_GLO, B_ENV, B_FX };   /* (v0.5, the owner's: MOTION and WEAR on LFO) */
 enum { K_NONE, K_PCT, K_HZ, K_RVT, K_ECT, K_SPDQ, K_GLIDE, K_ETIME, K_CHAR, K_DDOES, K_STYLE, K_SOUND, K_PAN, K_SPEED, K_LEN, K_KEY, K_SCALE, K_BARS, K_TEMPO, K_ONOFF, K_CLOCK, K_FOLLOW, K_TSPD,
-       K_REC, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
+       K_REC, K_ROUTE, K_ULVL, K_MOOD, K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen track's (an array of NTRK), 2 the settings, 3 a track by the knob (an array) */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
 #define PO(f) (uint16_t)__builtin_offsetof(Patch, f)
@@ -328,7 +329,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "SPEED", K_MOOD, 0, PO(mood) }, { "MOVEMENT", K_PCT, 0, PO(move) }, { "AGE", K_PCT, 0, PO(age) }, { "DRIFT", K_PCT, 0, PO(drift) } },   /* (the siblings' order: MOOD, ACTIVITY, EVOLVE, DRIFT; the owner's: DRIFT on the right, and MOOD called SPEED) */
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "LOOP", K_BARS, 0, PO(bars) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "TEMPO MOVES", K_FOLLOW, 2, SO(follow) }, { "CC IN", K_ONOFF, 2, SO(cc_in) }, { "BRIGHT", K_PCT, 2, SO(bright) } },
-    { { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
+    { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
     { { "BT MIDI", K_BT, 2, SO(bt_on) }, { "DEVICE", K_BTDEV, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONNECT", K_BTLINK, 2, 0 } },
     /* FX (the owner's): the character of MOVEMENT and AGE, and what DRIFT does; 12 o'clock as v0.3 */
     { { "WOW", K_CHAR, 0, PO(ext) + EXT_WOW }, { "FLUTTER", K_CHAR, 0, PO(ext) + EXT_FLUTTER }, { "CHORUS", K_CHAR, 0, PO(ext) + EXT_CHORUS }, { "DRIFT DOES", K_DDOES, 0, PO(ext) + EXT_DDOES } },
@@ -475,6 +476,7 @@ static void knob_text(int pg, int k, char *s)
     switch (kn->kind) {
     case K_NONE: break;
     case K_REC: text_cat(s, v & 1 ? "FIXED" : "MASTER"); break;
+    case K_ROUTE: text_cat(s, v >> 1 & 1 ? "CLEAN" : "MIX"); break;   /* (the owner's: CLEAN, the reverb and echo out) */
     case K_SOUND: { int q = sound_pos(ui.sel);
         if (ui.sel == TR_KICK && q < NUM_KICKS) { text_cat(s, "KICK "); text_cat(s, KICK_NAME[q]); }
         else text_cat(s, ENGINE_NAME[(ui.sel == TR_KICK ? q - NUM_KICKS : q) % NUM_ENGINES]);
@@ -532,6 +534,7 @@ static float knob_frac(int pg, int k)
     switch (kn->kind) {
     case K_NONE: return 0.0f;
     case K_REC: return (float)(v & 1);
+    case K_ROUTE: return (float)(v >> 1 & 1);
     case K_SOUND: return (float)sound_pos(ui.sel) / (float)(sound_n(ui.sel) - 1);
     case K_SPEED: return (float)v / (NUM_SPEEDS - 1);
     case K_STYLE: { int n = style_count(ui.sel, set.cur.drone); return (float)style_of(ui.sel, set.cur.drone, v) / (float)(n - 1); }
@@ -758,9 +761,10 @@ static void knob_turn(int k, int d)
     }
     int v = *p, lo = 0, hi = 100, step = 2, wrap = 0;
     if (kn->kind == K_REC) v = *p & 1;
+    if (kn->kind == K_ROUTE) v = *p >> 1 & 1;
     if (kn->kind == K_CLOCK && CLK_THRU) v = NSYNC;
     switch (kn->kind) {
-    case K_REC: case K_ONOFF: case K_FOLLOW: hi = 1; step = 1; break;
+    case K_REC: case K_ROUTE: case K_ONOFF: case K_FOLLOW: hi = 1; step = 1; break;
     case K_ULVL: step = 5; break;
     case K_PAN: step = 2; break;
     case K_MOOD: {                               /* (on NOTES a click is a semitone, on OCTAVES an octave: v0.13) */
@@ -815,6 +819,7 @@ static void knob_turn(int k, int d)
     if (wrap) v = ((v - lo) % (hi - lo + 1) + (hi - lo + 1)) % (hi - lo + 1) + lo;
     else v = v < lo ? lo : v > hi ? hi : v;
     if (kn->kind == K_REC) *p = (uint8_t)((*p & 2u) | (unsigned)v);
+    else if (kn->kind == K_ROUTE) *p = (uint8_t)((*p & 1u) | (unsigned)v << 1);
     else if (kn->kind == K_CHAR || kn->kind == K_HZ || kn->kind == K_DDOES || kn->kind == K_RVT || kn->kind == K_ECT) *p = (uint8_t)(v + 1);   /* (stored + 1: zero is the default) */
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
@@ -841,6 +846,7 @@ static void settings_apply(void)
         }
     }
     plat_usb_audio_full(set.usb_full & 1);
+    eng.clean = set.usb_full >> 1 & 1;            /* (v0.17, the owner's) OUTPUT CLEAN: the reverb and the echo out */
     colours_step(0.0f);
 }
 
@@ -1346,7 +1352,8 @@ static void draw_list(void)
 }
 static void draw_panel_rows(int y0);
 
-/* (the test build's: numbers on the screen, to see where the sound is lost on the FM-1) */
+/* (v0.16.3's test numbers; from v0.17 hidden: HOME held 3 s shows them, to see where the sound went if it ever goes
+ * silent again. Their counters in tape_track and app_render still run, as v0.16.3's did, which played) */
 static void dg_num(char *s, float v, int scale)
 {
     char t[16];
@@ -1382,9 +1389,19 @@ static void diag_draw(void)
     cv_text(2, y, &FONT_XS, s, C_TXT);
 }
 
+/* a track's meter as shown (v0.17, the owner's "nothing on the meters": its level was drawn straight, a tenth of the bar
+ * at an ordinary level): in decibels, -42 dB at the bottom, full scale at the top */
+static float meter_shown(int s)
+{
+    float m = eng.meter[s];
+    if (!(m > 0.008f)) return 0.0f;              /* (under -42 dB; NaN too) */
+    return fm_minf((6.0206f * fm_log2f(m) + 42.0f) * (1.0f / 42.0f), 1.0f);
+}
 static void draw_view(void)
 {
     uint32_t now = plat_ms();
+    static uint32_t home_at; int diag_on = 0;   /* (HOME held 3 s: the test numbers) */
+    if (ui.btn >> B_HOME & 1u) { if (!home_at) home_at = now | 1u; diag_on = now - home_at >= 3000u; } else home_at = 0;
     int panel = panel_on_();
     int vh = panel ? PANEL_TOP : VIEW_H;
     vrings_step(vh);
@@ -1400,7 +1417,7 @@ static void draw_view(void)
             if (eng.pstate) text_cat(t, "  PRINTING");
             cv_text(4, 17, &FONT_XS, t, eng.pstate ? C_RED : C_SUB);
         }
-        diag_draw();
+        if (diag_on) diag_draw();
         if (!set.playing) { int w = text_w(&FONT_M, "STOPPED"); int yy = vh / 2 - 12; cv_rect(120 - w / 2 - 6, yy - 3, w + 12, 28, C_BLACK); cv_text(120 - w / 2, yy, &FONT_M, "STOPPED", C_SUB); }
         if (panel && top + h > PANEL_TOP) { cv_rect(0, PANEL_TOP, 240, PANEL_H, C_BLACK); draw_panel_rows(PANEL_TOP); }
         if (now < ui.list_until) draw_list();
@@ -1419,7 +1436,7 @@ static void draw_header(void)
         char t[24]; int_text(shown_bpm(), t); text_cat(t, eng.ext_bpm > 20.0f ? " BPM IN" : " BPM");
         cv_text(4, 17, &FONT_XS, t, C_SUB);
         int x = 4 + text_w(&FONT_XS, t) + 10;
-        for (int k = 0; k < NTRK; k++) { int s = ORD[k]; cv_rect(x, 19, 6, 6, dimc(TRK_C[s], 0.3f + 0.7f * eng.meter[s])); x += 10; }
+        for (int k = 0; k < NTRK; k++) { int s = ORD[k]; cv_rect(x, 19, 6, 6, dimc(TRK_C[s], 0.3f + 0.7f * meter_shown(s))); x += 10; }
     }
     if (eng.pstate) cv_text(236 - text_w(&FONT_XS, "PRINTING"), 17, &FONT_XS, "PRINTING", C_RED);
     cv_rect(0, HEAD_H - 1, 240, 1, C_RULE);
@@ -1436,13 +1453,13 @@ static void draw_home_panel(int y0, int speeds)  /* HOME: the four levels (HOME 
         cv_text(cx - text_w(&FONT_XS, nm) / 2, y0 + 8, &FONT_XS, nm, set.cur.ext[EXT_MUTE] >> s & 1u ? C_SUB : TRK_C[s]);
         cv_rect(cx - 9, top, 18, h, C_WELL);
         char v[8];
+        {   int m = (int)(meter_shown(s) * (float)h);   /* (its level, behind: v0.17, the speeds' page too) */
+            cv_rect(cx - 7, top + h - m, 14, m, dimc(TRK_C[s], speeds ? 0.4f : 0.65f)); }
         if (speeds) {
             int sp = set.cur.spd[s], my = top + 2 + sp * (h - 4) / (NUM_SPEEDS - 1);   /* (x2 at the top, -x2 at the bottom) */
             cv_rect(cx - 13, my - 1, 26, 3, C_WHITE);
             v[0] = 0; text_cat(v, SPEED_NAME[sp]);
         } else {
-            int m = (int)(eng.meter[s] * (float)h);
-            cv_rect(cx - 7, top + h - m, 14, m, dimc(TRK_C[s], 0.65f));
             int lv = set.cur.level[s], my = top + h - lv * h / 100;
             cv_rect(cx - 13, my - 1, 26, 3, C_WHITE);
             int_text(lv, v);
@@ -1482,7 +1499,7 @@ static void draw_panel_rows(int y0)
         cv_text(x + 10, y0 + 20, &FONT_M, v, pc);
     } else {
         static const char *const HINT[NPAGES] = { "", "SELECT CHOOSES THE TRACK", "SELECT CHOOSES THE TRACK", "EACH LOOP AT DRIFT 100, STEPS",
-            "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "THE RECORDING'S LEVEL", "",
+            "THE TAPE: SPEED, WOBBLE, WEAR, DRIFT", "THE HARMONY, THE LOOP, THE TEMPO", "SYNC WITH ITS SIBLINGS", "MIX OR CLEAN; THE RECORDING'S LEVEL", "",
             "MOVEMENT'S PARTS; WHAT DRIFT MOVES", "AGE'S PARTS", "HOW ITS NOTES SLIDE", "THE REVERB: TYPE, SIZE, ITS CUTS", "EACH TRACK INTO THE REVERB", "EACH TRACK INTO THE ECHO", "SPEED: STEPS; PRINT: LONGER, DARKER", "EVERY TRACK'S PLACE, LEFT TO RIGHT", "THE ECHO: TYPE, TIME, REPEATS, CUT" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dimc(C_SUB, 0.8f));
@@ -1674,6 +1691,8 @@ int app_expect(const char *what, int *got)
         *got = (int)(err * 100.0f + (err < 0 ? -0.5f : 0.5f)); return 1;
     }
     if (!strcmp(what, "page")) *got = ui.page;
+    else if (!strcmp(what, "clean")) *got = eng.clean * 10 + (set.usb_full & 1);   /* (v0.17: OUTPUT CLEAN, tens; CONTROL FIXED, units) */
+    else if (!strcmp(what, "rv_now")) *got = (int)(eng.T.rv_now * 1000.0f);
     else if (!strcmp(what, "sel")) *got = ui.sel;
     else if (!strcmp(what, "nsaved")) *got = set.nsaved;
     else if (!strcmp(what, "saved")) *got = set.slot == 255 ? -1 : set.slot;

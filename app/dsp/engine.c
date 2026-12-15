@@ -393,6 +393,12 @@ void engine_block_begin(Engine *e, int n)
             pmax = fm_maxf(pmax, push); emax = fm_maxf(emax, epush);
         }
         T->rv_push = pmax; T->ec_push = emax;                       /* (tape_mix makes up the return's level as the dry goes) */
+        if (e->clean) {                          /* (v0.17, the owner's) OUTPUT CLEAN: nothing more into the reverb or the echo,
+                                                    every track's dry back at full; tape_mix glides there (~0.1 s) and the
+                                                    tails left ring out */
+            T->rv_amt = T->ec_amt = 0.0f; T->rv_push = T->ec_push = 0.0f;
+            for (int i = 0; i < NTRK; i++) T->rv_dry[i] = 1.0f;
+        }
     }
     if (e->frz_req) {                            /* FREEZE pressed: held at once; pressed again, let go at the loop's start */
         e->frz_req = 0;

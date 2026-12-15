@@ -369,5 +369,8 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   reverb and the echo out, `Engine.clean`, `set.usb_full` bit 1 as the siblings'; their sends 0 and every dry 1, glided,
   tails ring out; render CLEAN=1/2; tests/clean.txt), the meters in decibels (`meter_shown`: -42 dB..0) and behind the
   speeds when HOME is held.
+- v0.17 (the owner's pick: "With PRINT, numbers hidden", told it might go silent again): main's v0.16.3 (PRINT, the
+  diag counters in tape_track and app_render kept running) + branch next's CLEAN and meters; `diag_draw` only while
+  HOME is held 3 s (manual 21: photo it if it goes silent). If it goes silent: v0.16.2/v0.16.3 are the fallbacks.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

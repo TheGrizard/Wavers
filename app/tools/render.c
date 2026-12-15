@@ -88,6 +88,7 @@ int main(int argc, char **argv)
     clock_t c0 = clock();
     for (long done = 0; done < frames; done += BLKN) {
         double t = (double)done / (double)SR;
+        {   int cm = envi("CLEAN", 0); eng.clean = cm == 1 || (cm == 2 && t >= 20.0);   /* (v0.17: CLEAN=1 the output CLEAN; 2 switched to it at 20 s) */ }
         if (getenv("KEYTEST") && atoi(getenv("KEYTEST")) == 3) {   /* a phrase in the patch's key from 10 s: root, fifth,
                                                     octave, fifth, root, half a second each (the keys following SPEED) */
             static int kn = -1; static const int ph[] = {0, 7, 12, 7, 0, 7, 12, 19};

@@ -52,6 +52,7 @@ struct Engine {
     volatile float beat_adj;             /* following: how far our beat is off the leader's, taken up gently */
     volatile int sync_req;               /* a Start: the top of the bar */
     int playing;
+    int clean;                           /* (v0.17) USB AUDIO's OUTPUT CLEAN: no reverb or echo (the owner's own effects instead) */
     int quant;                           /* MOOD in clock-friendly steps (a clock followed or led), else a free sweep */
     float mood_spd;
     /* each track's place, steps into its loop, where the clock says */

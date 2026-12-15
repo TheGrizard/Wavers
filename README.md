@@ -19,7 +19,7 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 | K1-K4 | the tracks' levels (kick or drone, bass, pad, melody); HOME held: their speeds (x2, x1, x1/2, x1/4, reversed); HOME held + the bottom four white keys (lit): mutes |
 | REC | four new loops in a new kind of tape (AIRPORT, BOARDS, PULSE, LULLABY, DUB, HAZE, CHORALE, MACHINE); held: new phrases; SEL + REC: the chosen track anew; EDIT + REC: its sound alone; ENV + REC: new pans; FX + REC: new effects; LFO + REC: new MOVEMENT and AGE characters; SEQ + REC: new drift lengths |
 | GLO | SPEED (the tape's, through a stop into reverse), MOVEMENT, AGE, DRIFT; again: key, scale, loop, tempo; again: SPEED's STEPS (FREE, NOTES, OCTAVES) |
-| EDIT | the chosen track's sound (38 engines: After Images' and Bubble Gardens'), ENTROPY and how it plays (PLAYS); a third time: GLIDE; SEQ: the drift lengths; ARP: MIDI clock, USB audio, Bluetooth |
+| EDIT | the chosen track's sound (38 engines: After Images' and Bubble Gardens'), ENTROPY and how it plays (PLAYS); a third time: GLIDE; SEQ: the drift lengths; ARP: MIDI clock, USB audio (MIX, or CLEAN without the reverb and echo), Bluetooth |
 | FX | each track's reverb send (past halfway: all reverb); again, its echo send; again, SPACE: reverb type (ROOM, HALL, SHIMMER, DARK), SIZE, echo type (TAPE, PING-PONG, DUB, REVERSE), TIME (1/16 to 1/2, triplets too) |
 | ENV | every track's pan, on one page |
 | LFO | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES (lengths, level and pan, or both); again, WEAR: BLEED, DULL, NOISE, GLUE |
