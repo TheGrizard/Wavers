@@ -26,6 +26,10 @@
 #include "dsp/engine.h"
 #include "btdev.h"
 
+#ifdef PLAT_HOST
+#include "audit_host.h"                    /* (the layout check: tests/layout.txt) */
+#endif
+
 static Engine eng PLAT_POOL;
 
 /* the tape: on the FM-1 every byte of RAM nothing else is linked into (device/app_packed.ld: _pool_end .. _sram_end,
@@ -709,13 +713,14 @@ static void info(void)
 {
     char s[28] = "CPU ", n[8];
     int_text((int32_t)plat_cpu_pct(), n); text_cat(s, n); text_cat(s, "%");
-    pop("WAVERS", s, store_ok ? C_TXT : C_RED);
+    char hd[32] = "WAVERS";                     /* (v0.17: the rare ones up here, the third line kept to what fits) */
+    if (c2_late) { char m[12]; text_cat(hd, ", "); int_text((int32_t)(c2_late > 999u ? 999u : c2_late), m); text_cat(hd, m); text_cat(hd, " LATE"); }
+    if (!store_ok) text_cat(hd, ", NO SAVING");
+    pop(hd, s, store_ok ? C_TXT : C_RED);
     text_cat(ui.pop_3, two_cores && plat_cpu2_on() ? "2 CORES" : "1 CORE");
     {   char m[12]; text_cat(ui.pop_3, "  "); int_text((int32_t)drops(), m); text_cat(ui.pop_3, m); text_cat(ui.pop_3, " DROPS"); }
     {   char m[12]; int d = (int)(fit_s() * 10.0f + 0.5f); text_cat(ui.pop_3, "  TAPE "); int_text(d / 10, m); text_cat(ui.pop_3, m);
         text_cat(ui.pop_3, "."); m[0] = (char)('0' + d % 10); m[1] = 0; text_cat(ui.pop_3, m); text_cat(ui.pop_3, " S"); }
-    if (c2_late) { char m[12]; text_cat(ui.pop_3, "  "); int_text((int32_t)c2_late, m); text_cat(ui.pop_3, m); text_cat(ui.pop_3, " LATE"); }
-    if (!store_ok) text_cat(ui.pop_3, "  NO SAVING");
     ui.pop_until = plat_ms() + 3500u;
 }
 
@@ -1328,14 +1333,21 @@ static void frame_box(int x, int y, int w, int h, uint16_t c)
 }
 static void draw_popup(void)
 {
-    int wt = text_w(&FONT_S, ui.pop_t), ws = text_w(&FONT_M, ui.pop_s), w3 = ui.pop_3[0] ? text_w(&FONT_S, ui.pop_3) : 0;
+    /* (v0.17, the owner's "the text overlaps": a line too wide for the box takes a smaller font, never runs past it) */
+    const felucca_font_t *ft = text_w(&FONT_S, ui.pop_t) <= 212 ? &FONT_S : &FONT_XS;
+    const felucca_font_t *fs = text_w(&FONT_M, ui.pop_s) <= 212 ? &FONT_M : text_w(&FONT_B, ui.pop_s) <= 212 ? &FONT_B : &FONT_XS;
+    const felucca_font_t *f3 = text_w(&FONT_S, ui.pop_3) <= 212 ? &FONT_S : &FONT_XS;
+    int wt = text_w(ft, ui.pop_t), ws = text_w(fs, ui.pop_s), w3 = ui.pop_3[0] ? text_w(f3, ui.pop_3) : 0;
     int w = wt > ws ? wt : ws; if (w3 > w) w = w3;
-    w = clamp(w + 28, 120, 236);
+    w = clamp(w + 24, 120, 236);
     int h = ui.pop_3[0] ? 78 : 58, y0 = ((panel_on_() ? PANEL_TOP : VIEW_H) - h) / 2 + 4;
     frame_box(120 - w / 2, y0, w, h, ui.pop_c);
-    cv_text(120 - wt / 2, y0 + 7, &FONT_S, ui.pop_t, ui.pop_c);
-    cv_text(120 - ws / 2, y0 + 25, &FONT_M, ui.pop_s, C_TXT);
-    if (ui.pop_3[0]) cv_text(120 - w3 / 2, y0 + 54, &FONT_S, ui.pop_3, C_SUB);
+    cv_text(120 - wt / 2, y0 + 7, ft, ui.pop_t, ui.pop_c);
+    cv_text(120 - ws / 2, y0 + (fs == &FONT_M ? 25 : 29), fs, ui.pop_s, C_TXT);
+    if (ui.pop_3[0]) cv_text(120 - w3 / 2, y0 + 54 + (f3 == &FONT_XS ? 2 : 0), f3, ui.pop_3, C_SUB);
+#ifdef PLAT_HOST
+    if (wt > 212 || ws > 212 || w3 > 212) aud_note("popup too wide", ui.pop_t, ui.pop_s, ui.pop_3);
+#endif
 }
 static void draw_list(void)
 {
@@ -1518,12 +1530,43 @@ static void draw_panel_rows(int y0)
             } else { int tx2 = cx - text_w(&FONT_XS, nm) / 2; cv_text(tx2 < 4 ? 4 : tx2, y, &FONT_XS, nm, nc); }
         }
         char v[24]; knob_text(pg, k, v);
-        int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56;
-        const felucca_font_t *f = text_w(&FONT_M, v) <= room ? &FONT_M : text_w(&FONT_B, v) <= room + 2 ? &FONT_B : &FONT_XS;
-        if (text_w(f, v) > room + 2) v[9] = 0;
-        int vx = cx - text_w(f, v) / 2; if (vx < 4) vx = 4;
+        int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 110 : 53;   /* (v0.17: a gap kept between the columns' values) */
+        const felucca_font_t *f = text_w(&FONT_M, v) <= room ? &FONT_M : text_w(&FONT_B, v) <= room ? &FONT_B : &FONT_XS;
+        if (f == &FONT_XS && text_w(f, v) > room + 4) {   /* (v0.17, the owner's "the text overlaps": a value too wide for
+             * its column goes on two lines, MINOR / PENT, PING- / PONG, MIXO- / LYDIAN, rather than running into the next
+             * column or being cut short) */
+            static const char *const HYPH[][2] = { { "MIXOLYDIAN", "MIXO-LYDIAN" }, { "SYNCOPATED", "SYNCO-PATED" } };
+            char w2[28]; int n = 0;
+            for (; v[n] && n < 27; n++) w2[n] = v[n];
+            w2[n] = 0;
+            for (unsigned h = 0; h < sizeof HYPH / sizeof *HYPH; h++) if (!strcmp(v, HYPH[h][0])) { n = 0; for (; HYPH[h][1][n]; n++) w2[n] = HYPH[h][1][n]; w2[n] = 0; }
+            int cut = -1, keep = 0;
+            for (int j = 0; w2[j]; j++) { if (w2[j] == ' ') { cut = j; keep = 0; break; } if ((w2[j] == '-' || w2[j] == '+') && cut < 0) { cut = j; keep = 1; } }
+            if (cut > 0) {
+                char a2[28], b2[28]; int j = 0;
+                for (; j < cut + keep; j++) a2[j] = w2[j];
+                a2[j] = 0;
+                for (j = 0; w2[cut + 1 + j]; j++) b2[j] = w2[cut + 1 + j];
+                b2[j] = 0;
+                const felucca_font_t *f2 = text_w(&FONT_B, a2) <= room && text_w(&FONT_B, b2) <= room ? &FONT_B : &FONT_XS;
+                if (text_w(f2, a2) <= room + 4 && text_w(f2, b2) <= room + 4) {
+                    int y2 = f2 == &FONT_B ? y + 12 : y + 15, dy = f2 == &FONT_B ? 14 : 12;
+                    cv_text(cx - text_w(f2, a2) / 2, y2, f2, a2, hot ? C_WHITE : C_TXT);
+                    cv_text(cx - text_w(f2, b2) / 2, y2 + dy, f2, b2, hot ? C_WHITE : C_TXT);
+                    goto bar;
+                }
+            }
+#ifdef PLAT_HOST
+            if (aud_on) aud_note("value cut short", v, 0, 0);
+#endif
+            v[9] = 0;
+        }
+        int vcx = room > 56 && text_w(f, v) > 56 ? cx + 30 : cx;   /* (a wide value beside an empty knob: centred over the two, not
+                                                    run into its left neighbour's: the owner's "the text overlaps") */
+        int vx = vcx - text_w(f, v) / 2; if (vx < 4) vx = 4; if (vx + text_w(f, v) > 236) vx = 236 - text_w(f, v);
         if (knob_of(pg, k)->kind == K_BTDEV) vx = cx - 26;
         cv_text(vx, y + (f == &FONT_M ? 14 : 18), f, v, hot ? C_WHITE : C_TXT);
+    bar:
         if (knob_of(pg, k)->kind == K_NONE) continue;
         int bw = 48, fill = (int)(knob_frac(pg, k) * (float)bw + 0.5f);
         cv_rect(cx - bw / 2, y + 44, bw, 4, C_WELL);
@@ -1645,6 +1688,11 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 static Patch mark_p;                             /* (the tests': a patch noted, to see which parts a roll kept) */
+#ifdef PLAT_HOST
+#define AUDIT_PART2
+#include "audit_host.h"
+#endif
+
 int app_expect(const char *what, int *got)
 {
     if (!strcmp(what, "markall")) { mark_p = set.cur; *got = 0; return 1; }
@@ -1690,6 +1738,9 @@ int app_expect(const char *what, int *got)
         float err = ((float)clk_n / 24.0f) - eng.step * 0.25f; err -= 4.0f * fm_floorf(err * 0.25f + 0.5f);
         *got = (int)(err * 100.0f + (err < 0 ? -0.5f : 0.5f)); return 1;
     }
+#ifdef PLAT_HOST
+    if (!strcmp(what, "audit")) { *got = audit_all(); return 1; }
+#endif
     if (!strcmp(what, "page")) *got = ui.page;
     else if (!strcmp(what, "clean")) *got = eng.clean * 10 + (set.usb_full & 1);   /* (v0.17: OUTPUT CLEAN, tens; CONTROL FIXED, units) */
     else if (!strcmp(what, "rv_now")) *got = (int)(eng.T.rv_now * 1000.0f);

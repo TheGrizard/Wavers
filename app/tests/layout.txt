@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# (v0.17.1, the owner's "on some of the menus the text overlaps") every page's panel at every value of every knob,
+# turned and not, each track chosen; HOME's panel at every speed; the popups at their widest; every patch name: no text
+# runs into another (3 px apart at least), off the screen or is cut short (app.c audit_all)
+wait 12000
+expect audit 0
