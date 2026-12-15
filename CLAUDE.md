@@ -374,5 +374,12 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   HOME is held 3 s (manual 21: photo it if it goes silent). If it goes silent: v0.16.2/v0.16.3 are the fallbacks.
   v0.17's device build: free 276,276 B, the tape 268,084 B (host `tape_ram` 268,000 under it).
   On the owner's main FM-1: "It works!" (sound, PRINT, numbers hidden). The root cause is still unknown.
+- v0.17.1 (the owner's "on some of the menus the text overlaps"): `app/audit_host.h` (host only, included twice by
+  app.c: the FM-1's compiler has no stdio) records every `cv_text` box; `expect audit` (tests/layout.txt) walks every
+  page x knob x value (turned and not, each track), HOME's panel, the popups at their widest and every patch name, and
+  fails on texts closer than 3 px, off the screen or cut short. Found and fixed: SPEED's PRINT value (room 112 beside an
+  empty knob, but centred on its own column) ran into SPEED's; REVERB's LOW/HIGH CUT values touched; MINOR PENT,
+  MIXOLYDIAN, SYNCOPATED, PING-PONG, LEVEL+PAN cut at 9 letters (now two lines: at a space, after - or +, or `HYPH[]`);
+  the info popup's LATE and NO SAVING moved to its title; popup lines too wide take a smaller font.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
