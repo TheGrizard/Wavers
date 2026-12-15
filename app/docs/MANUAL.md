@@ -179,9 +179,10 @@ Stopped, the screen says so:
 ![Levels](img/levels.png)
 
 At home, **K1 to K4** are the four tracks' **levels**, 0 to 100. Turning one shows the four together, with a meter of
-how loud each is right now; the panel goes again after a moment.
+how loud each is right now (in decibels: the bottom is very quiet, the top full); the panel goes again after a moment.
+The four small squares at the top left glow with the same meters all the time.
 
-**Hold HOME** and K1 to K4 are the four **speeds**, in clock divisions so the loops stay on the beat:
+**Hold HOME** and K1 to K4 are the four **speeds**, in clock divisions so the loops stay on the beat (the meters dimmer behind them):
 
 ![Speeds](img/speeds.png)
 
@@ -507,6 +508,7 @@ Plugged into a computer, the FM-1 is a stereo audio input: record the tape strai
 
 | Knob | Setting |
 |---|---|
+| K1 | **OUTPUT**: MIX (all of it), or CLEAN (the tape without the reverb and the echo, for your own effects; the speaker hears the same). Switched while playing, the reverb and echo already sounding ring out |
 | K3 | **CONTROL**: MASTER (the volume knob sets the recording's level too), or FIXED (GAIN does; the volume knob is only the speaker's) |
 | K4 | **GAIN**: the recording's level, when FIXED |
 
