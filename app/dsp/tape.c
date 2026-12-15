@@ -2,6 +2,8 @@
 /* Wavers: the tape. See tape.h. Prototyped on the desktop first (the owner's demos, December 2026): measured there,
  * the tracks and the mix ~33-41 M instructions a second (MOVEMENT and AGE at nothing .. full), the record head ~24 M. */
 #include "tape.h"
+#undef TAPE_SR
+#define TAPE_SR (T->sr)                  /* (v0.16.1: through T, never the global: see Tape.sr) */
 
 /* ------------------------------------------------------------------ IMA ADPCM, 64-sample blocks each decoding alone */
 static const int16_t STEP[89] = {
@@ -163,14 +165,15 @@ void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
         rng_seed(&t->rng, 0x7A9Eu + (uint32_t)i * 977u);
         T->spd[i] = 1.0f; T->level[i] = 0.8f; T->mute_now[i] = 1.0f; T->t[i].shelf_g = 1.0f;
     }
+    T->sr = (float)TAPE_SR_FULL;
     T->ratio = 1.0f; T->comp_g = 1.0f; T->inc0 = (float)TAPE_SR / HR;
     T->k_wow = T->k_flutter = T->k_chorus = T->k_bleed = T->k_dull = T->k_noise = T->k_glue = 1.0f;
 }
 
 int32_t tape_cap_samples(const Tape *T) { return T->t[0].cap / TBB * TB; }
 
-float tape_sr = (float)TAPE_SR_FULL;
-void tape_set_rate(Tape *T, float sr) { tape_sr = sr; T->inc0 = sr / HR; }
+float tape_sr = (float)TAPE_SR_FULL;            /* (the app's and the tools' copy; this file reads T->sr) */
+void tape_set_rate(Tape *T, float sr) { tape_sr = sr; T->sr = sr; T->inc0 = sr / HR; }
 
 void tape_layout(Tape *T, int L0, float step_s)
 {
@@ -309,8 +312,7 @@ int print_track(Tape *T, int i, const float *in, int n)
  * reads as louder than its meter says: the owner's "piercing"), and how much of a track's top cut each band feels */
 static const float LOUD_DB[NBAND] = { 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3.0f, 4.0f };
 static const float SHELF_F[NBAND] = { 0.0f, 0.0f, 0.0f, 0.08f, 0.3f, 0.6f, 0.85f };
-static int mix_nb = NBAND;                 /* (v0.16: the bands a slower tape has) */
-static float mix_err(const float bd[NTRK][NBAND], const float *x, const float *sh)
+static float mix_err(const float bd[NTRK][NBAND], const float *x, const float *sh, int mix_nb)   /* (mix_nb: the bands a slower tape has) */
 {
     float m[NBAND], mean = 0;
     for (int b = 0; b < mix_nb; b++) {
@@ -332,7 +334,7 @@ static float mix_err(const float bd[NTRK][NBAND], const float *x, const float *s
 void print_end(Tape *T)
 {
     float bd[NTRK][NBAND], x[NTRK];
-    mix_nb = T->nband > 2 ? T->nband : NBAND;
+    int mix_nb = T->nband > 2 ? T->nband : NBAND;
     for (int i = 0; i < NTRK; i++) {
         Track *t = &T->t[i];
         if (t->nss) {                            /* (a track just printed: measured anew; the others as they were) */
@@ -345,15 +347,15 @@ void print_end(Tape *T)
         t->locked = 0;
     }
     float sh[NTRK] = { 0 };                     /* (each track's top cut, dB: 0 to -9, found with the levels) */
-    float best = mix_err(bd, x, sh);
+    float best = mix_err(bd, x, sh, mix_nb);
     for (float st = 3.0f; st > 0.2f; st *= 0.5f)
         for (int it = 0; it < 12; it++) {
             int moved = 0;
             for (int i = 0; i < NTRK; i++) for (int s = -1; s <= 1; s += 2) {
-                x[i] += st * (float)s; float e = mix_err(bd, x, sh);
+                x[i] += st * (float)s; float e = mix_err(bd, x, sh, mix_nb);
                 if (e < best) { best = e; moved = 1; } else x[i] -= st * (float)s;
                 float s0 = sh[i]; sh[i] = fm_minf(fm_maxf(sh[i] + st * (float)s, -9.0f), 0.0f);
-                e = mix_err(bd, x, sh);
+                e = mix_err(bd, x, sh, mix_nb);
                 if (e < best) { best = e; moved = 1; } else sh[i] = s0;
             }
             if (!moved) break;

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0f */
 /* Wavers: the engine. See engine.h. */
 #include "engine.h"
+#undef TAPE_SR
+#define TAPE_SR (e->T.sr)                /* (v0.16.1: through the Tape, never the global: see Tape.sr) */
 
 static float u(int v) { return (float)v * 0.01f; }
 #define RV_W 0.5f                         /* the reverb's send at REVERB 50 (35 sounds as v0.4's) */

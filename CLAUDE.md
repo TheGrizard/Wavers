@@ -332,5 +332,19 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   (two more biquads a track), playing unchanged; a LONG print lasts twice as long. Host `tape_ram` 268,000 (render KB
   261) for the ~1.7 KB more RAM. tests/print.txt (hooks `tape_sr`, `loop_ms`). Renders: BOARDS and LULLABY at all three.
   v0.16's device build: free 276,392 B, the tape 268,200 B (host `tape_ram` 268,000 under it).
+- v0.16.1 (the owner's: v0.16 "not getting any sound out of FM1 ... it works in browser"; "when it first powered up I
+  got sound but now nothing", HOME's meters still; v0.15 fine): v0.16 made the tape's rate a file-scope float
+  (`tape_sr`) read by `tape_track`/`print_track`, which run on the second core for tracks 1-2. Sound through the first
+  pass (locked: no wow), silence once unlocked: the wow's displacement is MOVEMENT x depth x TAPE_SR, so a wrong rate
+  read there made the read point garbage, NaN into the mix, all silent (the device turns NaN into 0; host and browser
+  read the right value). Not reproducible off the device; the likeliest mechanism small (4-byte) globals not read
+  right on the second core. Now the rate lives in the Tape (`Tape.sr`, set with the global by `tape_set_rate`),
+  tape.c and engine.c read it through T / e->T (`#define TAPE_SR` re-pointed in each), mix_err takes its band count as
+  an argument, and the other two small globals the second core's code read are gone from it (voice.c `g_voice_floor`
+  -> `VOICE_FLOOR`; drums.c `drums_level_raw`, never set here). Host renders bit-identical. Rule: code that can run
+  on the second core (engine_block_track and all it calls: voices, kick/drums, tape_track, print_track) reads no
+  file-scope variable but tables filled at boot (g_sine); state goes in the structs it is handed. Also: turning PRINT
+  sets SPEED, MOVEMENT, AGE, DRIFT and the tracks' speeds back, as REC (the owner's: the screen simple while a long
+  print runs, which takes the load to ~90%).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

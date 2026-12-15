@@ -492,7 +492,9 @@ darker, as a cassette at long-play does:
 Turning it makes the loop as many times longer as fits (two bars become four) and prints every track again, so the
 melodies have room to run on rather than repeat. A slower tape filters the synth more steeply on the way in, so the
 lower rate doesn't fold the high notes back as harsh digital aliasing. PRINT is saved with the patch, and REC keeps it:
-choose LONG and every new tape is a long one, with longer loops dealt. Back on NORMAL, the loop shortens to fit.
+choose LONG and every new tape is a long one, with longer loops dealt. Back on NORMAL, the loop shortens to fit. Turning
+PRINT also sets SPEED, MOVEMENT, AGE and DRIFT back to their starts, as REC does, so the long print runs with the
+screen at its simplest.
 
 ## 13. ARP: MIDI, USB audio, Bluetooth
 

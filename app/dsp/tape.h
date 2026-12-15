@@ -91,6 +91,8 @@ typedef struct {
     float pan[NTRK], level[NTRK];        /* -1..1; 0..1 */
     /* the print */
     int printing; float bleed; int32_t fold; float aa_c[4][5], bc[NBAND][5]; int aa_n, nband;
+    float sr;                            /* (v0.16.1) the tape's rate, read through T (the second core's tracks never read the
+                                            global `tape_sr`: v0.16 did, and on the FM-1 they went silent once the first pass ended) */
     /* the mix */
     float g_l[NTRK], g_r[NTRK], comp_env, comp_g;
     float ch_buf[2][512]; int ch_w; float ch_ph, ch_mv;
