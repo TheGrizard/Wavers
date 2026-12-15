@@ -17,6 +17,11 @@ if ! make -s -C app/tools WERROR=-Werror > "$out/dsp.log" 2>&1; then cat "$out/d
 if grep -nE "\b(abs|labs) *\(|\bsize_t\b|\bmemmove *\(|\b(printf|fprintf|sprintf|snprintf) *\(|#include <(stdio|stdlib)\.h>" app/app.c app/dsp/*.c app/dsp/*.h; then
     echo "FAIL: the app uses something the FM-1's compiler doesn't have"; fail=1
 fi
+# (v0.17.1: strcmp in the screen's code broke the FM-1's build) the C library's string calls, outside the simulator's
+# own parts (#ifdef PLAT_HOST), are not on the FM-1
+if awk '/^#ifdef PLAT_HOST/{h++} /^#if/ && !/^#ifdef PLAT_HOST/ && h{h++} /^#endif/ && h{h--; next} !h && /(^|[^A-Za-z0-9_])str(cmp|ncmp|cpy|ncpy|len|cat|chr|str)[ \t]*\(/{print FILENAME":"NR": "$0; bad=1} END{exit !bad}' app/app.c; then
+    echo "FAIL: a string call the FM-1 doesn't have, outside #ifdef PLAT_HOST"; fail=1
+fi
 # the device build's own source check (fm1-base tools/build.py mmio_check): no number that looks like a hardware
 # register's address in the app's code (v0.4's build failed on a seed written 0x40000)
 python3 - <<'PY' || fail=1

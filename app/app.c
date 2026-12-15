@@ -302,6 +302,7 @@ void app_init(void)
 
 /* ------------------------------------------------------------------ text */
 static void text_cat(char *d, const char *s) { while (*d) d++; while (*s) *d++ = *s++; *d = 0; }
+static int str_same(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }   /* (no strcmp on the FM-1) */
 static int strlen_(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static void int_text(int32_t v, char *b)
 {
@@ -1539,7 +1540,7 @@ static void draw_panel_rows(int y0)
             char w2[28]; int n = 0;
             for (; v[n] && n < 27; n++) w2[n] = v[n];
             w2[n] = 0;
-            for (unsigned h = 0; h < sizeof HYPH / sizeof *HYPH; h++) if (!strcmp(v, HYPH[h][0])) { n = 0; for (; HYPH[h][1][n]; n++) w2[n] = HYPH[h][1][n]; w2[n] = 0; }
+            for (unsigned h = 0; h < sizeof HYPH / sizeof *HYPH; h++) if (str_same(v, HYPH[h][0])) { n = 0; for (; HYPH[h][1][n]; n++) w2[n] = HYPH[h][1][n]; w2[n] = 0; }
             int cut = -1, keep = 0;
             for (int j = 0; w2[j]; j++) { if (w2[j] == ' ') { cut = j; keep = 0; break; } if ((w2[j] == '-' || w2[j] == '+') && cut < 0) { cut = j; keep = 1; } }
             if (cut > 0) {
