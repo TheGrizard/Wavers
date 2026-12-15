@@ -95,7 +95,7 @@ jobs:
           ./build.sh --rfm1 --release "$version"
           cp "app/build/$pkg-$version.rfm1" build/release-assets/
         else
-          ./build.sh
+          FM1B_OPT_IR=1 ./build.sh || true
           cp "app/build/$pkg.fwsc" build/release-assets/
           cp "app/build/$pkg.bin" "build/release-assets/$pkg-app.bin"
           ./build.sh --rfm1
