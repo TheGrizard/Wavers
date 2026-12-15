@@ -354,5 +354,11 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   piece on the FM-1 before the next. Not yet found what in it silences the device on NORMAL: candidates are the
   bigger structs (Track: aa[4][2], tone3; Tape: aa_c[4][5], aa_n, nband; Recipe: PH_MAX 40 -> 128, +1.4 KB in
   Engine), print_track's aa loop, print_begin's band loop, tape_track's rate branch.
+- v0.16.3, a test build for the owner's second FM-1 (old board, also silent on v0.16.1: "started playing for a few
+  seconds then clicked and went silent": at the first pass's end): v0.16.1's app/ (91289dd) with numbers drawn over the
+  rings (`diag_draw`): the tape's rate, aa_n, nband, the second core (on / late / given up), per track its gain,
+  gain_now, rms, this block's peak out, the first read x and wow d, NaN counts (read, after the tone, out:
+  `Track.dg_n`), locked; the mix's peak and NaN blocks before the limiter (`dg_mixnan`), inc0, sps, the balances. The
+  main FM-1 stays on v0.16.2 (v0.15's code).
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
