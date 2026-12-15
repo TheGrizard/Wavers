@@ -347,5 +347,12 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   sets SPEED, MOVEMENT, AGE, DRIFT and the tracks' speeds back, as REC (the owner's: the screen simple while a long
   print runs, which takes the load to ~90%).
   v0.16.1's device build: free 276,392 B, the tape 268,200 B, as v0.16.
+- v0.16.1 still silent (the owner's: "a little blast of audio at power on and then its silent when printing with no
+  levels on meters", on NORMAL too, v0.15 fine on the same FM-1, the browser fine). So the Tape.sr theory was wrong or
+  not all of it. v0.16.2 puts app/ back exactly as v0.15 (6a8f8ce: dsp, app.c, render, tests, manual; PRINT gone for
+  now) so the owner has sound. v0.16's PRINT work is in git (32e3236, 40f78b3) to bring back piece by piece, each
+  piece on the FM-1 before the next. Not yet found what in it silences the device on NORMAL: candidates are the
+  bigger structs (Track: aa[4][2], tone3; Tape: aa_c[4][5], aa_n, nband; Recipe: PH_MAX 40 -> 128, +1.4 KB in
+  Engine), print_track's aa loop, print_begin's band loop, tape_track's rate branch.
 - Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
   notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

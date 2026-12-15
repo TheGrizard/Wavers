@@ -146,8 +146,7 @@ void hit_start(Hit *h, const HitP *p)
                                               * FOLEY's choice of sound and BENT's wiring, which are the body */
     if (eng != D_FOLEY && eng != D_BENT && eng < D_PING) e *= 0.55f;   /* (the twenty newer: their bodies the whole range) */
     memset(h, 0, sizeof *h - sizeof h->line);    /* (the line: its engine fills it) */
-    h->on = 1; h->engine = (uint8_t)eng; h->vel = clamp01(p->vel) * GAIN[eng] * level_corr(eng, w, ef)   /* (v0.16.1: drums_level_raw (Expectation Reality's calibration, never set here) not read on the second core) */
-                                                                      * (p->shift < 0 ? fm_minf(semis(-p->shift * 0.3f), 3.0f) : 1.0f);   /* (WEIGHT and ENTROPY change the sound, not how loud) */
+    h->on = 1; h->engine = (uint8_t)eng; h->vel = clamp01(p->vel) * GAIN[eng] * (drums_level_raw ? 1.0f : level_corr(eng, w, ef)) * (p->shift < 0 ? fm_minf(semis(-p->shift * 0.3f), 3.0f) : 1.0f);   /* (WEIGHT and ENTROPY change the sound, not how loud) */
     h->w = w; h->e = e; h->b = b; h->vr = clamp01(p->vel);
     front_start(h, p, ef, w, b, eng); h->kill = 1.0f; h->env = 1.0f; h->ns = p->seed | 1u;
     float pit = semis(p->note - 60.0f), hz = clampf(mtof(p->note), 30.0f, 6000.0f);

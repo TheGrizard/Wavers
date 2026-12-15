@@ -177,7 +177,7 @@ void patch_default(Patch *p)
 
 int patch_ok(const Patch *p)
 {
-    if (p->tempo > 160 || p->bars < 1 || p->bars > 8 || p->key > 11 || p->scale >= NUM_SCALES) return 0;
+    if (p->tempo > 160 || p->bars < 1 || p->bars > 4 || p->key > 11 || p->scale >= NUM_SCALES) return 0;
     if (p->drone > 1 || p->kick >= NUM_KICKS || p->kweight > 100 || p->ktone > 100) return 0;
     if (p->mood > 100 || p->drift > 100 || p->move > 100 || p->age > 100) return 0;
     for (int i = 0; i < NTRK; i++) {
@@ -193,7 +193,7 @@ int patch_ok(const Patch *p)
 static uint8_t cap(uint8_t v, int lo, int hi) { return (uint8_t)(v < lo ? lo : v > hi ? hi : v); }
 void patch_fix(Patch *p)
 {
-    p->tempo = cap(p->tempo, 0, 160); p->bars = cap(p->bars, 1, 8); p->key = (uint8_t)(p->key % 12); p->scale = (uint8_t)(p->scale % NUM_SCALES);
+    p->tempo = cap(p->tempo, 0, 160); p->bars = cap(p->bars, 1, 4); p->key = (uint8_t)(p->key % 12); p->scale = (uint8_t)(p->scale % NUM_SCALES);
     p->drone = cap(p->drone, 0, 1); p->kick = (uint8_t)(p->kick % NUM_KICKS); p->kweight = cap(p->kweight, 0, 100); p->ktone = cap(p->ktone, 0, 100);
     p->mood = cap(p->mood, 0, 100); p->drift = cap(p->drift, 0, 100); p->move = cap(p->move, 0, 100); p->age = cap(p->age, 0, 100);
     for (int i = 0; i < NTRK; i++) {
@@ -205,7 +205,6 @@ void patch_fix(Patch *p)
         p->lfull[i] = cap(p->lfull[i], 4, 96);
     }
     if (p->ext[EXT_FEEL] > NUM_FEELS) p->ext[EXT_FEEL] = 0;   /* (v0.14) */
-    p->ext[EXT_TSPD] = (uint8_t)(p->ext[EXT_TSPD] % 3);   /* (v0.16) */
     p->ext[EXT_SWING] = cap(p->ext[EXT_SWING], 0, 60); p->ext[EXT_VOICE] = (uint8_t)(p->ext[EXT_VOICE] % 6);
     p->ext[EXT_HARM] = (uint8_t)(p->ext[EXT_HARM] % 3); p->ext[EXT_REG] &= 3u;
 }
@@ -215,10 +214,8 @@ int patch_bars_fit(const Patch *p, float fit_s, float bpm)
     (void)p;
     float bar_s = 4.0f * 60.0f / bpm;
     int b = (int)(fit_s / bar_s);
-    return b < 1 ? 1 : b > 8 ? 8 : b;            /* (v0.16: up to eight bars, a slower tape's room; at NORMAL four at most fit) */
+    return b < 1 ? 1 : b > 4 ? 4 : b;
 }
-float patch_tape_sr(const Patch *p) { int m = p->ext[EXT_TSPD] % 3; return m == 1 ? 8000.0f : m == 2 ? 16000.0f / 3.0f : 16000.0f; }
-int patch_tape_mult(const Patch *p) { return 1 + p->ext[EXT_TSPD] % 3; }
 
 /* the sounds, each track's role its own family: track 1's drone (when it's one) dark and slow; the pad warm and slow
  * to open; the melody struck and ringing; the bass round and short */
@@ -449,7 +446,7 @@ void patch_roll(Patch *p, uint32_t seed, int new_key, int new_tempo, float fit_s
                                                     one tape after another shared most of its notes) */
     p->scale = (uint8_t)pick_bit(&g, F->scales, NUM_SCALES);
     int fit = patch_bars_fit(p, fit_s, (float)(40 + p->tempo));
-    int b = (1 + pick_w(&g, F->bars, 4)) * patch_tape_mult(p); if (b > fit) b = fit;   /* (v0.16: a slower tape, more bars) */
+    int b = 1 + pick_w(&g, F->bars, 4); if (b > fit) b = fit;
     p->bars = (uint8_t)b;
     p->drone = (uint8_t)rng_chance(&g, (float)F->drone_pct * 0.01f);   /* track 1: the kick or a low drone */
     int side = rng_chance(&g, 0.5f) ? 1 : -1;
@@ -519,9 +516,9 @@ void phrases_make(Recipe *r, const Patch *p, int bars)
         for (int b = 0; b < 4; b++) root[b] = sn == 5 ? (q[b] * 5 + (q[b] < 0 ? -3 : 3)) / 7 : q[b];
     }
     /* (v0.14) the chord under each half bar: a bar each (as before), two bars each, or half a bar each */
-    int harm = p->ext[EXT_HARM] % 3, rt[16];     /* (v0.16: eight bars' worth; four bars as before) */
-    for (int h = 0; h < 16; h++) rt[h] = harm == 1 ? root[(h >> 2) & 3] : harm == 2 ? root[h & 3] : root[(h >> 1) & 3];
-#define RT(st) rt[((st) >> 3) & 15]
+    int harm = p->ext[EXT_HARM] % 3, rt[8];
+    for (int h = 0; h < 8; h++) rt[h] = harm == 1 ? root[(h >> 2) & 3] : harm == 2 ? root[h & 3] : root[(h >> 1) & 3];
+#define RT(st) rt[((st) >> 3) & 7]
     int cl = harm == 1 ? 32 : harm == 2 ? 8 : 16;
     /* (v0.14) the pad's chords: triads (as before), or sus2, sus4, sevenths (no fifth), open ninths, wide tenths */
     static const int8_t VO[6][3] = { { 0, 2, 4 }, { 0, 1, 4 }, { 0, 3, 4 }, { 0, 2, 6 }, { 0, 4, 8 }, { 0, 4, 9 } };
@@ -641,7 +638,6 @@ void phrases_make(Recipe *r, const Patch *p, int bars)
             break; }
         case 2: {                                /* SPARSE: a few long notes, wide apart (Eno's) */
             int n = 3 + rng_int(m, 3), step = rng_int(m, 4) * 2;
-            if (bars > 4) n = n * bars / 4;      /* (v0.16: a longer tape, as many to a bar) */
             for (int i = 0; i < n && step < L0 - 2; i++) {
                 int len = 6 + rng_int(m, 6);
                 add(&r->ph[2], step, len, deg_note(sc, mbase, rng_int(m, sn + 3)), 74 + rng_int(m, 20));
@@ -673,7 +669,7 @@ void phrases_make(Recipe *r, const Patch *p, int bars)
             break; }
         case 6: {                                /* GHOST (v0.14): one or two long notes in the whole loop, on the chord */
             static const int8_t CT[4] = { 0, 2, 4, 7 };
-            int n = (1 + rng_int(m, 2)) * (bars > 4 ? 2 : 1);   /* (v0.16: a longer tape, one or two each four bars) */
+            int n = 1 + rng_int(m, 2);
             for (int i = 0; i < n; i++) {
                 int step = i * L0 / n + rng_int(m, 3) * 2, len = 10 + rng_int(m, 8);
                 if (step > L0 - 4) break;
@@ -739,10 +735,9 @@ void phrases_make(Recipe *r, const Patch *p, int bars)
 #undef RT
     /* (v0.14) a kind of tape: each note's loudness a little apart, as played */
     if (p->ext[EXT_FEEL]) {
-        Rng h, h2; rng_seed(&h, p->ph_seed ^ 0xB0B0u); rng_seed(&h2, p->ph_seed ^ 0xB0B1u);
+        Rng h; rng_seed(&h, p->ph_seed ^ 0xB0B0u);
         for (int t = 0; t < NTRK; t++) for (int i = 0; i < r->ph[t].n; i++) {
-            /* (v0.16: a track's notes past its first 40 (v0.14-v0.15 held no more) their own dice, so the ones before keep theirs) */
-            int v = r->ph[t].ev[i].vel + rng_int(i < 40 ? &h : &h2, 15) - 7;
+            int v = r->ph[t].ev[i].vel + rng_int(&h, 15) - 7;
             r->ph[t].ev[i].vel = (uint8_t)(v < 20 ? 20 : v > 127 ? 127 : v);
         }
     }

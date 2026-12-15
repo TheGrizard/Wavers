@@ -128,8 +128,8 @@ are folded onto its start, so the loop has no seam.
 blocks, so it can be read forwards, backwards and at any speed. A track at half speed is an octave lower and twice as
 long; reversed, it plays the recording backwards. Changing speed takes the reel a moment, so the pitch slides.
 
-**On the clock.** Every loop is a whole number of steps (sixteenths), one to eight bars, as long as fits on the tape
-at the tempo (at 80 BPM, two bars; with PRINT on LONG or LONGER, on GLO's SPEED page, twice or three times that). The play heads are kept to where the clock says they should be:
+**On the clock.** Every loop is a whole number of steps (sixteenths), one to four bars, as long as fits on the tape
+at the tempo (at 80 BPM, up to two and a half bars). The play heads are kept to where the clock says they should be:
 nudged gently, or spliced with a short crossfade when they're far off. So even with the tracks at different speeds,
 or drifting apart, the loops stay on the beat.
 
@@ -457,7 +457,7 @@ The parts of AGE:
 |---|---|---|
 | K1 | **KEY** | C to B |
 | K2 | **SCALE** | AEOLIAN, DORIAN, MINOR PENT, MAJOR PENT, LYDIAN, MIXOLYDIAN, MAJOR, SUS PENT (no third: neither major nor minor) |
-| K3 | **LOOP**: the loop's length | 1 to 8 bars, as many as fit on the tape at the tempo (more with PRINT LONG or LONGER) |
+| K3 | **LOOP**: the loop's length | 1 to 4 bars, as many as fit on the tape at the tempo |
 | K4 | **TEMPO** | 40 to 200 BPM (following a clock: the clock's, shown IN) |
 
 Changing any of them prints the tape again once you let go of the knob. (Following a clock, TEMPO is the clock's.)
@@ -470,31 +470,13 @@ Changing any of them prints the tape again once you let go of the knob. (Followi
 |---|---|---|
 | K1 | **STEPS**: how the SPEED macro moves | FREE, NOTES, OCTAVES |
 | K2 | **SPEED**: the macro itself, here too | |
-| K3 | **PRINT**: how fast the tape runs while it's printed | NORMAL, LONG, LONGER |
 
-- **FREE**: a smooth sweep, with or without a clock.
+- **FREE**: a smooth sweep (following or leading a clock, the clock-friendly steps).
 - **NOTES**: each click of the knob transposes the tape by **one semitone**, so it stays in tune with other
   instruments: from +12 (an octave up) at the right, down through 0, -12 and -24 (two octaves down), then on into
   reverse from -24 back up to +12 at the far left. +7 is a fifth up. The screen shows it in semitones (ST); reversed it
   says REV.
 - **OCTAVES**: each click an octave: x2, x1, x1/2, x1/4, then the same reversed, so the loop stays in its key.
-
-**PRINT** is the old tape machine's trick: run the tape slower and the same reel holds more. The tape is printed at a
-slower speed and played back the same way, so nothing changes pitch, but each track holds more time and the sound gets
-darker, as a cassette at long-play does:
-
-| PRINT | Time a track | Loops (at 80 BPM) | The top end |
-|---|---|---|---|
-| **NORMAL** | about 7.6 s | up to 2 bars | about 5 kHz, as before |
-| **LONG** | about 15 s | up to 5 bars | about 2.4 kHz: darker, warmer |
-| **LONGER** | about 23 s | up to 7 bars (8 at most, at faster tempos) | about 1.6 kHz: muffled, far away |
-
-Turning it makes the loop as many times longer as fits (two bars become four) and prints every track again, so the
-melodies have room to run on rather than repeat. A slower tape filters the synth more steeply on the way in, so the
-lower rate doesn't fold the high notes back as harsh digital aliasing. PRINT is saved with the patch, and REC keeps it:
-choose LONG and every new tape is a long one, with longer loops dealt. Back on NORMAL, the loop shortens to fit. Turning
-PRINT also sets SPEED, MOVEMENT, AGE and DRIFT back to their starts, as REC does, so the long print runs with the
-screen at its simplest.
 
 ## 13. ARP: MIDI, USB audio, Bluetooth
 

@@ -92,11 +92,7 @@ void patch_roll_pans(Patch *p, uint32_t seed);   /* (v0.13) ENV + REC: the pans 
 #define EXT_VOICE 54                     /* the pad's chords: 0 triads (as before), SUS2, SUS4, SEVENTHS, OPEN NINTHS, WIDE TENTHS */
 #define EXT_HARM 55                      /* how often the chords change: 0 a bar (as before), 1 every two bars, 2 every half bar */
 #define EXT_REG 56                       /* bit 0: the pad an octave up; bit 1: the bass an octave up */
-#define EXT_TSPD 57                      /* (v0.16) PRINT: 0 NORMAL (16 kHz, as before), 1 LONG (8 kHz: twice the time),
-                                            2 LONGER (5.33 kHz: three times); darker each */
 #define NUM_FEELS 8
-float patch_tape_sr(const Patch *p);     /* the rate its tape is printed at */
-int patch_tape_mult(const Patch *p);     /* 1, 2, 3: how much longer than NORMAL */
 extern const char *const FEEL_NAME[NUM_FEELS];
 /* the PLAYS knob: a track's ways of playing; saved bytes 0-7 the old ones (wrapped by the old count), 8 on the new */
 int style_count(int t, int drone);       /* all of them, old and new */
@@ -123,7 +119,7 @@ int patch_bars_fit(const Patch *p, float fit_s, float bpm);   /* the bars that f
 void patch_name(uint32_t seed, char *out);   /* two words from the seed: AMBER REEL */
 
 /* the phrases: notes on steps (sixteenths) */
-#define PH_MAX 128                        /* (v0.16: 40 lost notes from four bars of PULSE or OFFBEAT chords; 128 holds eight bars of them) */
+#define PH_MAX 40
 typedef struct { uint8_t step, len; int8_t note; uint8_t vel; } PhEv;
 typedef struct { PhEv ev[PH_MAX]; int n; } Phrase;
 typedef struct {

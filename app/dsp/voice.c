@@ -445,8 +445,7 @@ void voice_glide(Voice *v, int note, float vel, float dur, float k)
 
 static inline float saw_bl(float ph, float dt) { return 2.0f * ph - 1.0f - blep(ph, dt); }
 
-float g_voice_floor = 0.001f;                   /* (kept for the API; the render reads VOICE_FLOOR) */
-#define VOICE_FLOOR 0.001f                         /* (v0.16.1: a constant: no global read on the second core's voices, see tape.h Tape.sr) */
+float g_voice_floor = 0.001f;
 #define DECLICK 88                       /* (2 ms) */
 static const uint8_t HAS_FILTER[NUM_ENGINES] = {   /* (their own filter follows SWEEP and F.GLIDE) */
     [E_SAW] = 1, [E_PULSE] = 1, [E_BREATH] = 1, [E_FOLD] = 1, [E_SUB] = 1, [E_STRINGS] = 1, [E_TRI] = 1, [E_SQUARE] = 1,
@@ -464,7 +463,7 @@ void voice_skip(Voice *v, int n)
         else env += (v->sus - env) * v->d_k;
     }
     v->hold -= (float)n / SR; v->age += (float)n / SR;
-    if (v->hold <= 0 && env < VOICE_FLOOR) { v->on = 0; env = 0; }
+    if (v->hold <= 0 && env < g_voice_floor) { v->on = 0; env = 0; }
     v->env = env;
 }
 
@@ -495,7 +494,7 @@ void voice_render(Voice *v, float *L, float *R, int n)
     if (v->dcl < DECLICK)
         for (int i = 0; i < n && v->dcl < DECLICK; i++) { float t = (float)(++v->dcl) * (1.0f / DECLICK); out[i] *= t * t * (3.0f - 2.0f * t); }
     v->hold -= (float)n / SR; v->age += (float)n / SR;
-    int last = (v->hold <= 0 && env < VOICE_FLOOR) || v->kill;   /* faded under the floor: this block its last, faded the rest of the way
+    int last = (v->hold <= 0 && env < g_voice_floor) || v->kill;   /* faded under the floor: this block its last, faded the rest of the way
                                                   * to nothing (cut, it stepped from its level to silence: a tiny click
                                                   * each, a crackle under a busy pattern) */
     if (last) for (int i = 0; i < n; i++) out[i] *= 1.0f - (float)(i + 1) / (float)n;
