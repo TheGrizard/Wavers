@@ -635,7 +635,8 @@ isn't on them, so they stay steady under your hands.
 
 Each press of a speed key's **down** halves the track's speed (an octave lower), each **up** doubles it, through x2,
 x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2). The new speed **stays** (the same as HOME held + the
-track's knob, saved with the patch), and the track stays in time with the clock.
+track's knob, saved with the patch), and the track stays in time with the clock. The screen shows which track you
+changed, in its colour, and its new speed (BASS, SPEED X1/2; MELODY, REVERSED -X1).
 
 **WOBBLE and WEAR follow how hard you strike them**: a light touch nudges the macro a little way up from where the
 knob is, a hard strike takes it all the way. Let go and it **fades back over a bar**. (They're on the keyboard's top

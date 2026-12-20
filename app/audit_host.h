@@ -82,6 +82,7 @@ static int audit_all(void)
                 draw_popup();
             }
         app_say("NEW SOUND, NEXT BAR", "MELODY"); draw_popup();
+        app_say("MELODY", "REVERSED -X1/4"); ui.pop_3[0] = 0; draw_popup();   /* (v0.18.1: a speed key's, at its widest) */
         app_say("WAVERS, 999 LATE, NO SAVING", "CPU 100%"); ui.pop_3[0] = 0; text_cat(ui.pop_3, "2 CORES  99999 DROPS  TAPE 23.4 S"); draw_popup();
         bad += aud_bad;
         for (uint32_t sd = 0; sd < 4096; sd++) {  /* every patch name: the header (and its *), the PATCHES list's row */

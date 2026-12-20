@@ -36,7 +36,7 @@ static Engine eng PLAT_POOL;
  * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track; v0.4 ~278 KB, 7.9 s, the space taking ~40 KB); the
  * simulator the same */
 #ifdef PLAT_HOST
-static uint8_t tape_ram[262700u];            /* (as the FM-1's: v0.17 left 268,084 B; v0.18's OVERDUB takes ~5.4 KB: the FM-1 262,716 B) */
+static uint8_t tape_ram[262000u];            /* (as the FM-1's: v0.18 262,716 B; v0.18.1's own whispers in the filters ~0.55 KB more) */
 static uint8_t *tape_mem(uint32_t *n) { *n = sizeof tape_ram; return tape_ram; }
 #else
 extern uint32_t _pool_end[], _sram_end[];
@@ -1000,7 +1000,8 @@ static void keys_input(uint32_t keys)
             int t = ORD[i / 2], sp = (int)set.cur.spd[t] + (i & 1 ? -1 : 1);
             if (sp >= 0 && sp < NUM_SPEEDS) { set.cur.spd[t] = (uint8_t)sp; changed(); }
             sp = engine_speed_now(&eng, t);
-            pop(sp >= 4 ? "REVERSED" : "SPEED", SPEED_NAME[sp], TRK_C[t]);
+            { char v[20] = ""; text_cat(v, sp >= 4 ? "REVERSED " : "SPEED "); text_cat(v, SPEED_NAME[sp]);
+              pop(trk_name(t), v, TRK_C[t]); }     /* (v0.18.1, the owner's: the track's name on top) */
             if (ann_on()) say_text(trk_name(t), SPEED_NAME[sp]);
             ui.pop_until = plat_ms() + 900u; key_events++;
             continue;
@@ -1475,7 +1476,7 @@ static void diag_draw(void)
         s[0] = 0; dg_int(s, (uint32_t)i); text_cat(s, " G"); dg_num(s, t->gain, 100); text_cat(s, " GN"); dg_num(s, t->gain_now, 100);
         text_cat(s, " R"); dg_num(s, t->rms, 10000); text_cat(s, " PK"); dg_num(s, t->dg_pk, 1);
         text_cat(s, " X"); dg_num(s, t->dg_x, 1); text_cat(s, " D"); dg_num(s, t->dg_d, 10);
-        text_cat(s, " N"); dg_int(s, t->dg_n[0]); text_cat(s, ","); dg_int(s, t->dg_n[1]); text_cat(s, ","); dg_int(s, t->dg_n[2]);
+        text_cat(s, " N"); dg_int(s, t->dg_n[0]); text_cat(s, ","); dg_int(s, t->dg_n[1]); text_cat(s, ","); dg_int(s, t->dg_n[2]); text_cat(s, " H"); dg_int(s, t->dg_heal);
         text_cat(s, t->locked ? " L" : " U");
         cv_text(2, y, &FONT_XS, s, C_TXT); y += 10;
     }

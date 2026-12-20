@@ -584,6 +584,13 @@ void tape_track(Tape *T, int i, int m)
         t->hiss_lp += 0.35f * (nz - t->hiss_lp);
         o[j] = x + (nz - 0.6f * t->hiss_lp) * hiss;
         if (o[j] != o[j]) t->dg_n[2]++;
+        if (!(fm_fabsf(o[j]) < 1e6f)) {          /* (v0.18.1, a safety net: a filter gone bad, NaN or running away, is
+                                                    emptied, not left to silence the track for good) */
+            t->tone.ic1 = t->tone.ic2 = t->tone2.ic1 = t->tone2.ic2 = t->tone3.ic1 = t->tone3.ic2 = 0.0f;
+            t->ktone.ic1 = t->ktone.ic2 = 0.0f;
+            t->sh_z = t->dc = t->dk_c = t->dk_last = t->hiss_lp = 0.0f;
+            o[j] = 0.0f; t->kout[j] = 0.0f; t->dg_heal++;
+        }
         { float a = fm_fabsf(o[j]); if (j == j0) t->dg_pk = a; else if (a > t->dg_pk) t->dg_pk = a; }
     }
 }

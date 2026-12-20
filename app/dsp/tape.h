@@ -59,6 +59,7 @@ typedef struct {
     float fade, fade_t;                  /* its level into the mix: the old recording dipping out before a new print */
     int snap;                            /* (its gains taken at once, not glided: it was silent, a print's downbeat comes in whole) */
     uint32_t dg_n[3]; float dg_pk, dg_d, dg_x;   /* (the test build's: NaNs read, after the tone, out; this block's peak; d; x read) */
+    uint32_t dg_heal;                    /* (v0.18.1: how often the safety net emptied its filters) */
     Svf tone, tone2, tone3;              /* the tape's top: with the speed and AGE (two in a row: 24 dB an octave, v0.5; a slower
                                             tape three: 36 dB an octave, v0.16) */
     Rng rng;                             /* its own noises (hiss, dropouts, wow): no core shares it */

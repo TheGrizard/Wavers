@@ -540,7 +540,7 @@ void voice_render(Voice *v, float *L, float *R, int n)
             int w = v->ks_pos, r0 = (w - li) & (KS_MAX - 1), r1 = (r0 - 1) & (KS_MAX - 1);
             float a = v->ks[r0] * (1.0f / 12000.0f), b = v->ks[r1] * (1.0f / 12000.0f);
             float y = a + (b - a) * fr;
-            v->ks_lp += 0.5f * (y - v->ks_lp) + dn();        /* (never into the denormals) */
+            v->ks_lp += 0.5f * (y - v->ks_lp) + dn_w(&v->lp.w);        /* (never into the denormals) */
             float wv = (v->ks_lp * 0.5f + y * 0.5f) * damp;
             v->ks[w] = (int16_t)clampf(wv * 12000.0f, -32000.0f, 32000.0f);
             v->ks_pos = (w + 1) & (KS_MAX - 1);
@@ -892,7 +892,7 @@ void voice_render(Voice *v, float *L, float *R, int n)
         if (fc > 12000.0f) fc = 12000.0f;
         float g = 1.0f - fm_expf(-TWO_PI_F * fc / SR), k = v->p[2], sq = v->p[5];
         float *y = v->oe;
-        y[0] += dn();                                            /* (never into the denormals) */
+        y[0] += dn_w(&v->lp.w);                                            /* (never into the denormals) */
         for (int i = 0; i < n; i++) {
             v->ph[0] += dt; if (v->ph[0] >= 1.0f) v->ph[0] -= 1.0f;
             float p2 = v->ph[0] + 0.5f; if (p2 >= 1.0f) p2 -= 1.0f;
@@ -928,7 +928,7 @@ void voice_render(Voice *v, float *L, float *R, int n)
             float bow = 0.7f * saw_bl(v->ph[0], d0) + rz * noise(&v->noise) * 0.35f;
             int w = v->ks_pos, r0 = (w - li) & (KS_MAX - 1), r1 = (r0 - 1) & (KS_MAX - 1);
             float a = v->ks[r0] * (1.0f / 12000.0f), b = v->ks[r1] * (1.0f / 12000.0f), yv = a + (b - a) * fr;
-            v->ks_lp += c * (yv - v->ks_lp) + dn();
+            v->ks_lp += c * (yv - v->ks_lp) + dn_w(&v->lp.w);
             float wv = v->ks_lp * damp + bow * (1.0f - damp) * 1.5f;
             v->ks[w] = (int16_t)clampf(wv * 12000.0f, -32000.0f, 32000.0f);
             v->ks_pos = (w + 1) & (KS_MAX - 1);
@@ -944,7 +944,7 @@ void voice_render(Voice *v, float *L, float *R, int n)
         }
         for (int i = 0; i < n; i++) {
             v->ph[0] += dt; if (v->ph[0] >= 1.0f) v->ph[0] -= 1.0f;
-            v->z1 += c * (noise(&v->noise) - v->z1) + dn();     /* dark noise */
+            v->z1 += c * (noise(&v->noise) - v->z1) + dn_w(&v->lp.w);     /* dark noise */
             float nz = v->z1 * 2.5f;
             out[i] *= (svf_bp(&v->f, nz) + fifth * svf_bp(&v->f2, nz)) * g + s * sine_c(v->ph[0]);
         }

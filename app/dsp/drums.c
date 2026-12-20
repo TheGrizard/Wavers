@@ -257,7 +257,7 @@ void hit_start(Hit *h, const HitP *p)
         h->ks_damp = (0.25f + 0.7f * b) * dull;   /* the loop's low-pass: bright, or dull and woody */
         h->fb = fm_expf(-1.0f / (T * f));         /* the loop's gain a pass */
         h->ks_apc = e * 0.6f;                     /* dispersion: the overtones stretched, metallic */
-        int len = (int)h->ks_len + 2; OnePole lp; lp.z = 0; op_set(&lp, (1500.0f + 9000.0f * b) * dull);
+        int len = (int)h->ks_len + 2; OnePole lp = { 0 }; op_set(&lp, (1500.0f + 9000.0f * b) * dull);
         float pick = 0.12f + 0.3f * rng_f(&r);     /* where it's struck */
         for (int i = 0; i < KS_LEN; i++) h->line.ks[i] = 0;
         for (int i = 0; i < len && i < KS_LEN; i++) h->line.ks[i] = to16(op_lp(&lp, nz(&h->ns)) * 0.9f);

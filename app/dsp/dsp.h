@@ -52,12 +52,14 @@ static inline float sine_c(float ph)     /* phase in cycles, any value within +-
     return g_sine[i] + (g_sine[i + 1] - g_sine[i]) * f;
 }
 
-/* Denormals: a whisper, alternating, keeps every recursive state in the normal range */
-static float dn_v = 1e-18f;
-static inline float dn(void) { dn_v = -dn_v; return dn_v; }
+/* Denormals: a whisper, alternating, keeps every recursive state in the normal range. Each filter keeps its own (`w`):
+ * v0.1-v0.18 shared one file-scope float, written by every filter on both cores; read wrong once on the FM-1's second
+ * core it stayed wrong (-NaN is NaN) and every filter in that file gave NaN for good (v0.18's silence). Any value but
+ * +1e-18 (zero, NaN, garbage) comes back as +1e-18: it heals itself */
+static inline float dn_w(float *w) { float v = *w == 1e-18f ? -1e-18f : 1e-18f; *w = v; return v; }
 
 /* ---------- filters ---------- */
-typedef struct { float ic1, ic2, a1, a2, a3, k; } Svf;
+typedef struct { float ic1, ic2, a1, a2, a3, k, w; } Svf;
 static inline void svf_set(Svf *f, float fc, float q)
 {
     if (fc > SR * 0.45f) fc = SR * 0.45f;
@@ -78,7 +80,7 @@ static inline void svf_set_res(Svf *f, float fc, float q)
 }
 static inline void svf_run(Svf *f, float v0, float *lp, float *bp, float *hp)
 {
-    float v3 = v0 + dn() - f->ic2;
+    float v3 = v0 + dn_w(&f->w) - f->ic2;
     float v1 = f->a1 * f->ic1 + f->a2 * v3;
     float v2 = f->ic2 + f->a2 * f->ic1 + f->a3 * v3;
     f->ic1 = 2.0f * v1 - f->ic1;
@@ -91,9 +93,9 @@ static inline float svf_lp(Svf *f, float x) { float l; svf_run(f, x, &l, 0, 0); 
 static inline float svf_bp(Svf *f, float x) { float b; svf_run(f, x, 0, &b, 0); return b; }
 static inline float svf_hp(Svf *f, float x) { float h; svf_run(f, x, 0, 0, &h); return h; }
 
-typedef struct { float z, a; } OnePole;
+typedef struct { float z, a, w; } OnePole;
 static inline void op_set(OnePole *o, float fc) { if (fc > SR * 0.49f) fc = SR * 0.49f; o->a = 1.0f - fm_expf(-TWO_PI_F * fc / SR); }
-static inline float op_lp(OnePole *o, float x) { o->z += o->a * (x + dn() - o->z); return o->z; }
+static inline float op_lp(OnePole *o, float x) { o->z += o->a * (x + dn_w(&o->w) - o->z); return o->z; }
 static inline float op_hp(OnePole *o, float x) { return x - op_lp(o, x); }
 
 /* ---------- shapers ---------- */

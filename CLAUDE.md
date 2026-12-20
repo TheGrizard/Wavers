@@ -408,4 +408,14 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   +1.6 KB, raw -2.2 KB: the tape ~5.3 KB shorter (host `tape_ram` 262,800, render KB 256). tests/overdub.txt,
   overdub_speed.txt (hooks `dubnote`/`dubpos`/`dublen`, `tspdN`). Frozen with OVERDUB on, a key pops UNFREEZE TO OVERDUB.
   v0.18's device build: free 270,908 B, the tape 262,716 B (host `tape_ram` 262,700 under it).
+- v0.18.1 (the owner's: v0.18 silent from power-on; the numbers' photo: every track's read finite, NaN after the tape's
+  tone filters (`dg_n[1]` 9999), all four; printing ran): dsp.h's denormal whisper `dn()` was one file-scope float
+  (`dn_v`, per file) that every svf_run and op_lp wrote, on both cores. Read wrong once on the second core (the units
+  that misread shared RAM) it stays wrong for good (-NaN is NaN) and every filter in that file gives NaN: the same
+  layout-sensitive silence as v0.16.1. Now each Svf and OnePole keeps its own (`w`, `dn_w`: anything but +1e-18 comes
+  back as +1e-18, so it heals itself); the voices' four uses `v->lp.w`. A safety net in tape_track: a track's output
+  NaN or over 1e6 empties its filters (`dg_heal`, H in the numbers). Renders bit-identical to v0.18. RAM ~0.55 KB
+  (host `tape_ram` 262,000, render KB 255). Rule (the second core): no file-scope variable written on the audio path,
+  in headers too (a `static` in a .h is one per file, still shared by both cores). The speed keys' popup names the
+  track (BASS / SPEED X1/2; the owner's).
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
