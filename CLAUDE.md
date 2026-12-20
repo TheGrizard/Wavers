@@ -384,5 +384,21 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   v0.17.1's FM-1 build failed (`strcmp` in draw_panel_rows: the FM-1 has no C library; host and browser have one):
   `str_same` instead, and tests/run_tests.sh now fails on str* calls in app.c outside #ifdef PLAT_HOST. Released as
   v0.17.2 (v0.17.1's release has no files). v0.17.2's device build passed: free 276,276 B, as v0.17.
-- Proposed, not yet built: the keys recording onto a track (replace or sound-on-sound, the old fading by AGE: their
-  notes to go in `Patch.ext`), notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
+- v0.18 (the owner's): OVERDUB (GLO's SPEED page K4, `set.overdub`, settings: was `spare0`). `dub_key` (engine_block_begin,
+  core 0) catches each key note while `dub_listens` (OVERDUB, playing, the track at x1, its length L0, not frozen) as a
+  `DubEv` (pos/len in 1/16 steps, note minus the keys' octave `ko`, vel) in `cap`; a pass is a loop's length from its
+  first note (`cap_s0`; a note within `DUB_LEAD_S` 0.09 s of the loop's start lands on 0); `dub_keep` then keeps it in
+  `dub` (in place of the last, or appended with SEL held: `dub_add`, `cap_add`; oldest dropped past `DUB_MAX` 48) and sets
+  `dub_req`; the print starts at the next shared-loop start (`porigin` += k L0) with `pnodip`: no dip (`fade_t` kept),
+  `tape_start_soft` (no silence, filters kept, a splice only if > 24 samples off), its level kept (`Track.keepg`: no
+  running gain), and `tape_xfade`: the first ~0.25 s (`xfb` blocks, `XF_BLK` 64) written as old x w + new x (1 - w), the
+  pure new ADPCM'd into `Tape.xbuf` for the fold to add its tail onto (the synth starts cold: a ~25 dB, ~100 ms gap
+  before). print_synth plays `pdub` (copied at print_synth_start) after the phrase's events (no swing on them). The ring
+  isn't shaded dark while an overdub prints (`eng.pnodip`). HOME + REC: `engine_dub_clear(mask, 1)` (cleared in the
+  audio's time, `dub_clr`; printed again); REC/REC held/history clear all, SEL + REC its track; EDIT + REC and sound
+  knobs keep them. Saved: settings 2 (`SET_VER` 2): `dub_n[17][4]` + `dub_pool[384]` (4 B a note: pos 11 bits, len/2
+  10, note 7, vel/8 4) for the playing patch [0] and each saved one [1+slot] (`dub_store`/`dub_fetch`/`dub_same`; the
+  header's * counts them); settings 1 (v0.1-v0.17) brought forward in place (`SET_V1_SIZE`), checked with a v0.17
+  flash dump; settings_load reads into `set` directly (its 2.2 KB `raw` copy gone). RAM: Engine +5.8 KB, settings
+  +1.6 KB, raw -2.2 KB: the tape ~5.3 KB shorter (host `tape_ram` 262,800, render KB 256). tests/overdub.txt.
+- Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
