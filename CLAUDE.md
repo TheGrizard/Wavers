@@ -407,4 +407,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   flash dump; settings_load reads into `set` directly (its 2.2 KB `raw` copy gone). RAM: Engine +5.8 KB, settings
   +1.6 KB, raw -2.2 KB: the tape ~5.3 KB shorter (host `tape_ram` 262,800, render KB 256). tests/overdub.txt,
   overdub_speed.txt (hooks `dubnote`/`dubpos`/`dublen`, `tspdN`). Frozen with OVERDUB on, a key pops UNFREEZE TO OVERDUB.
+  v0.18's device build: free 270,908 B, the tape 262,716 B (host `tape_ram` 262,700 under it).
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
