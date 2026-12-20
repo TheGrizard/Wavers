@@ -385,12 +385,17 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   `str_same` instead, and tests/run_tests.sh now fails on str* calls in app.c outside #ifdef PLAT_HOST. Released as
   v0.17.2 (v0.17.1's release has no files). v0.17.2's device build passed: free 276,276 B, as v0.17.
 - v0.18 (the owner's): OVERDUB (GLO's SPEED page K4, `set.overdub`, settings: was `spare0`). `dub_key` (engine_block_begin,
-  core 0) catches each key note while `dub_listens` (OVERDUB, playing, the track at x1, its length L0, not frozen) as a
-  `DubEv` (pos/len in 1/16 steps, note minus the keys' octave `ko`, vel) in `cap`; a pass is a loop's length from its
-  first note (`cap_s0`; a note within `DUB_LEAD_S` 0.09 s of the loop's start lands on 0); `dub_keep` then keeps it in
+  core 0) catches each key note while `dub_listens` (OVERDUB, playing, not frozen, |speed| > 0.05: the owner's "good for
+  live": any speed, reversed, drifting) as a `DubEv` at the track head's place on the tape (`h.ip` mod len0, in 1/16
+  steps of the recording), the note as heard less the tape's speed (`key_st - ko - 12 log2|spd x ratio|`: x2 an
+  octave down), its length the tape it covered (x |speed|); reversed it goes on forwards from there (played back as a
+  swell ending on its attack); a pass is a loop's length of time from its first note, or once round the tape if faster
+  (`cap_s0[t]` per track; forwards, a note within `DUB_LEAD_S` 0.09 s of the loop's start lands on 0); `dub_keep` then keeps it in
   `dub` (in place of the last, or appended with SEL held: `dub_add`, `cap_add`; oldest dropped past `DUB_MAX` 48) and sets
   `dub_req`; the print starts at the next shared-loop start (`porigin` += k L0) with `pnodip`: no dip (`fade_t` kept),
-  `tape_start_soft` (no silence, filters kept, a splice only if > 24 samples off), its level kept (`Track.keepg`: no
+  `tape_start_soft` (nothing stopped or locked: the head plays on at its speed, direction, drift and wow; `tp` not reset;
+  where it crosses the edge of what's written, old/new or folded/not, `Track.ovd` + `dk_c` take the step out over ~2 ms;
+  checked at x2, x1/2, -x1, AGE 70: no spikes or steps), its level kept (`Track.keepg`: no
   running gain), and `tape_xfade`: the first ~0.25 s (`xfb` blocks, `XF_BLK` 64) written as old x w + new x (1 - w), the
   pure new ADPCM'd into `Tape.xbuf` for the fold to add its tail onto (the synth starts cold: a ~25 dB, ~100 ms gap
   before). print_synth plays `pdub` (copied at print_synth_start) after the phrase's events (no swing on them). The ring
@@ -400,5 +405,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   10, note 7, vel/8 4) for the playing patch [0] and each saved one [1+slot] (`dub_store`/`dub_fetch`/`dub_same`; the
   header's * counts them); settings 1 (v0.1-v0.17) brought forward in place (`SET_V1_SIZE`), checked with a v0.17
   flash dump; settings_load reads into `set` directly (its 2.2 KB `raw` copy gone). RAM: Engine +5.8 KB, settings
-  +1.6 KB, raw -2.2 KB: the tape ~5.3 KB shorter (host `tape_ram` 262,800, render KB 256). tests/overdub.txt.
+  +1.6 KB, raw -2.2 KB: the tape ~5.3 KB shorter (host `tape_ram` 262,800, render KB 256). tests/overdub.txt,
+  overdub_speed.txt (hooks `dubnote`/`dubpos`/`dublen`, `tspdN`). Frozen with OVERDUB on, a key pops UNFREEZE TO OVERDUB.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

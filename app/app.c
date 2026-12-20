@@ -981,6 +981,8 @@ static void keys_input(uint32_t keys)
             int note = base + set.cur.key % 12 + 12 * (i / sc->n + ui.oct) + sc->st[i % sc->n];
             note = note < 12 ? 12 : note > 108 ? 108 : note;
             ui.key_note[kk] = (int8_t)note; ui.key_trk[kk] = (uint8_t)t; ui.key_on |= b;
+            if (set.overdub && eng.frozen && set.playing) pop("OVERDUB", "UNFREEZE TO OVERDUB", C_SUB);   /* (v0.18, the owner's:
+                                                    frozen, the notes heard but not caught) */
             if (ui.btn >> B_SEL & 1u) ui.sel_used = 1;   /* (v0.18: SEL held, OVERDUB adds: the chosen track kept when it's let go) */
             engine_key(&eng, 1, t, note, vel); key_events++;
         }
@@ -1852,6 +1854,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "ncap")) *got = eng.ncap[0] + eng.ncap[1] + eng.ncap[2] + eng.ncap[3];
     else if (!strcmp(what, "overdub")) *got = set.overdub;
     else if (!strcmp(what, "ms")) *got = (int)plat_ms();
+    else if (!strcmp(what, "dubnote")) *got = eng.ndub[ui.sel] ? eng.dub[ui.sel][0].note : -1;
+    else if (!strcmp(what, "dubpos")) *got = eng.ndub[ui.sel] ? eng.dub[ui.sel][0].pos : -1;
+    else if (!strcmp(what, "dublen")) *got = eng.ndub[ui.sel] ? eng.dub[ui.sel][0].len : -1;
+    else if (what[0] == 't' && what[1] == 's' && what[2] == 'p' && what[3] == 'd' && what[4] >= '0' && what[4] <= '3' && !what[5]) *got = (int)(eng.T.spd[what[4] - '0'] * 1000.0f);   /* (the tape's speed) */
     else if (!strcmp(what, "prints")) *got = (int)eng.prints;
     else if (!strcmp(what, "pstate")) *got = eng.pstate;
     else if (!strcmp(what, "sync")) *got = set.sync;

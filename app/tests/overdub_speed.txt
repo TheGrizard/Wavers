@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MPL-2.0
+# (v0.18) OVERDUB at any speed: a note on the pad played over its tape at x2, x1/2 and reversed goes on where its head
+# was, the tape's speed taken off its pitch (an octave down at x2, up at x1/2), as long as the tape it covered;
+# frozen, nothing caught (UNFREEZE TO OVERDUB)
+wait 11000
+tap GLO
+turn K2 -100
+turn K3 -100
+tap GLO
+tap GLO
+turn K4 1
+tap HOME
+turn K1 -100
+turn K2 -100
+turn K4 -100
+tap SEL
+tap SEL
+tap SEL
+wait 200
+# x1: the note as played
+wait 4000
+key w4 down 100
+wait 500
+key w4 up
+wait 9000
+expect dubnote 74
+expect dublen 42
+# x2: an octave down onto the tape, twice as long
+press HOME
+turn K3 1
+release HOME
+wait 4000
+expect tspd1 2000
+key w4 down 100
+wait 500
+key w4 up
+wait 9000
+expect dubnote 62
+expect dublen 85
+# x1/2: an octave up, half as long
+press HOME
+turn K3 -2
+release HOME
+wait 4000
+expect tspd1 500
+key w4 down 100
+wait 500
+key w4 up
+wait 14000
+expect dubnote 86
+expect dublen 21
+# reversed (-x1): the note as played
+press HOME
+turn K3 -4
+release HOME
+wait 4000
+expect tspd1 -1000
+key w4 down 100
+wait 500
+key w4 up
+wait 9000
+expect dubnote 74
+expect dublen 42
+# frozen: heard, not caught
+key b10 down 100
+wait 100
+key b10 up
+wait 500
+expect frozen 10
+key w2 down 100
+wait 300
+key w2 up
+wait 9000
+expect dubnote 74
+expect ncap 0

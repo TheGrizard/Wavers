@@ -53,6 +53,8 @@ typedef struct {
                                           * (its play head mustn't pass its record head) */
     int rec;                             /* its record head running */
     int keepg;                           /* (v0.18) an overdub's print: its level kept as it was, not found again as it goes */
+    int ovd; int dk_side; float dk_c, dk_last;   /* (v0.18) an overdub's print, the head playing on through it: where the
+                                          * written tape meets the old (or the folded the not yet), the step taken out */
     int32_t wait;                        /* HR samples of silence before its head starts (a print's first downbeat, exactly) */
     float fade, fade_t;                  /* its level into the mix: the old recording dipping out before a new print */
     int snap;                            /* (its gains taken at once, not glided: it was silent, a print's downbeat comes in whole) */

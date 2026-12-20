@@ -445,9 +445,6 @@ void tape_start(Tape *T, int i, int32_t wait)
     T->len_steps[i] = T->L0;
 }
 
-/* (v0.18) an overdub's print: the same phrase in the same place, so the head isn't stopped, silenced and started again
- * (tape_start: a dip each pass): it's playing in time already (x1, the shared loop), so it runs on into the new
- * recording, at the tape's start on the downbeat; any small distance taken up by a splice, its filters kept */
 void tape_xfade(Tape *T, int i)
 {
     int32_t fb = T->fold / TB, lb = T->t[i].len0 / TB;
@@ -459,20 +456,14 @@ void tape_xfade(Tape *T, int i)
     if (T->xfb < 1) T->xtrk = -1;
 }
 
+/* (v0.18) an overdub's print: the head isn't stopped, silenced and started again (tape_start: a dip each pass), nor held
+ * at x1: it plays on where it is, at its speed, in its direction, drifting, wavering, through the new recording as it's
+ * written. The new is the old phrase with the notes played, so where the head crosses the record head it meets nearly
+ * the same sound; the first quarter second is crossfaded besides (tape_xfade) */
 void tape_start_soft(Tape *T, int i, int32_t wait)
 {
-    Track *t = &T->t[i];
-    int32_t len = t->len0, tgt = len - (int32_t)((float)wait * T->inc0 + 0.5f);
-    while (tgt < 0) tgt += len;
-    while (tgt >= len) tgt -= len;
-    int32_t d = t->h.ip - tgt;
-    if (d > len / 2) d -= len;
-    if (d < -len / 2) d += len;
-    if (t->h.len != len || d > 24 || d < -24) {
-        if (!splice(t, tgt, t->h.fp, len)) { t->h.ip = tgt; t->h.len = len; }
-    }
-    t->corr = 0; t->locked = 1; t->fade_t = 1.0f;
-    T->len_steps[i] = T->L0;
+    (void)wait;
+    T->t[i].fade_t = 1.0f;
 }
 
 /* ------------------------------------------------------------------ playing */
@@ -554,6 +545,20 @@ void tape_track(Tape *T, int i, int m)
             }
         }
         float x = head_read(t, &t->h, d);
+        if (t->ovd && t->rec) {                  /* (v0.18) an overdub printing under a head at its own speed: where it crosses
+                                                    the edge of what's written (the new against the old, or the folded against
+                                                    the not yet), the two nearly the same but not quite: the step there taken
+                                                    out over ~2 ms, so it never clicks */
+            int32_t len0 = t->len0, fr = t->rn <= len0 ? t->written : ((t->rn - len0) / TB) * TB;
+            int32_t dd = t->h.ip - fr;
+            if (dd > len0 / 2) dd -= len0;
+            if (dd < -len0 / 2) dd += len0;
+            int side = dd >= 0;
+            if (side != t->dk_side && dd < 3 * TB && dd > -3 * TB) t->dk_c += t->dk_last - x;
+            t->dk_side = side;
+        }
+        if (t->dk_c != 0.0f) { x += t->dk_c; t->dk_c *= 0.94f; if (t->dk_c < 0.5f && t->dk_c > -0.5f) t->dk_c = 0.0f; }
+        t->dk_last = x;
         if (x != x || d != d) t->dg_n[0]++;      /* (the test build's) */
         if (j == j0) { t->dg_d = d; t->dg_x = x; }
         if (t->h.left > 0) { x *= sine_c(t->h.g * 0.25f); t->h.g += t->h.gd; t->h.left--; }

@@ -677,9 +677,16 @@ Your notes are **saved with the patch** (SAVE) and come back with it, and the pa
 off. REC (a new tape) and SEL + REC (a new track) start clean; EDIT + REC and the sound knobs keep them, printed with
 the new sound.
 
-OVERDUB listens while the tape plays at **x1**: SPEED and the track's own speed at x1, DRIFT at 0 (the loop its normal
-length) and not frozen. Otherwise the keys just play, as with OVERDUB off. A print happens only
-after a pass you played in, and it's one track's worth of work (as SEL + REC), so the processor takes it easily.
+OVERDUB works **at any speed, reversed, and drifting**. Each note goes onto the tape where the track's head was when you
+played it, so it comes back where you heard it, and the tape's speed is taken off its pitch before it's printed (on a
+track at x2 it goes on an octave down, which the tape lifts back), so it comes back at the note you played. The track
+keeps its speed, direction, drift and wobble while it prints again. On a **reversed** track the note goes on so the
+tape plays it backwards: it swells up and ends with its attack just as you played it, as on a real tape turned over. A
+pass is a loop's length of time, or once round the tape if it runs faster.
+
+While the tape's **frozen**, the keys play but nothing's caught: the screen says **UNFREEZE TO OVERDUB**. A print
+happens only after a pass you played in, and it's one track's worth of work (as SEL + REC), so the processor takes it
+easily.
 
 ## 16. PLAY and STOP
 

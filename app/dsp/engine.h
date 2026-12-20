@@ -91,9 +91,9 @@ struct Engine {
     DubEv dub[NTRK][DUB_MAX]; uint8_t ndub[NTRK];
     DubEv pdub[NTRK][DUB_MAX]; uint8_t npdub[NTRK];
     DubEv cap[NTRK][DUB_MAX]; uint8_t ncap[NTRK], cap_add[NTRK];
-    struct { float s0; int8_t trk, note; uint8_t idx; } dub_open[KEY_POLY];   /* (the notes held: their start, to measure them) */
+    struct { float s0, ar; int8_t trk, note; uint8_t idx; } dub_open[KEY_POLY];   /* (the notes held: their start, to measure them) */
     uint32_t dub_req;                    /* tracks kept and waiting for their print */
-    float cap_s0;                        /* the step the pass being caught began on (its first note; -1 none) */
+    float cap_s0[NTRK];                  /* the step each track's pass being caught began on (its first note; -1 none) */
     volatile uint32_t dub_done;          /* tracks kept since the app last looked (it puts their speed back to x1 and saves) */
     int pnodip;                          /* this print an overdub's: the tape not dipped, the level kept */
     volatile uint32_t dub_clr;           /* tracks to clear (bits 0-3), and print again (4-7): the app's */
