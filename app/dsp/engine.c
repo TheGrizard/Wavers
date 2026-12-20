@@ -87,6 +87,8 @@ void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_byt
 {
     memset(e, 0, sizeof *e);
     e->p = p;
+    for (int k = 0; k < KEY_POLY; k++) e->dub_open[k].trk = -1;   /* (v0.18: no OVERDUB note held) */
+    e->cap_s0 = -1.0f;
     tape_init(&e->T, tape_mem, tape_bytes);
     kick_init();
     e->bpm = (float)(40 + p->tempo); e->print_bpm = e->bpm;
@@ -136,6 +138,24 @@ int engine_speed_now(const Engine *e, int trk)
 
 void engine_freeze(Engine *e) { e->frz_req = 1; }
 
+/* (v0.18) OVERDUB's notes gone from these tracks: REC, SEL + REC (a new phrase), HOME + REC (the notes alone: the track
+ * printed again, at the next loop's start, with its phrase only) */
+void engine_dub_clear(Engine *e, uint32_t mask, int reprint)
+{
+    e->dub_clr |= (mask & 0xFu) | (reprint ? (mask & 0xFu) << 4 : 0u);   /* (done in the audio's own time: engine_block_begin) */
+}
+static void dub_clear_now(Engine *e)
+{
+    uint32_t m = e->dub_clr;
+    if (!m) return;
+    e->dub_clr = 0;
+    for (int t = 0; t < NTRK; t++) if (m >> t & 1u) { e->ndub[t] = 0; e->ncap[t] = 0; e->cap_add[t] = 0; e->dub_req &= ~(1u << t); }
+    for (int k = 0; k < KEY_POLY; k++) if (e->dub_open[k].trk >= 0 && (m >> e->dub_open[k].trk & 1u)) e->dub_open[k].trk = -1;
+    e->dub_req |= m >> 4 & 0xFu;                 /* (HOME + REC: printed again with its phrase alone) */
+    if (!(e->ncap[0] | e->ncap[1] | e->ncap[2] | e->ncap[3])) e->cap_s0 = -1.0f;
+    e->dub_done |= m & 0xFu;
+}
+
 void engine_all_off(Engine *e)
 {
     for (int i = 0; i < KEY_POLY; i++) if (e->kv[i].on) voice_release(&e->kv[i]);
@@ -157,6 +177,9 @@ static void print_synth_start(Engine *e, float synth_at, int n)
     }
     phrases_make(&e->rc, &e->pp, e->T.L0 / 16);
     for (int t = 0; t < NTRK; t++) if (e->pmask >> t & 1u) {
+        e->npdub[t] = e->ndub[t];                /* (v0.18) OVERDUB's notes: this print's copy (a pass kept meanwhile waits) */
+        for (int k = 0; k < e->ndub[t]; k++) e->pdub[t][k] = e->dub[t][k];
+        e->T.t[t].keepg = e->pnodip && e->T.t[t].gain > 0.0f;   /* (an overdub's: its level kept, not found again from the first notes) */
         for (int v = 0; v < 4; v++) e->pv[t][v].on = 0;
         e->pv_last[t] = -1; e->poff[t] = 0; e->pret[t] = 0;   /* (a speed key's step: gone with the new print) */
         e->T.t[t].pre = t == TR_KICK && !e->rc.drone ? 1.0f : 2.2f;   /* (into the tape: After Images' voices ~ -20 dBFS) */
@@ -165,6 +188,7 @@ static void print_synth_start(Engine *e, float synth_at, int n)
     if (e->pmask == 0xFu) { e->frozen = 0; e->frz_rel = 0; }
     e->T.lift_db[TR_KICK] = e->rc.drone ? 0.0f : 3.0f;   /* (the owner's: the kicks too soft under the balance) */
     print_begin(&e->T, e->pmask, 0.22f * u(e->pp.age) * u(patch_char(&e->pp, EXT_BLEED, 50)) * 2.0f, relayout);
+    if (e->pnodip) for (int t = 0; t < NTRK; t++) if (e->pmask >> t & 1u) { tape_xfade(&e->T, t); break; }   /* (v0.18) */
     e->psmp = -(int32_t)((synth_at - e->step) * (float)e->pstep_s * SR);
     if (e->psmp < -n) e->psmp = -n;
     if (e->psmp > 0) e->psmp = 0;
@@ -186,11 +210,18 @@ static void print_synth(Engine *e, int t, int n)
         int32_t t0 = e->psmp + k;
         if (t0 + BLK <= 0) continue;
         int from = t0 < 0 ? -t0 : 0;
-        for (int ev = 0; ev < ph->n; ev++) {
-            int st = ph->ev[ev].step;            /* (v0.14) the swing: the and of each beat late, the sixteenths between by half */
-            int32_t at = (int32_t)(((float)st + ((st & 3) == 2 ? e->rc.swing : st & 1 ? 0.5f * e->rc.swing : 0.0f)) * step_smp + 0.5f);
+        for (int ev = 0; ev < ph->n + e->npdub[t]; ev++) {
+            int32_t at; int ev_note; float ev_len, vel;
+            if (ev < ph->n) {
+                int st = ph->ev[ev].step;        /* (v0.14) the swing: the and of each beat late, the sixteenths between by half */
+                at = (int32_t)(((float)st + ((st & 3) == 2 ? e->rc.swing : st & 1 ? 0.5f * e->rc.swing : 0.0f)) * step_smp + 0.5f);
+                ev_note = ph->ev[ev].note; ev_len = (float)ph->ev[ev].len; vel = (float)ph->ev[ev].vel / 127.0f;
+            } else {                             /* (v0.18) OVERDUB's: the notes played on the keys, where they were played */
+                const DubEv *d = &e->pdub[t][ev - ph->n];
+                at = (int32_t)((float)d->pos * (1.0f / 16.0f) * step_smp + 0.5f);
+                ev_note = d->note; ev_len = (float)d->len * (1.0f / 16.0f); vel = (float)d->vel / 127.0f;
+            }
             if (at < t0 || at >= t0 + BLK || at >= loop_end) continue;
-            float vel = (float)ph->ev[ev].vel / 127.0f;
             int off = (int)(at - t0);
             if (drum) {
                 Kick *kk = &e->pk[e->pk_next++ & 1];
@@ -203,10 +234,10 @@ static void print_synth(Engine *e, int t, int n)
                 ((uint8_t *)kk)[sizeof(Kick) - 1] = 1;   /* (marks it begun this step: not rendered again below) */
             } else {
                 Voice *v = e->pv[t]; int s = e->pv_next[t] & 3, gl = e->pp.ext[EXT_GLIDE + t], lg = e->pv_last[t];
-                float dur = (float)ph->ev[ev].len * e->pstep_s;
+                float dur = ev_len * e->pstep_s;
                 /* a glide dealt (the owner's legato): a note that comes while the last still sounds (or within a step of
                  * its end) slides there on the same voice, its envelope carried on, not started again */
-                if (gl && t >= TR_MELODY && lg >= 0 && v[lg].on && v[lg].hold > -e->pstep_s && ph->ev[ev].note != v[lg].note) {
+                if (gl && t >= TR_MELODY && lg >= 0 && v[lg].on && v[lg].hold > -e->pstep_s && ev_note != v[lg].note) {
                     s = lg;
                     if (off > 0 && v[s].id != 255) {     /* (v0.11: the sounding note's own samples before the glide, this step:
                                                     it was skipped below as begun, a gap of up to 0.7 ms at every glide) */
@@ -215,7 +246,7 @@ static void print_synth(Engine *e, int t, int n)
                         voice_render(&v[s], L0, R0, off);
                         for (int j = from; j < off; j++) o[k + j] += 0.5f * (L0[j] + R0[j]);
                     }
-                    voice_glide(&v[s], ph->ev[ev].note, vel, dur, BLK_S * 3.0f / (0.03f + 0.004f * (float)gl));
+                    voice_glide(&v[s], ev_note, vel, dur, BLK_S * 3.0f / (0.03f + 0.004f * (float)gl));
                 } else {
                     e->pv_next[t]++;
                     /* (v0.11) a free voice; if none, the quietest, faded out over the samples before the new note this
@@ -232,7 +263,7 @@ static void print_synth(Engine *e, int t, int n)
                             for (int j = from; j < off; j++) o[k + j] += 0.5f * (L0[j] + R0[j]);
                         }
                     }
-                    voice_start(&v[s], &e->rc.snd[t], ph->ev[ev].note, vel, dur, 0.0f, 0.0f, e->pp.seed * 31u + (uint32_t)ev);
+                    voice_start(&v[s], &e->rc.snd[t], ev_note, vel, dur, 0.0f, 0.0f, e->pp.seed * 31u + (uint32_t)ev);
                 }
                 e->pv_last[t] = s;
                 float L[BLK], R[BLK];
@@ -266,15 +297,75 @@ static void print_synth(Engine *e, int t, int n)
 }
 
 /* ------------------------------------------------------------------ the block */
+/* ------------------------------------------------------------------ OVERDUB (v0.18, the owner's) */
+#define DUB_LEAD_S 0.09f                         /* (a pass kept this long before the loop's end: its print in time for the next) */
+static int dub_listens(const Engine *e, int t)   /* the tape as it'll be printed: x1, every loop the shared length, not frozen */
+{
+    return e->overdub && e->playing && !e->frozen && e->T.L0 > 0 && fm_fabsf(e->T.spd[t] - 1.0f) < 0.02f
+        && e->T.len_steps[t] == e->T.L0;
+}
+static void dub_key(Engine *e, int on, int t, int note, int vel, int ko)
+{
+    if (on) {
+        if (!dub_listens(e, t)) return;
+        float L0 = (float)e->T.L0, lead = DUB_LEAD_S / (15.0f / e->bpm);
+        float pos = wrapf(e->step - e->porigin, L0);
+        if (pos >= L0 - lead) pos = 0.0f;        /* (just before the loop's start, kept for the next pass: on its downbeat) */
+        if (e->ncap[t] >= DUB_MAX) return;
+        if (e->cap_s0 < 0.0f) e->cap_s0 = e->step;   /* (a pass is a loop's length from its first note: a phrase played over
+                                                    the loop's start is caught whole, not cut in two) */
+        int k = e->ncap[t]++;
+        DubEv *d = &e->cap[t][k];
+        d->pos = (uint16_t)(pos * 16.0f + 0.5f); d->len = 16; d->note = (int8_t)(note - ko); d->vel = (uint8_t)vel;
+        if (e->dub_add) e->cap_add[t] = 1;
+        int s = 0;                               /* (held: measured when it's let go) */
+        for (int i = 0; i < KEY_POLY; i++) if (e->dub_open[i].trk < 0) { s = i; break; }
+        e->dub_open[s].trk = (int8_t)t; e->dub_open[s].note = (int8_t)note; e->dub_open[s].idx = (uint8_t)k; e->dub_open[s].s0 = e->step;
+    } else {
+        for (int i = 0; i < KEY_POLY; i++) if (e->dub_open[i].trk == t && e->dub_open[i].note == note) {
+            float len = e->step - e->dub_open[i].s0;
+            if (e->dub_open[i].idx < e->ncap[t]) {
+                DubEv *d = &e->cap[t][e->dub_open[i].idx];
+                d->len = (uint16_t)fm_minf(fm_maxf(len * 16.0f, 4.0f), (float)e->T.L0 * 16.0f);
+            }
+            e->dub_open[i].trk = -1;
+        }
+    }
+}
+/* the pass caught: kept (in place of the last, or added to it with SEL held: the oldest going when it's full), the track
+ * asked to print again; the notes still held kept as long as they've been so far */
+static void dub_keep(Engine *e)
+{
+    for (int t = 0; t < NTRK; t++) {
+        if (!e->ncap[t]) continue;
+        for (int i = 0; i < KEY_POLY; i++) if (e->dub_open[i].trk == t) {
+            if (e->dub_open[i].idx < e->ncap[t])
+                e->cap[t][e->dub_open[i].idx].len = (uint16_t)fm_minf(fm_maxf((e->step - e->dub_open[i].s0) * 16.0f, 4.0f), (float)e->T.L0 * 16.0f);
+            e->dub_open[i].trk = -1;
+        }
+        int n0 = e->cap_add[t] ? e->ndub[t] : 0, nc = e->ncap[t];
+        int drop = n0 + nc > DUB_MAX ? n0 + nc - DUB_MAX : 0;
+        for (int k = drop; k < n0; k++) e->dub[t][k - drop] = e->dub[t][k];
+        n0 -= drop;
+        for (int k = 0; k < nc; k++) e->dub[t][n0 + k] = e->cap[t][k];
+        e->ndub[t] = (uint8_t)(n0 + nc);
+        e->ncap[t] = 0; e->cap_add[t] = 0;
+        e->dub_req |= 1u << t; e->dub_done |= 1u << t;
+    }
+    e->cap_s0 = -1.0f;
+}
+
 void engine_block_begin(Engine *e, int n)
 {
     /* the keys: each note on its own track's sound (the chosen track's: app.c), started here so the tracks' jobs (either
      * core) find their voices; played through the track's own tape playing (engine_block_track, tape_track) */
+    dub_clear_now(e);                            /* (v0.18) OVERDUB's notes cleared, as the app asked */
     while (e->key_r != e->key_w) {
         uint32_t k = e->key_in[e->key_r % 32u]; e->key_r++;
         int on = (int)(k & 1u), t = (int)(k >> 1 & 3u), note = (int)(k >> 8 & 127u), vel = (int)(k >> 16 & 127u);
         int ko = 12 * (int)fm_floorf((e->key_st + 6.0f) * (1.0f / 12.0f));   /* (the tape's tuning: the nearest octave
                                                     left out, so the keys stay in their register) */
+        dub_key(e, on, t, note, vel, ko);        /* (v0.18) OVERDUB: caught where it was played */
         if (on && t == TR_KICK && !e->p->drone) { e->kk_live[e->kk_next & 1] = 1; kick_start(&e->kk[e->kk_next++ & 1], e->p->kick, (float)note + 3.0f + e->key_st - (float)ko, (float)vel / 127.0f, u(e->p->kweight), u(e->p->ktone), (uint32_t)note * 977u); continue; }
         if (on) {
             Sound s; patch_sound(e->p, t, &s);
@@ -299,6 +390,9 @@ void engine_block_begin(Engine *e, int n)
     }
     if (e->sync_req) {                           /* a Start: the top of the loop, every head back to its start */
         e->sync_req = 0;
+        for (int t = 0; t < NTRK; t++) e->ncap[t] = e->cap_add[t] = 0;   /* (v0.18: a pass being caught, dropped) */
+        for (int k = 0; k < KEY_POLY; k++) e->dub_open[k].trk = -1;
+        e->cap_s0 = -1.0f;
         e->step = 0; e->porigin = 0;
         if (e->pstate >= 2) e->pstate = 1;       /* (v0.11: stopped and started again while printing: the print starts again
                                                     from its top, as a print waiting for PLAY; its heads were thrown back to
@@ -325,17 +419,32 @@ void engine_block_begin(Engine *e, int n)
         float lead = ((float)TAPE_LAG / TAPE_SR + FADE_S) / step_s + 0.01f;
         e->porigin = (float)(int32_t)((s0 + lead) / 16.0f + 1.0f) * 16.0f;   /* (the next bar line far enough ahead) */
         if (e->porigin - 16.0f >= s0 + lead) e->porigin -= 16.0f;
-        e->pstate = 1;
+        e->pstate = 1; e->pnodip = 0;
+    }
+    {   /* (v0.18) OVERDUB: a pass kept just before the loop's end; its track printed again from the next loop's start, the
+         * tape not dipped (it plays on into the new recording: same phrase, same place) */
+        float L0 = (float)T->L0, lead = DUB_LEAD_S / step_s;
+        if (L0 > 0 && e->playing && e->cap_s0 >= 0.0f && s1 - e->cap_s0 >= L0 - lead) dub_keep(e);
+        if (e->dub_req && !e->preq && e->pstate == 0 && e->playing && L0 > 0) {
+            float lag = (float)TAPE_LAG / TAPE_SR / step_s + 0.01f;
+            float k = -fm_floorf(-(s0 + lag - e->porigin) / L0);   /* (the next loop's start far enough ahead) */
+            e->porigin += k * L0;
+            e->pmask = e->dub_req; e->dub_req = 0;
+            e->pstate = 1; e->pnodip = 1;
+        }
     }
     if (e->pstate == 1 && e->playing) {
         float lag = (float)TAPE_LAG / TAPE_SR / step_s, synth_at = e->porigin - lag;
-        if (s1 >= synth_at - FADE_S / step_s)
+        if (s1 >= synth_at - FADE_S / step_s && !e->pnodip)
             for (int i = 0; i < NTRK; i++) if (e->pmask >> i & 1u) T->t[i].fade_t = 0.0f;
         if (s1 > synth_at) print_synth_start(e, synth_at, n);
     }
     if (e->pstate >= 2 && s0 <= e->porigin && e->porigin < s1) {   /* the print's downbeat: its heads at the tape's start */
         int32_t wait = (int32_t)((e->porigin - s0) * (float)step_s * HR);
-        for (int i = 0; i < NTRK; i++) if (e->pmask >> i & 1u) { tape_start(T, i, wait); e->tp[i] = 0; }
+        for (int i = 0; i < NTRK; i++) if (e->pmask >> i & 1u) {
+            if (e->pnodip) tape_start_soft(T, i, wait); else tape_start(T, i, wait);
+            e->tp[i] = 0;
+        }
     }
     /* the macros, the speeds, the levels; the black keys' effects held on top (the owner's: momentary, each track's
      * DOWN or UP, both together REVERSED; STOP, WOBBLE, SCATTER), every head taken back to where the clock says when
@@ -516,7 +625,9 @@ void engine_block_begin(Engine *e, int n)
     /* (the clock's place for each head goes on at its own speed, the effects not counted: let go, it's in time) */
     for (int i = 0; i < NTRK; i++) if (!T->t[i].locked) e->tp[i] = wrapf(e->tp[i] + dsteps * e->base_spd[i], (float)T->len_steps[i]);
     e->step = s1;
-    if (e->step >= 3072.0f) { e->step -= 1536.0f; e->porigin -= 1536.0f; }   /* (kept small: single precision) */
+    if (e->step >= 3072.0f) { e->step -= 1536.0f; e->porigin -= 1536.0f;
+        if (e->cap_s0 >= 0.0f) e->cap_s0 -= 1536.0f;   /* (v0.18: OVERDUB's pass and notes held, on the same clock) */
+        for (int k = 0; k < KEY_POLY; k++) e->dub_open[k].s0 -= 1536.0f; }   /* (kept small: single precision) */
 }
 
 void engine_block_track(Engine *e, int i, int n)

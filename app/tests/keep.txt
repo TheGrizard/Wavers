@@ -20,7 +20,7 @@ wait 2500
 expect nsaved 1
 expect saved 0
 expect move 50
-expect setver 1
+expect setver 2
 expect pstate >0
 wait 16000
 expect printed 1

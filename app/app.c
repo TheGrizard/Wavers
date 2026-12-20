@@ -36,7 +36,7 @@ static Engine eng PLAT_POOL;
  * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track; v0.4 ~278 KB, 7.9 s, the space taking ~40 KB); the
  * simulator the same */
 #ifdef PLAT_HOST
-static uint8_t tape_ram[268000u];            /* (as the FM-1's: v0.15 left 269,836 B; v0.16's longer phrases take ~1.7 KB) */
+static uint8_t tape_ram[262800u];            /* (as the FM-1's: v0.17 left 268,084 B; v0.18's OVERDUB takes ~5.3 KB) */
 static uint8_t *tape_mem(uint32_t *n) { *n = sizeof tape_ram; return tape_ram; }
 #else
 extern uint32_t _pool_end[], _sram_end[];
@@ -50,7 +50,7 @@ static uint8_t *tape_mem(uint32_t *n)
 
 /* ------------------------------------------------------------------ settings */
 #define SET_MAGIC 0x57415631u            /* "WAV1" */
-#define SET_VER 1                        /* the settings' version: each update that adds to them moves this on, and
+#define SET_VER 2                        /* the settings' version: each update that adds to them moves this on, and
                                           * settings_load brings an older one's forward (nothing saved is ever lost) */
 #define NSAVED 16
 enum { FOLLOW_VARI, FOLLOW_REPRINT };
@@ -60,14 +60,22 @@ typedef struct {
     uint8_t sync, cc_in, bt_on, usb_full; /* CLOCK INT / IN / OUT; CC IN; BT MIDI (bits 0-1 OFF, FIND ME, HOST; bit 2 CLOCK
                                           * THRU); USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT
                                           * (bit 1: CLEAN, v0.17) */
-    uint8_t usb_lvl, bright, follow, spare0;   /* its GAIN; the screen's BRIGHT; a followed tempo moving: VARISPEED or REPRINT */
+    uint8_t usb_lvl, bright, follow, overdub;  /* its GAIN; the screen's BRIGHT; a followed tempo moving: VARISPEED or REPRINT;
+                                          * (v0.18) OVERDUB on GLO's SPEED page */
     uint8_t spare[8];
     Patch cur;
     Patch saved[NSAVED];
+    /* (v0.18, settings 2) OVERDUB's notes, kept with the patch they were played on: the playing one's [0] and each saved
+     * one's [1 + slot], each track's count, the notes packed four bytes each into one pool in that order */
+    uint8_t dub_n[NSAVED + 1][NTRK];
+    uint32_t dub_pool[384];
 } settings_t;
+#define SET_V1_SIZE __builtin_offsetof(settings_t, dub_n)   /* (settings 1: v0.1-v0.17's, the same but for the notes) */
+#define DUB_POOL 384
 _Static_assert(sizeof(settings_t) <= PLAT_STORE_MAX, "the settings must fit one stored object");
 
 static settings_t set;
+static void dub_fetch(int k);
 static uint8_t set_dirty, save_over;
 static int store_ok = 1;
 static uint32_t autosave_at, stopped_at, xr_seen, xr_saves, save_end;
@@ -90,7 +98,11 @@ static void settings_defaults(void)
 static int settings_ok(void)
 {
     if (set.magic != SET_MAGIC || set.ver < 1 || set.ver > SET_VER || set.nsaved > NSAVED || (set.slot != 255 && set.slot >= set.nsaved)) return 0;
-    if (set.sync >= NSYNC || set.cc_in > 1 || set.usb_full > 3 || set.usb_lvl > 100 || set.bright > 100 || set.follow > 1) return 0;
+    if (set.sync >= NSYNC || set.cc_in > 1 || set.usb_full > 3 || set.usb_lvl > 100 || set.bright > 100 || set.follow > 1 || set.overdub > 1) return 0;
+    {   int tot = 0;
+        for (int k = 0; k <= NSAVED; k++) for (int t = 0; t < NTRK; t++) { if (set.dub_n[k][t] > DUB_MAX) return 0; tot += set.dub_n[k][t]; }
+        if (tot > DUB_POOL) return 0;
+    }
     if (!patch_ok(&set.cur)) return 0;
     for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) return 0;
     return 1;
@@ -100,12 +112,13 @@ static int settings_ok(void)
  * dropping one; or nothing usable (another firmware's, a first start): the defaults */
 static void settings_load(void)
 {
-    static uint8_t raw[sizeof(settings_t)];
-    int n = plat_store_load(OBJ_SETTINGS, raw, sizeof raw);
-    uint32_t magic = n >= 4 ? *(const uint32_t *)raw : 0;
-    int ver = n >= 5 ? raw[4] : 0;
-    if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
-    else n = -1;
+    /* (v0.18: read in place, no second copy of them in RAM: anything there comes out of the tape) */
+    int n = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
+    if (n >= 5 && set.magic == SET_MAGIC && set.ver == 1 && n == (int)SET_V1_SIZE) {   /* (v0.1-v0.17's: every patch and setting
+                                                    kept, no notes played on yet) */
+        memset((uint8_t *)&set + SET_V1_SIZE, 0, sizeof set - SET_V1_SIZE);
+        set.ver = SET_VER; set.overdub = 0;
+    } else if (!(n == (int)sizeof set && set.magic == SET_MAGIC && set.ver == SET_VER)) n = -1;
     if (set.bt_on > 7u || (set.bt_on & 3u) > 2u) set.bt_on = 0;
     if (n >= 0 && !settings_ok()) {              /* (v0.11: one value out of range no longer throws every saved patch away:
                                                     each brought back into range, the rest kept) */
@@ -115,6 +128,9 @@ static void settings_load(void)
         if (set.usb_lvl > 100) set.usb_lvl = 80;
         if (set.bright > 100) set.bright = 80;
         if (set.follow > 1) set.follow = FOLLOW_VARI;
+        if (set.overdub > 1) set.overdub = 0;
+        {   int tot = 0; for (int k = 0; k <= NSAVED; k++) for (int t = 0; t < NTRK; t++) tot += set.dub_n[k][t] > DUB_MAX ? 999 : set.dub_n[k][t];
+            if (tot > DUB_POOL) memset(set.dub_n, 0, sizeof set.dub_n); }   /* (the notes alone dropped, never a patch) */
         if (set.nsaved > NSAVED) set.nsaved = NSAVED;
         if (set.slot != 255 && set.slot >= set.nsaved) set.slot = 255;
         patch_fix(&set.cur);
@@ -293,6 +309,7 @@ void app_init(void)
     save_end = plat_ms() | 1u;
     uint32_t tb; uint8_t *tm = tape_mem(&tb);
     engine_init(&eng, &set.cur, tm, tb);
+    dub_fetch(0);                                /* (v0.18) the notes played on it, printed with it */
     eng.clock = plat_ticks24;
     eng.midi = midi_send;
     eng.playing = set.playing;
@@ -347,7 +364,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_RVS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_RVS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_RVS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_RVS } },
     { { "KICK", K_CHAR, 3, PO(ext) + EXT_ECS }, { "BASS", K_CHAR, 3, PO(ext) + EXT_ECS }, { "PAD", K_CHAR, 3, PO(ext) + EXT_ECS }, { "MELODY", K_CHAR, 3, PO(ext) + EXT_ECS } },
     /* SPEED (GLO a third time; v0.6, the owner's): how SPEED moves: freely, in semitones (in tune with other synths) or octaves */
-    { { "STEPS", K_SPDQ, 0, PO(ext) + EXT_SPDQ }, { "SPEED", K_MOOD, 0, PO(mood) }, { "PRINT", K_TSPD, 0, PO(ext) + EXT_TSPD }, { "", K_NONE, 0, 0 } },   /* (v0.16: PRINT, the owner's: the tape slower, longer and darker) */
+    { { "STEPS", K_SPDQ, 0, PO(ext) + EXT_SPDQ }, { "SPEED", K_MOOD, 0, PO(mood) }, { "PRINT", K_TSPD, 0, PO(ext) + EXT_TSPD }, { "OVERDUB", K_ONOFF, 2, SO(overdub) } },   /* (v0.18, the owner's: OVERDUB, the keys onto the tape) */   /* (v0.16: PRINT, the owner's: the tape slower, longer and darker) */
     /* PANS (ENV; v0.7, the owner's: "an all up panner"): every track's place, kick, bass, pad, melody */
     { { "KICK", K_PAN, 3, PO(pan) }, { "BASS", K_PAN, 3, PO(pan) }, { "PAD", K_PAN, 3, PO(pan) }, { "MELODY", K_PAN, 3, PO(pan) } },
     /* REPEATS (FX a fourth time, v0.13, the owner's "no feedback on the delay?") */
@@ -590,10 +607,58 @@ static void pop(const char *a, const char *b, uint16_t c) { app_say(a, b); ui.po
 
 /* ------------------------------------------------------------------ actions */
 static void changed(void) { set_dirty = 1; autosave_at = plat_ms() + AUTOSAVE_MS; }
+
+/* (v0.18) OVERDUB's notes in the settings' pool: k 0 the playing patch's, 1 + slot a saved one's. Four bytes a note: where
+ * (11 bits, sixteenths of a step), how long (10, eighths), the note (7), how hard (4) */
+static uint32_t dub_pack(const DubEv *d)
+{
+    uint32_t len = (uint32_t)(d->len + 1u) >> 1; if (len > 1023u) len = 1023u;
+    return ((uint32_t)d->pos & 2047u) | len << 11 | ((uint32_t)d->note & 127u) << 21 | (uint32_t)(d->vel >> 3) << 28;
+}
+static void dub_unpack(uint32_t w, DubEv *d)
+{
+    d->pos = (uint16_t)(w & 2047u); d->len = (uint16_t)((w >> 11 & 1023u) << 1);
+    d->note = (int8_t)(w >> 21 & 127u); d->vel = (uint8_t)((w >> 28 & 15u) << 3 | 4u);
+}
+static int dub_at(int k) { int a = 0; for (int j = 0; j < k; j++) for (int t = 0; t < NTRK; t++) a += set.dub_n[j][t]; return a; }
+static int dub_cnt(int k) { int a = 0; for (int t = 0; t < NTRK; t++) a += set.dub_n[k][t]; return a; }
+/* the engine's notes into place k (the newest kept if the pool's full: the notes left out returned) */
+static int dub_store(int k)
+{
+    int at = dub_at(k), old = dub_cnt(k), total = dub_at(NSAVED + 1), room = DUB_POOL - (total - old);
+    int n[NTRK], want = 0, left = 0;
+    for (int t = 0; t < NTRK; t++) { n[t] = eng.ndub[t] > DUB_MAX ? DUB_MAX : eng.ndub[t]; want += n[t]; }
+    while (want > room) for (int t = 0; t < NTRK && want > room; t++) if (n[t]) { n[t]--; want--; left++; }
+    int tail = total - (at + old);               /* (the places after it, moved along) */
+    if (want > old) for (int j = tail - 1; j >= 0; j--) set.dub_pool[at + want + j] = set.dub_pool[at + old + j];
+    else if (want < old) for (int j = 0; j < tail; j++) set.dub_pool[at + want + j] = set.dub_pool[at + old + j];
+    int w = at;
+    for (int t = 0; t < NTRK; t++) {
+        for (int q = eng.ndub[t] - n[t]; q < eng.ndub[t]; q++) set.dub_pool[w++] = dub_pack(&eng.dub[t][q]);   /* (the newest) */
+        set.dub_n[k][t] = (uint8_t)n[t];
+    }
+    return left;
+}
+static void dub_fetch(int k)                     /* place k's notes into the engine (a patch loaded) */
+{
+    int w = dub_at(k);
+    for (int t = 0; t < NTRK; t++) {
+        int c = set.dub_n[k][t] > DUB_MAX ? DUB_MAX : set.dub_n[k][t];
+        for (int q = 0; q < c; q++) dub_unpack(set.dub_pool[w++], &eng.dub[t][q]);
+        eng.ndub[t] = (uint8_t)c;
+    }
+}
+static int dub_same(int a, int b)
+{
+    for (int t = 0; t < NTRK; t++) if (set.dub_n[a][t] != set.dub_n[b][t]) return 0;
+    int pa = dub_at(a), pb = dub_at(b), c = dub_cnt(a);
+    for (int q = 0; q < c; q++) if (set.dub_pool[pa + q] != set.dub_pool[pb + q]) return 0;
+    return 1;
+}
 static void patch_label(char *t)
 {
     patch_name(set.cur.seed, t);
-    if (set.slot != 255 && memcmp(&set.cur, &set.saved[set.slot], sizeof(Patch))) text_cat(t, "*");
+    if (set.slot != 255 && (memcmp(&set.cur, &set.saved[set.slot], sizeof(Patch)) || !dub_same(0, 1 + set.slot))) text_cat(t, "*");
 }
 /* a print of the patch as it is now: every track (relayout: the loop's length, tempo or harmony anew) or some */
 static void print_now(uint32_t mask, int relayout) { engine_print(&eng, mask, relayout); ui.reprint_at = 0; ui.reprint_mask = 0; ui.relayout = 0; }
@@ -634,6 +699,8 @@ static void roll(int kind)
                                                   * then matches them) */   /* (v0.15, the owner's: every macro back to its start with REC: MOVEMENT 30,
                                                   * AGE 20, DRIFT 0, as a new patch has them) */
     set.cur = np; set.slot = 255; changed();
+    if (kind == ROLL_ALL || kind == ROLL_PHRASES) engine_dub_clear(&eng, 0xFu, 0);   /* (v0.18: new phrases, no notes played on them yet) */
+    else if (kind == ROLL_TRACK) engine_dub_clear(&eng, 1u << ui.sel, 0);
     if (kind == ROLL_ALL || kind == ROLL_PHRASES || kind == ROLL_SOUNDS) print_now(0xFu, kind == ROLL_ALL);
     else if (kind == ROLL_TRACK || kind == ROLL_EDIT) print_now(1u << ui.sel, 0);
     char nm[32]; patch_name(np.seed, nm);
@@ -661,13 +728,14 @@ static void hist_step(int d)
         np = hist[++hist_at];
     }
     set.cur = np; set.slot = 255; changed();
+    engine_dub_clear(&eng, 0xFu, 0);             /* (v0.18: the history keeps patches, not the notes played on them) */
     print_now(0xFu, 1);
     patch_name(np.seed, nm);
     pop(d < 0 ? "BACK TO" : "FORWARD TO", nm, C_TXT);
 }
 
 /* SAVE while it plays: the flash's erase stops the sound for tens of ms, so it fades out, saves and comes back */
-static int save_pending; static uint32_t save_t;
+static int save_pending, dub_left; static uint32_t save_t;
 static int store_save(void) { int ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0; save_end = plat_ms() | 1u; return ok; }
 static uint32_t drops(void) { return plat_xruns() - xr_saves; }
 static void store_now(int slot)
@@ -676,6 +744,7 @@ static void store_now(int slot)
     char s[24] = "SLOT ", n[4]; int_text(slot + 1, n); text_cat(s, n);
     if (store_ok && save_over) { save_over = 0; text_cat(s, ": OVER IT"); pop("ALL 16 FULL", s, C_RED); }
     else if (store_ok) pop("SAVED", s, C_TXT);
+    if (store_ok && dub_left) { char m[8]; int_text(dub_left, m); text_cat(ui.pop_3, m); text_cat(ui.pop_3, " PLAYED NOTES LEFT OUT: FULL"); }
     else pop("NOT SAVED", "UNTIL POWER OFF", C_RED);
 }
 static void save_patch(void)
@@ -683,6 +752,7 @@ static void save_patch(void)
     save_over = set.slot == 255 && set.nsaved >= NSAVED;
     int slot = set.slot != 255 ? set.slot : set.nsaved < NSAVED ? set.nsaved++ : NSAVED - 1;
     set.saved[slot] = set.cur; set.slot = (uint8_t)slot;
+    dub_left = dub_store(1 + slot);              /* (v0.18) the notes played on it, with it */
     set_dirty = 0; autosave_at = 0;
     if (set.playing) { save_pending = slot + 1; save_hold = 1; save_t = plat_ms(); return; }
     store_now(slot);
@@ -694,6 +764,7 @@ static void load_step(int d)
     int at = cur == 255 ? (d > 0 ? 0 : set.nsaved - 1) : (cur + d % set.nsaved + set.nsaved) % set.nsaved;
     if (set.slot == 255) hist_push();
     set.cur = set.saved[at]; set.slot = (uint8_t)at;
+    dub_fetch(1 + at); dub_store(0);             /* (v0.18) its notes played on */
     print_soon(0xFu, 1); ui.reprint_at = plat_ms() + 600u;   /* (turning through them: printed once it settles) */
     ui.list_until = plat_ms() + 2000u; ui.pop_until = 0;
     char nm[32]; patch_name(set.cur.seed, nm); say_text("PATCH", nm);
@@ -853,6 +924,7 @@ static void settings_apply(void)
     }
     plat_usb_audio_full(set.usb_full & 1);
     eng.clean = set.usb_full >> 1 & 1;            /* (v0.17, the owner's) OUTPUT CLEAN: the reverb and the echo out */
+    eng.overdub = set.overdub;                    /* (v0.18) OVERDUB */
     colours_step(0.0f);
 }
 
@@ -909,6 +981,7 @@ static void keys_input(uint32_t keys)
             int note = base + set.cur.key % 12 + 12 * (i / sc->n + ui.oct) + sc->st[i % sc->n];
             note = note < 12 ? 12 : note > 108 ? 108 : note;
             ui.key_note[kk] = (int8_t)note; ui.key_trk[kk] = (uint8_t)t; ui.key_on |= b;
+            if (ui.btn >> B_SEL & 1u) ui.sel_used = 1;   /* (v0.18: SEL held, OVERDUB adds: the chosen track kept when it's let go) */
             engine_key(&eng, 1, t, note, vel); key_events++;
         }
     }
@@ -987,6 +1060,11 @@ static void input(void)
     if ((up >> B_SEL & 1u) && !ui.sel_used) select_trk(slot_of(ui.sel) + 1);
     if (down >> B_REC & 1u) {
         if (btn >> B_SEL & 1u) { roll(ROLL_TRACK); ui.sel_used = 1; ui.rec_t = 0; }
+        else if (home) {                         /* (v0.18, the owner's: HOME + REC, the chosen track's notes played on cleared, it
+                                                    printed again at the next loop's start with its own phrase alone) */
+            engine_dub_clear(&eng, 1u << ui.sel, 1); ui.home_used = 1; ui.rec_t = 0;
+            pop(set.playing ? "NOTES CLEARED, NEXT LOOP" : "NOTES CLEARED", trk_name(ui.sel), TRK_C[ui.sel]);
+        }
         else if (btn >> B_EDIT & 1u) { roll(ROLL_EDIT); ui.rec_t = 0; }    /* (v0.13, the owner's: EDIT + REC the chosen track's EDIT pages
                                                     alone, its phrase kept; SEL + REC the whole track anew) */
         else if (btn >> B_FX & 1u) { roll(ROLL_FX); ui.rec_t = 0; }        /* (FX + REC: new sends, reverb, echo; nothing printed) */
@@ -1008,7 +1086,11 @@ static void input(void)
             pop("KEYS' OCTAVE", o, C_TXT); ui.pop_until = plat_ms() + 700u;
         }
     }
+    eng.dub_add = (int)(btn >> B_SEL & 1u);     /* (v0.18) OVERDUB: SEL held, a pass added to the last */
     keys_input(keys);
+    {   uint32_t m = eng.dub_done;               /* (v0.18) a pass kept, or notes cleared: into the patch's place, kept */
+        if (m) { eng.dub_done &= ~m; dub_store(0); changed(); }
+    }
     for (int k = 0; k < 4; k++) {
         if ((d = enc(EN_K1 + k)) == 0) continue;
         if (ui.page != PG_HOME) knob_turn(k, (int)d);
@@ -1105,6 +1187,8 @@ static void vrings_step(int vis_h)
         g->cut = eng.ui_ph[i];                   /* (a turn of the loop: clockwise as it plays forwards) */
         {   float pr = eng.ui_rec[i];            /* (v0.15) printing: the tape not yet written drawn in the ring itself, as it wavers */
             g->prt = (uint8_t)(pr >= 0.0f && pr < 1.0f ? (pr > 0.5f ? 2 : 1) : 0);
+            if (eng.pnodip) g->prt = 0;          /* (v0.18: an overdub's print: the tape's still there under it, not drawn dark;
+                                                    the record head's line only) */
             if (g->prt) { g->pux = sine_c(pr); g->puy = -sine_c(pr + 0.25f); g->blank = dimc(g->col, 0.16f); }
         }
     }
@@ -1763,6 +1847,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "age")) *got = set.cur.age;
     else if (!strcmp(what, "drone")) *got = set.cur.drone;
     else if (!strcmp(what, "printed")) *got = (int)eng.printed;
+    else if (!strcmp(what, "ndub")) *got = eng.ndub[0] + eng.ndub[1] + eng.ndub[2] + eng.ndub[3];   /* (v0.18) OVERDUB's notes kept */
+    else if (!strcmp(what, "dubkept")) *got = dub_cnt(0);   /* (in the settings' place) */
+    else if (!strcmp(what, "ncap")) *got = eng.ncap[0] + eng.ncap[1] + eng.ncap[2] + eng.ncap[3];
+    else if (!strcmp(what, "overdub")) *got = set.overdub;
+    else if (!strcmp(what, "ms")) *got = (int)plat_ms();
     else if (!strcmp(what, "prints")) *got = (int)eng.prints;
     else if (!strcmp(what, "pstate")) *got = eng.pstate;
     else if (!strcmp(what, "sync")) *got = set.sync;

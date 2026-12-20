@@ -150,7 +150,7 @@ void tape_freeze(Tape *T, int i, int on)
 
 void tape_init(Tape *T, uint8_t *mem, uint32_t bytes)
 {
-    memset(T, 0, sizeof *T);
+    memset(T, 0, sizeof *T); T->xtrk = -1;
     space_init(&T->sp);
     for (int i = 0; i < NTRK; i++) T->rv_dry[i] = T->dry_now[i] = 1.0f;
     int32_t per = (int32_t)(bytes / NTRK);
@@ -235,7 +235,7 @@ void print_begin(Tape *T, uint32_t mask, float bleed, int relayout)
         if (t->pre <= 0) t->pre = 1.0f;
         for (int c = 0; c < NCACHE; c++) t->c[c].blk = -1;
     }
-    T->printing = 1;
+    T->printing = 1; T->xtrk = -1;              /* (v0.18: an overdub's crossfade, if any, asked after) */
 }
 
 static inline int16_t tape_sat(float x)   /* the tape's own saturation on the way in: soft above -6 dB */
@@ -251,12 +251,25 @@ static void put_block(Tape *T, Track *t, int32_t b, int fold, float fd0, float f
 {
     uint8_t *dst = t->mem + b * TBB;
     int16_t old[TB], out[TB];
-    if (fold || T->bleed > 0.0f) adpcm_dec_block(dst, old);
+    int xf = T->xtrk >= 0 && t == &T->t[T->xtrk] && b < T->xfb;   /* (v0.18) an overdub's start: crossfaded, the pure kept */
+    if (fold && xf) adpcm_dec_block(T->xbuf + b * TBB, old);   /* (the fold onto the new start as it was, not the crossfade) */
+    else if (fold || T->bleed > 0.0f || xf) adpcm_dec_block(dst, old);
+    int16_t pure[TB];
     for (int k = 0; k < TB; k++) {
         float x = (float)t->rblk[k];
         if (fold) x = (float)old[k] + x * (fd0 + (fd1 - fd0) * ((float)k / TB));
         else if (T->bleed > 0.0f) { t->old_lp += 0.25f * ((float)old[k] - t->old_lp); x += T->bleed * t->old_lp; }
+        x = x > 32767.f ? 32767.f : x < -32768.f ? -32768.f : x;
+        if (xf && !fold) {                       /* (the old under it, out over the first blocks: a raised cosine) */
+            pure[k] = (int16_t)x;
+            float w = 0.5f + 0.5f * fm_cosf(PI_F * (float)(b * TB + k) / (float)(T->xfb * TB));
+            x = (float)old[k] * w + x * (1.0f - w);
+        }
         out[k] = (int16_t)(x > 32767.f ? 32767 : x < -32768.f ? -32768 : x);
+    }
+    if (xf && !fold) {
+        if (b == 0) T->xpred = pure[0];
+        adpcm_enc_block(pure, T->xbuf + b * TBB, &T->xstep, &T->xpred);
     }
     /* the stream carried: the record head's from block to block; the fold's from the loop's end on through its blocks */
     if (!fold && b == 0) t->rpred = out[0];      /* (the tape's first block: from its own first sample) */
@@ -281,7 +294,7 @@ int print_track(Tape *T, int i, const float *in, int n)
             if (t->rn < len0) {
                 t->ss += s * s; t->nss++;
                 /* while it prints, its level matched as it goes (the balance comes at the end): heard from the start */
-                if ((t->nss & 255) == 0 && t->ss > 1e-9f) t->gain = fm_minf(0.085f / fm_sqrtf(t->ss / (float)t->nss), 8.0f);
+                if ((t->nss & 255) == 0 && t->ss > 1e-9f && !t->keepg) t->gain = fm_minf(0.085f / fm_sqrtf(t->ss / (float)t->nss), 8.0f);
                 for (int b = 0; b < NBAND; b++) { float y = bq(T->bc[b], t->bz[b], s); t->be[b] += y * y; }
             }
             t->rblk[t->rbn++] = tape_sat(s);
@@ -429,6 +442,36 @@ void tape_start(Tape *T, int i, int32_t wait)
      * at once on the downbeat that came out as a click, a spike a few ms wide, at every print) */
     memset(&t->tone, 0, sizeof t->tone); memset(&t->tone2, 0, sizeof t->tone2); memset(&t->tone3, 0, sizeof t->tone3);
     t->sh_z = 0.0f; t->dc = 0.0f; t->hiss_lp = 0.0f;
+    T->len_steps[i] = T->L0;
+}
+
+/* (v0.18) an overdub's print: the same phrase in the same place, so the head isn't stopped, silenced and started again
+ * (tape_start: a dip each pass): it's playing in time already (x1, the shared loop), so it runs on into the new
+ * recording, at the tape's start on the downbeat; any small distance taken up by a splice, its filters kept */
+void tape_xfade(Tape *T, int i)
+{
+    int32_t fb = T->fold / TB, lb = T->t[i].len0 / TB;
+    T->xtrk = i; T->xstep = 20; T->xpred = 0;
+    T->xfb = (int)(0.25f * TAPE_SR) / TB;           /* (a quarter second at the normal tape: as long as the synth takes to come in) */
+    if (T->xfb > XF_BLK) T->xfb = XF_BLK;
+    if (T->xfb > fb) T->xfb = (int)fb;
+    if (T->xfb > lb / 2) T->xfb = (int)(lb / 2);
+    if (T->xfb < 1) T->xtrk = -1;
+}
+
+void tape_start_soft(Tape *T, int i, int32_t wait)
+{
+    Track *t = &T->t[i];
+    int32_t len = t->len0, tgt = len - (int32_t)((float)wait * T->inc0 + 0.5f);
+    while (tgt < 0) tgt += len;
+    while (tgt >= len) tgt -= len;
+    int32_t d = t->h.ip - tgt;
+    if (d > len / 2) d -= len;
+    if (d < -len / 2) d += len;
+    if (t->h.len != len || d > 24 || d < -24) {
+        if (!splice(t, tgt, t->h.fp, len)) { t->h.ip = tgt; t->h.len = len; }
+    }
+    t->corr = 0; t->locked = 1; t->fade_t = 1.0f;
     T->len_steps[i] = T->L0;
 }
 

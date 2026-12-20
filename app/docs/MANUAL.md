@@ -49,6 +49,7 @@ stays on the beat.
 | REC | four new loops, printed from the next bar line: a new kind of tape (AIRPORT, BOARDS, PULSE, LULLABY, DUB, HAZE, CHORALE, MACHINE) |
 | REC held (about a second) | new phrases on the same four sounds |
 | SEL held + REC | the chosen track alone: a new sound and a new phrase |
+| HOME held + REC | the notes you played onto the chosen track (OVERDUB) cleared: it prints again with its own phrase |
 | EDIT held + REC | the chosen track's EDIT pages alone: a new sound, envelope, way of playing and glide, its notes kept |
 | ENV held + REC | new pans (nothing printed) |
 | FX held + REC | new reverb and echo: types, size, time and sends (nothing printed) |
@@ -61,7 +62,8 @@ stays on the beat.
 | PLAY | stop (the tape winds down) and start (it spins up) |
 | SEL, or the SELECT knob | choose the track (for the EDIT pages and the keys) |
 | PRESET knob | the chosen track's sound, from any page |
-| white keys | play the chosen track's sound in the scale, through its effects |
+| white keys | play the chosen track's sound in the scale, through its effects; with OVERDUB on, printed onto it |
+| SEL held while you play | OVERDUB: added to the notes already there, not in place of them |
 | black keys 1 to 8 | each track's speed down and up a step, a pair a track |
 | black keys 9, 10, 11 | WOBBLE and WEAR, held; FREEZE, latching |
 
@@ -472,6 +474,7 @@ Changing any of them prints the tape again once you let go of the knob. (Followi
 | K1 | **STEPS**: how the SPEED macro moves | FREE, NOTES, OCTAVES |
 | K2 | **SPEED**: the macro itself, here too | |
 | K3 | **PRINT**: how fast the tape runs while it's printed | NORMAL, LONG, LONGER |
+| K4 | **OVERDUB**: what you play on the keys printed onto the tape | OFF, ON |
 
 - **FREE**: a smooth sweep, with or without a clock.
 - **NOTES**: each click of the knob transposes the tape by **one semitone**, so it stays in tune with other
@@ -496,6 +499,9 @@ lower rate doesn't fold the high notes back as harsh digital aliasing. PRINT is 
 choose LONG and every new tape is a long one, with longer loops dealt. Back on NORMAL, the loop shortens to fit. Turning
 PRINT also sets SPEED, MOVEMENT, AGE and DRIFT back to their starts, as REC does, so the long print runs with the
 screen at its simplest.
+
+**OVERDUB** puts what you play on the keys onto the tape: see section 15, The keys. It's a setting of the FM-1's,
+not of the patch, so it stays as you left it whatever you load.
 
 ## 13. ARP: MIDI, USB audio, Bluetooth
 
@@ -558,7 +564,8 @@ KICK or DRONE.
 |---|---|---|
 | **REC** | the kind of tape, and with it: the sounds, the phrases, how each track plays, the chords (how often they change and how they're voiced), the swing, the glides, the key (any other) and scale, the loop's length, kick or drone, the drift lengths, the pans, the sends, the reverb's and echo's types, size and time, the LFO pages' characters, the colours; when stopped, the tempo (65 to 112 BPM, as the kind likes) | the mutes, the tempo while playing |
 | **REC held** (about a second) | the phrases, how each track plays, the chords, the swing, the glides, the sends (in the same kind of tape) | the four sounds, the kind, the key, the loop and everything else |
-| **SEL held + REC** | the chosen track: a new sound, a new phrase and way of playing | the other three, playing on |
+| **SEL held + REC** | the chosen track: a new sound, a new phrase and way of playing (and no notes played onto it) | the other three, playing on |
+| **HOME held + REC** | the chosen track's notes played onto it (OVERDUB) cleared: it prints again at the next loop's start with its own phrase alone | everything else |
 | **EDIT held + REC** | the chosen track's EDIT pages: its SOUND, TONE, WEIGHT, ENTROPY, ATTACK, RELEASE, PLAYS and GLIDE (a kick stays a kick, a drone a drone) | its notes, and the other three, playing on |
 | **ENV held + REC** | the pans (the pad and the melody either side, the kick and bass near the middle; nothing printed: at once) | everything else |
 | **FX held + REC** | the reverb's and the echo's types, the size, the echo's time, every track's sends (nothing printed: at once) | everything else |
@@ -643,7 +650,36 @@ while it's frozen: SPEED, AGE and MOVEMENT play the drone.
 
 ![FREEZE](img/freeze.png)
 
-Recording what you play onto a track is planned for a later version.
+### OVERDUB: playing onto the tape
+
+Turn **OVERDUB** on (GLO three times, K4) and what you play on the white keys goes onto the tape:
+
+1. Play over the loop. You hear your notes as you play them, as always; the FM-1 notes where each one falls in the loop,
+   which note, how long and how hard.
+2. A loop's length after your first note, that **pass** is kept, and when the loop next comes round the chosen track
+   **prints again**: its own phrase plus your notes, onto the tape, played back from then on like everything else
+   (through its speed, wow, AGE and effects). There's no dip: the tape plays on into the new print, the old one
+   crossfading into it over the first quarter second.
+3. Play another pass and it takes the place of the last one. A wrong note, or too many: just play the pass again.
+4. **Hold SEL while you play** and the pass is **added** to the notes already there instead, so it keeps building, as
+   long as you like. Let go of SEL and play to go back to a single simple pass.
+5. **HOME + REC** clears the chosen track's notes: it prints again at the next loop's start with its own phrase alone.
+
+A pass is a loop's length from its first note, so a phrase that runs over the loop's start is kept whole. A note
+played just before the loop's start lands on its downbeat. A track holds up to 48 of your notes; past that the oldest
+go as new ones come.
+
+What's kept is the **notes, not the audio**: each pass prints the track again from scratch, the phrase and every note,
+into the same tape it already had, so the loop never needs more room however much you add. AGE's bleed lets a ghost of
+the old pass through under the new one, as sound-on-sound on a real tape machine.
+
+Your notes are **saved with the patch** (SAVE) and come back with it, and the patch playing keeps them through a power
+off. REC (a new tape) and SEL + REC (a new track) start clean; EDIT + REC and the sound knobs keep them, printed with
+the new sound.
+
+OVERDUB listens while the tape plays at **x1**: SPEED and the track's own speed at x1, DRIFT at 0 (the loop its normal
+length) and not frozen. Otherwise the keys just play, as with OVERDUB off. A print happens only
+after a pass you played in, and it's one track's worth of work (as SEL + REC), so the processor takes it easily.
 
 ## 16. PLAY and STOP
 
@@ -660,7 +696,8 @@ out first.
   **16**; when all 16 are full, SAVE writes over the last (the popup says so).
 - **ALGORITHM** steps through them, showing the list; the one you land on is printed once the knob settles.
 - The header's name shows a **star** when you've changed the patch since saving it.
-- A patch is the **recipe**, not the audio: loading one prints it again in one pass, exactly as it was.
+- A patch is the **recipe**, not the audio: loading one prints it again in one pass, exactly as it was, with any notes
+  you played onto it (OVERDUB). Going back through the history (HOME held + OCT-) gets the patches without them.
 - **Your settings and the patch playing are kept by themselves** once you stop: three seconds after the tape has
   wound down, when the keys have been still for 8 seconds. Writing to the FM-1's memory interrupts the sound for a
   moment, so it never does it while playing. SAVE while playing fades out for a moment, saves, and comes back.

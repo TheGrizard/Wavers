@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MPL-2.0
+# (v0.18, the owner's) OVERDUB on GLO's SPEED page (K4): the keys' notes over a pass kept at its end and the chosen track
+# printed again with its phrase and them; another pass in place of it; SEL held adds; HOME + REC clears the track's;
+# REC a new tape, none; kept across a restart
+wait 12000
+tap GLO
+tap GLO
+tap GLO
+wait 100
+expect page 15
+turn K4 1
+wait 200
+expect overdub 1
+expect prints 1
+key w0 down 100
+wait 250
+key w0 up
+wait 300
+key w2 down 100
+wait 250
+key w2 up
+wait 300
+key w4 down 100
+wait 600
+key w4 up
+expect ncap 3
+wait 12000
+expect ndub 3
+expect dubkept 3
+expect prints 2
+wait 12000
+expect printed 2
+# another pass, in place of the last
+key w1 down 100
+wait 200
+key w1 up
+wait 12000
+expect ndub 1
+expect prints 3
+wait 12000
+# SEL held: added
+press SEL
+key w3 down 100
+wait 200
+key w3 up
+wait 200
+key w5 down 100
+wait 200
+key w5 up
+release SEL
+wait 100
+expect sel 2
+wait 12000
+expect ndub 3
+wait 12000
+# HOME + REC: cleared, printed again with the phrase alone
+press HOME
+tap REC
+release HOME
+wait 300
+expect ndub 0
+expect dubkept 0
+wait 12000
+expect prints 5
+# kept across a restart
+key w6 down 100
+wait 200
+key w6 up
+wait 12000
+expect ndub 1
+tap PLAY
+wait 12000
+expect playing 0
+reboot
+wait 3000
+expect ndub 1
+expect dubkept 1
+expect overdub 1
+# saved with the patch, and back with it
+tap PLAY
+wait 3000
+tap SAVE
+wait 1500
+tap REC
+wait 500
+expect ndub 0
+turn ALGO 1
+wait 2500
+expect ndub 1

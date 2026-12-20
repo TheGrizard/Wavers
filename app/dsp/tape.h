@@ -52,6 +52,7 @@ typedef struct {
     int locked;                          /* printing: its first pass and the tail's fold at x1, its loop the recording's, no wow
                                           * (its play head mustn't pass its record head) */
     int rec;                             /* its record head running */
+    int keepg;                           /* (v0.18) an overdub's print: its level kept as it was, not found again as it goes */
     int32_t wait;                        /* HR samples of silence before its head starts (a print's first downbeat, exactly) */
     float fade, fade_t;                  /* its level into the mix: the old recording dipping out before a new print */
     int snap;                            /* (its gains taken at once, not glided: it was silent, a print's downbeat comes in whole) */
@@ -92,6 +93,11 @@ typedef struct {
     float pan[NTRK], level[NTRK];        /* -1..1; 0..1 */
     /* the print */
     int printing; float bleed; int32_t fold; float aa_c[4][5], bc[NBAND][5]; int aa_n, nband;
+    /* (v0.18) an overdub's print: its first blocks crossfaded from the old recording into the new as they're written (the
+     * synth starts cold: a gap of ~0.1 s under the head playing on through it), the new kept here pure for the fold to
+     * put back with its tail; one track at a time (xtrk, -1 none) */
+#define XF_BLK 64
+    int xtrk, xfb, xstep, xpred; uint8_t xbuf[XF_BLK * TBB];
     float sr;                            /* (v0.16.1) the tape's rate, read through T (the second core's tracks never read the
                                             global `tape_sr`: v0.16 did, and on the FM-1 they went silent once the first pass ended) */
     /* the mix */
@@ -143,6 +149,8 @@ void tape_set_len(Tape *T, int i, int steps);
 void tape_steer(Tape *T, int i, float want_steps, int m);
 int tape_jump(Tape *T, int i, float at_steps);          /* 1: spliced (0: a crossfade under way, try again) */           /* a splice to there (realigning) */
 void tape_freeze(Tape *T, int i, int on);                  /* FREEZE: the head held round where it is (a drone), or let go */
-void tape_start(Tape *T, int i, int32_t wait);             /* its head at the tape's start after wait HR samples (a print's downbeat) */
+void tape_start(Tape *T, int i, int32_t wait);
+void tape_start_soft(Tape *T, int i, int32_t wait);
+void tape_xfade(Tape *T, int i);          /* (v0.18) this print's track i crossfaded in from its old recording */   /* (v0.18) an overdub's print: the head playing on into it, no dip */             /* its head at the tape's start after wait HR samples (a print's downbeat) */
 float tape_pos_steps(const Tape *T, int i);              /* where its head is, steps into its loop */
 #endif

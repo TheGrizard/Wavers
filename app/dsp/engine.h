@@ -26,6 +26,10 @@
 
 typedef struct { uint8_t trk, note, vel; } UiNote;
 
+/* (v0.18, the owner's) OVERDUB: the notes played on the keys, kept with the tape and printed onto it with the track's
+ * phrase. pos and len in sixteenths of a step from the loop's start; note as played (the keys' octave taken out) */
+typedef struct { uint16_t pos, len; int8_t note; uint8_t vel; } DubEv;
+#define DUB_MAX 48                       /* a track's notes at most (held and new: the oldest go first) */
 typedef struct Engine Engine;
 struct Engine {
     const Patch *p;                      /* the settings it follows (the app's) */
@@ -80,6 +84,19 @@ struct Engine {
     /* the screen's */
     float ui_ph[NTRK], ui_len[NTRK], ui_spd[NTRK], meter[NTRK], ui_rec[NTRK];
     uint32_t (*clock)(void); float cost[3];
+    /* OVERDUB (v0.18, the owner's): the keys' notes caught over a pass of the loop (cap), at its end kept (dub: in place of
+     * the last pass's, or added to them with SEL held) and that track printed again at the next loop's start with its
+     * phrase and them (pdub: the print's copy), no dip: the tape plays on through it */
+    int overdub, dub_add;                /* the app's: OVERDUB on; SEL held now */
+    DubEv dub[NTRK][DUB_MAX]; uint8_t ndub[NTRK];
+    DubEv pdub[NTRK][DUB_MAX]; uint8_t npdub[NTRK];
+    DubEv cap[NTRK][DUB_MAX]; uint8_t ncap[NTRK], cap_add[NTRK];
+    struct { float s0; int8_t trk, note; uint8_t idx; } dub_open[KEY_POLY];   /* (the notes held: their start, to measure them) */
+    uint32_t dub_req;                    /* tracks kept and waiting for their print */
+    float cap_s0;                        /* the step the pass being caught began on (its first note; -1 none) */
+    volatile uint32_t dub_done;          /* tracks kept since the app last looked (it puts their speed back to x1 and saves) */
+    int pnodip;                          /* this print an overdub's: the tape not dipped, the level kept */
+    volatile uint32_t dub_clr;           /* tracks to clear (bits 0-3), and print again (4-7): the app's */
 };
 
 void engine_init(Engine *e, const Patch *p, uint8_t *tape_mem, uint32_t tape_bytes);
@@ -95,6 +112,8 @@ void engine_block_begin(Engine *e, int n);
 void engine_block_track(Engine *e, int i, int n);
 void engine_block_mix(Engine *e, float *L, float *R, int n);
 void engine_all_off(Engine *e);
+void engine_dub_clear(Engine *e, uint32_t mask, int reprint);   /* (v0.18) OVERDUB's notes gone from these tracks (REC, SEL + REC;
+                                                    reprint: HOME + REC, the track printed again with its phrase alone) */
 float mood_speed(int mood, int quant, int mode);
 int spd_npos(int mode);                          /* (v0.13) how many places SPEED has on NOTES (74) or OCTAVES (8) */
 float spd_pos_speed(int mode, int pos);          /* a place's speed */
