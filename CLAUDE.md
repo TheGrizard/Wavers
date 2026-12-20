@@ -418,4 +418,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   (host `tape_ram` 262,000, render KB 255). Rule (the second core): no file-scope variable written on the audio path,
   in headers too (a `static` in a .h is one per file, still shared by both cores). The speed keys' popup names the
   track (BASS / SPEED X1/2; the owner's).
+  v0.18.1's device build: free 270,348 B, the tape 262,156 B (host `tape_ram` 262,000 under it).
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
