@@ -30,9 +30,6 @@ static void w16(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f)
 static int envi(const char *k, int d) { return getenv(k) ? atoi(getenv(k)) : d; }
 static void silent(int t, float *buf, int n, int32_t at, int32_t loop_end) { (void)t; (void)at; (void)loop_end; for (int j = 0; j < n; j++) buf[j] = 0; }
 
-#ifdef DENSCAN
-#include "/tmp/perf/denscan.h"
-#endif
 static FILE *prof;                               /* (v0.19.1) BLKPROF=file: each block's time (ns) as the FM-1 splits it: begin, each
                                                   * track, the mix, the print's state, 0 (core 0: begin, tracks 0 and 3, the mix; core 1: tracks 1, 2) */
 static double ns_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1e9 + ts.tv_nsec; }
@@ -42,9 +39,6 @@ __attribute__((noinline)) void block(float *L, float *R)
         engine_block_begin(&eng, BLKN);
         for (int i = 0; i < NTRK; i++) engine_block_track(&eng, i, BLKN);
         engine_block_mix(&eng, L, R, BLKN);
-#ifdef DENSCAN
-        den_scan();
-#endif
         return;
     }
     float r[8]; double t0 = ns_now();
@@ -184,9 +178,6 @@ int main(int argc, char **argv)
         }
     }
     fclose(f);
-#ifdef DENSCAN
-    den_report();
-#endif
     fprintf(stderr, "peak %.2f; %.2f s to render %d s\n", (double)peak, (double)(clock() - c0) / CLOCKS_PER_SEC, secs);
     return 0;
 }
