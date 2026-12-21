@@ -472,4 +472,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
 - v2.2 (the owner's: "the play head line to skip back to 12 o'clock when it hits 6 o'clock for half time and for the
   quarter it should go to 3", not round faster): `Engine.ldiv[t]` (2 or 4, set in the DRIFT block once the length is
   applied) and `ui_ph` = the head's place over its loop x ldiv: round the whole loop's circle. Hook `uiph<t>`.
+  v2.2's device build: free 270,088 B, the tape 261,896 B (host `tape_ram` 261,700 under it).
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
