@@ -422,8 +422,9 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
 - v0.19 (the owner's: "an extra speed mode that is musical like circle of fifths ... so the jumps are easy to sound
   good"): STEPS FIFTHS (`EXT_SPDQ` 3, `NUM_SPDQ` 4; `% 3` was `% NUM_SPDQ` everywhere): 20 places (`spd_npos` 3), the
   tape at -24, -19, -17, -12, -7, -5, 0, +5, +7, +12 semitones (`FIFTHS[]`), reversed first (+12 at 0 to -24 at 9),
-  then forwards; shown in semitones as NOTES. Every place puts the moved tape on the key's root, fourth or fifth, so it
-  stays in harmony with the tracks not moved (a true circle of fifths would wander through every key: not taken).
+  then forwards; shown in semitones as NOTES. Every place puts the tape on the key's root, fourth or fifth: jumps as I-IV-V, each
+  key sharing six notes with the original, so other gear in the key still fits (a true circle of fifths would wander
+  through every key: not taken).
   FIFTHS with no place saved takes the nearest to mood's (`patch_speed`). tests/fifths.txt; render scenes `fifths` and
   `notesjumps` (the same walk on NOTES with clashing semitones, to compare).
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

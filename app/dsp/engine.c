@@ -52,9 +52,9 @@ float cut_hz(int which, float u)
 
 /* (v0.19, the owner's: "musical like circle of fifths ... so the jumps are easy to sound good") FIFTHS: only the tape
  * moved to the key's root, fourth or fifth, in any octave: down two octaves, then a fifth, a fourth, an octave, a fifth,
- * a fourth below, as recorded, a fourth, a fifth, an octave above. Each place keeps every track in harmony with the
- * others (the root is always one of the scale's steadiest notes), so any jump lands well. A true circle of fifths would
- * walk the tape through all twelve keys away from the tracks not moved: not taken */
+ * a fourth below, as recorded, a fourth, a fifth, an octave above. The jumps move as I, IV and V do, each key sharing
+ * six notes with the original, so anything else playing in the key still fits. A true circle of fifths would walk the
+ * tape through all twelve keys: not taken */
 static const int8_t FIFTHS[10] = { -24, -19, -17, -12, -7, -5, 0, 5, 7, 12 };
 int spd_npos(int mode) { return mode == 1 ? 74 : mode == 2 ? 8 : mode == 3 ? 20 : 0; }
 float spd_pos_speed(int mode, int pos)

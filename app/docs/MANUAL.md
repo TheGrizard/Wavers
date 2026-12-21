@@ -484,9 +484,10 @@ Changing any of them prints the tape again once you let go of the knob. (Followi
 - **OCTAVES**: each click an octave: x2, x1, x1/2, x1/4, then the same reversed, so the loop stays in its key.
 - **FIFTHS**: only the jumps that always sound good. Each click moves the tape to the key's **root, fourth or fifth**
   in some octave: +12, +7, +5, 0, -5, -7, -12, -17, -19, -24 (two octaves down), then the same reversed at the left.
-  Whichever you land on, the moved tape stays in harmony with the tracks you didn't move, so you can jump about freely
-  while playing. (A real circle of fifths would walk the tape through all twelve keys, away from the other tracks, so
-  it's the fourth and fifth either side instead.) The screen shows it in semitones, as NOTES does.
+  The jumps move like a song's chords do (home, the fourth, the fifth), and each new key shares six of its seven notes
+  with the original, so it still sits well with anything else playing in the original key (another synth, your other
+  FM-1s). You can jump about freely while playing. (A real circle of fifths would keep walking the tape away through
+  all twelve keys, so it's just the fourth and fifth either side.) The screen shows it in semitones, as NOTES does.
 
 **PRINT** is the old tape machine's trick: run the tape slower and the same reel holds more. The tape is printed at a
 slower speed and played back the same way, so nothing changes pitch, but each track holds more time and the sound gets
