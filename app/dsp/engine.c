@@ -514,8 +514,17 @@ void engine_block_begin(Engine *e, int n)
         T->ec_d = d;
         float pmax = 0.0f, emax = 0.0f;
         for (int i = 0; i < NTRK; i++) {
-            float s = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i])), push = fm_maxf((s - 0.5f) * 2.0f, 0.0f);
-            float se = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i])), epush = fm_maxf((se - 0.5f) * 2.0f, 0.0f);
+            float s = u(patch_char(p, EXT_RVS + i, SEND_DEF[0][i])), se = u(patch_char(p, EXT_ECS + i, SEND_DEF[1][i]));
+            {   /* (v0.21, the owner's black keys) a send punched in: pushed that far to full (full wet at full: the dry gone),
+                 * up in ~0.1 s; let go, back over a bar, in time with the loop */
+                float down = (float)n / SR / (16.0f * step_s);
+                for (int k = 0; k < 2; k++) {
+                    float a = e->pk_amt[k][i], *en = &e->pk_env[k][i];
+                    if (a > *en) *en += (a - *en) * 0.05f; else *en = fm_maxf(*en - down, a);
+                }
+                s += (1.0f - s) * e->pk_env[0][i]; se += (1.0f - se) * e->pk_env[1][i];
+            }
+            float push = fm_maxf((s - 0.5f) * 2.0f, 0.0f), epush = fm_maxf((se - 0.5f) * 2.0f, 0.0f);
             T->snd_rv[i] = s; T->snd_ec[i] = se;
             /* (v0.13, the owner's: the echo full wet as the reverb: a send past halfway fades the track's dry too) */
             T->rv_dry[i] = sine_c(0.25f + 0.25f * push) * sine_c(0.25f + 0.25f * epush);
@@ -599,6 +608,8 @@ void engine_block_begin(Engine *e, int n)
         int full = (int)p->lfull[i] * L0 / (p->bars * 16 > 0 ? p->bars * 16 : 16);
         int L = L0 + (int)(d_len * (float)(full - L0) + (full > L0 ? 0.5f : -0.5f));
         if (d_len <= 0.0f) L = L0;
+        if (e->lfrac) L /= e->lfrac == 1 ? 2 : 4;   /* (v0.21, the owner's: the first half or quarter of the loop, latched;
+                                                    let go, back in time at the next bar as DRIFT back at 0) */
         if (L < 4) L = 4;
         if (L != L0) any = 1;
         if (L != T->len_steps[i]) { tape_set_len(T, i, L); if (T->len_steps[i] == L) e->tp[i] = wrapf(e->tp[i], (float)L); }

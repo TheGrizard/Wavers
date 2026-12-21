@@ -87,17 +87,16 @@ release HOME
 wait 300
 expect mutes 8
 expect tmute1 100
-key b8 down 30
-wait 200
-expect fxamt1 <35
-expect tmovement <80
-key b8 up
+key b2 down 30
+wait 300
+expect pkrv2 <35
+expect pkrv2 >15
+key b2 up
 wait 4000
-key b8 down 127
+key b7 down 127
 wait 600
-expect fxamt1 >95
-expect tmovement >95
-key b8 up
+expect pkec2 >95
+key b7 up
 tap EDIT
 tap EDIT
 tap EDIT

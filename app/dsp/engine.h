@@ -64,6 +64,10 @@ struct Engine {
     int drifting, realign;
     volatile uint32_t fx; uint32_t fx_was;   /* the black keys' effects held (FX_*), and last block's */
     volatile float fx_amt[4];            /* how hard: STOP, WOBBLE, SCATTER, WEAR (0..1: the key's velocity, or its pressure held) */
+    volatile float pk_amt[2][NTRK];      /* (v0.21, the owner's black keys) a reverb [0] or echo [1] send punched in, held: how
+                                            hard (0 let go); pk_env the punch as heard, up in ~0.1 s, back down over a bar */
+    float pk_env[2][NTRK];
+    volatile uint8_t lfrac;              /* (v0.21) the loop played: 0 whole, 1 its first half, 2 its first quarter (latching) */
     float lp_v[NTRK][2], lp_t[NTRK][2], lp_left[NTRK];   /* DRIFT's level and pan wandering: where, where to, how long */
     Rng lp_rng;
     float base_spd[NTRK]; int resync[NTRK];   /* each track's speed without them; to be put back in time once let go */

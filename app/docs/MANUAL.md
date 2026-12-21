@@ -64,8 +64,11 @@ stays on the beat.
 | PRESET knob | the chosen track's sound, from any page |
 | white keys | play the chosen track's sound in the scale, through its effects; with OVERDUB on, printed onto it |
 | SEL held while you play | OVERDUB: added to the notes already there, not in place of them (with OVERDUB off too) |
-| black keys 1 to 8 | each track's speed down and up a step, a pair a track |
-| black keys 9, 10, 11 | WOBBLE and WEAR, held; FREEZE, latching |
+| black keys 1, 2, 3 | the bass's, pad's and melody's reverb thrown in, held; back over a bar when let go |
+| black keys 4, 5 | SPEED down and up a step |
+| black keys 6, 7, 8 | the bass's, pad's and melody's echo thrown in, held; back over a bar |
+| black keys 9, 10 | the loop's first HALF, first QUARTER, latching |
+| black key 11 | FREEZE, latching |
 
 The pages, one button each, pressed again for the next:
 
@@ -99,7 +102,7 @@ You can also try it without an FM-1 in the [browser emulator](../emu/).
    the tape loops by itself.
 2. **Turn K1 to K4** to balance the four tracks.
 3. **Hold HOME and turn K4**: the melody at half speed is an octave lower and twice as long; further, it runs
-   backwards. Or press the black keys: each pair is a track's speed down and up.
+   backwards. Or press black keys 4 and 5: the whole tape a step down and up.
 4. **Press GLO and turn K4 (DRIFT)** slowly up: the loops pull apart and the rhythm comes undone. Turn it back to 0
    and at the next bar line they lock together again.
 5. **Turn K2 (MOVEMENT) and K3 (AGE)** up: wow, flutter and chorus; then hiss, dropouts and a dulling top, the
@@ -197,8 +200,7 @@ The four small squares at the top left glow with the same meters all the time.
 | **-X1/4, -X1/2, -X1, -X2** | the same, reversed: the recording backwards |
 
 The new speed **stays** (it's saved with the patch), and the track stays **in time with the clock**: once its reel is
-up to speed, it's spliced to the right place with a short crossfade. TRACK 2's SPEED and the black keys set the same
-thing.
+up to speed, it's spliced to the right place with a short crossfade. TRACK 2's SPEED sets the same thing.
 
 **Mutes.** Hold **HOME** and the **bottom four white keys** light up: tap one to mute or unmute a track (left to
 right: kick or drone, bass, pad, melody). A playing track's key is bright, a muted one's dim. The track fades out and
@@ -631,22 +633,27 @@ isn't on them, so they stay steady under your hands.
 
 | Black keys | What they do |
 |---|---|
-| 1 and 2 | **KICK** (or DRONE): its speed **down** a step and **up** a step, each press |
-| 3 and 4 | **BASS**: down and up |
-| 5 and 6 | **PAD**: down and up |
-| 7 and 8 | **MELODY**: down and up |
-| 9 | **WOBBLE**, held: MOVEMENT turned up |
-| 10 | **WEAR**, held: AGE turned up |
+| 1, 2, 3 | **REVERB** thrown in, held: the **BASS**'s, the **PAD**'s, the **MELODY**'s |
+| 4 and 5 | **SPEED** down a step and up a step, each press: the whole tape |
+| 6, 7, 8 | **ECHO** thrown in, held: the bass's, the pad's, the melody's |
+| 9 | **HALF**: the loop's first half, over and over (latching) |
+| 10 | **QUARTER**: the loop's first quarter (latching) |
 | 11 | **FREEZE**: press once and the tape holds where it is as a drone; press again and it plays on when the loop comes round |
 
-Each press of a speed key's **down** halves the track's speed (an octave lower), each **up** doubles it, through x2,
-x1, x1/2, x1/4 and on **into reverse** (-x1/4, -x1/2, -x1, -x2). The new speed **stays** (the same as HOME held + the
-track's knob, saved with the patch), and the track stays in time with the clock. The screen shows which track you
-changed, in its colour, and its new speed (BASS, SPEED X1/2; MELODY, REVERSED -X1).
+**REVERB and ECHO follow how hard you strike them**: a light touch pushes the track's send a little way up from where
+it is, a hard strike takes it **all the way: full wet**, the track's dry sound gone into the reverb or the echo. Let go
+and it **fades back over a bar**, in time with the loop, leaving the tail ringing. (They're on the keyboard's top row,
+which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
 
-**WOBBLE and WEAR follow how hard you strike them**: a light touch nudges the macro a little way up from where the
-knob is, a hard strike takes it all the way. Let go and it **fades back over a bar**. (They're on the keyboard's top
-row, which senses how hard a key lands but not how hard it's held, so it's the strike that counts.)
+**SPEED down and up** move the macro a step in its **STEPS** (GLO's third page): a fifth or fourth on **FIFTHS**, an
+octave on **OCTAVES**, a semitone on **NOTES**, on through x1/4 and **into reverse** at the bottom. It stays, as if
+you'd turned the knob. On **FREE** the first press sets STEPS to OCTAVES, so a key always lands in tune. Each track's
+own speed is on HOME held + its knob.
+
+**HALF and QUARTER** latch: press HALF and every track plays just the **first half** of its loop, round and round
+(a track in the second half jumps to the same place in the first, so the beat carries on); QUARTER the first quarter
+(a two-bar loop: a two-beat stutter); its key stays lit. Press HALF while QUARTER is on to go to the half;
+press the lit one again and the **whole loop** comes back, in time, at the next bar line.
 
 **FREEZE** latches: press it and each track keeps playing grains of about three quarters of a second from the tape
 around where it was, each fading in over half a second as the last fades out, from a different place each time, so

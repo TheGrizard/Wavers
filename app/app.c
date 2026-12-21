@@ -694,7 +694,7 @@ static void roll(int kind)
     int quiet = kind == ROLL_LENGTHS || kind == ROLL_FX || kind == ROLL_LFO || kind == ROLL_PANS;   /* (nothing printed) */
     if (kind == ROLL_TRACK || kind == ROLL_EDIT) np.spd[ui.sel] = SP_X1;
     else if (!quiet) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1;
-        np.move = 30; np.age = 20; np.drift = 0;
+        np.move = 30; np.age = 20; np.drift = 0; eng.lfrac = 0;   /* (v0.21: HALF, QUARTER let go too) */
         for (int t = 0; t < NTRK; t++) np.level[t] = 80; }   /* (and the four levels back to 80, the owner's: the balance underneath
                                                   * then matches them) */   /* (v0.15, the owner's: every macro back to its start with REC: MOVEMENT 30,
                                                   * AGE 20, DRIFT 0, as a new patch has them) */
@@ -947,10 +947,23 @@ static void page_to(int pg)
 
 /* ------------------------------------------------------------------ the keys (the owner's): the white keys the
  * melody's sound in the patch's key and scale, bottom to top its degrees from the key's root (OCT- / OCT+ by octaves);
- * the black keys, left to right: each track's DOWN and UP, a pair a track, each press a step along the speeds (as
- * HOME held + K: x2 x1 x1/2 x1/4, then reversed), kept; then WOBBLE (MOVEMENT), WEAR (AGE), SCATTER (DRIFT), held,
- * as hard as they're struck. Let go, every head back in time with the clock */
-static const uint32_t BLACK_FX[3] = { FX_WOBBLE, FX_WEAR, 0 };   /* the last three black keys (the owner's: WOBBLE, WEAR held; FREEZE latching) */
+ * the black keys: see keys_input (v0.21). (v0.4-v0.20: each track's speed DOWN and UP, then WOBBLE, WEAR, FREEZE; a
+ * track's speed is on HOME held + K still) */
+/* SPEED a step down or up from the black keys (v0.21): in its STEPS' places, kept, as the knob. On FREE (whose sweep
+ * can't land on x1/2 exactly) the keys move STEPS to OCTAVES first: a key's step always lands in tune */
+static void speed_step(int dir)
+{
+    if (set.cur.ext[EXT_SPDQ] % NUM_SPDQ == 0) { set.cur.ext[EXT_SPDQ] = 2; set.cur.ext[EXT_SPDPOS] = 0; }
+    int m = set.cur.ext[EXT_SPDQ] % NUM_SPDQ, n = spd_npos(m);
+    int pos = set.cur.ext[EXT_SPDPOS] ? set.cur.ext[EXT_SPDPOS] - 1 : spd_pos_of(m, patch_speed(&set.cur, eng.quant));
+    pos += dir; pos = pos < 0 ? 0 : pos >= n ? n - 1 : pos;
+    set.cur.ext[EXT_SPDPOS] = (uint8_t)(pos + 1);
+    set.cur.mood = (uint8_t)mood_of_speed(spd_pos_speed(m, pos));
+    changed();
+    char v[24]; knob_text(PG_MACROS, 0, v);
+    pop("SPEED", v, C_TXT); ui.pop_until = plat_ms() + 900u;
+    if (ann_on()) say_text("SPEED", v);
+}
 static void keys_input(uint32_t keys)
 {
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
@@ -987,46 +1000,39 @@ static void keys_input(uint32_t keys)
             engine_key(&eng, 1, t, note, vel); key_events++;
         }
     }
-    uint32_t fx = 0;
+    /* (v0.21, the owner's) the black keys, left to right: the bass's, the pad's and the melody's reverb punched in (held,
+     * as hard as struck, full wet at full; let go, back over a bar); SPEED down and up a step (in its STEPS: a fifth on
+     * FIFTHS, an octave on OCTAVES and FREE, a semitone on NOTES), kept; the bass's, pad's and melody's echo punched in;
+     * the loop's first HALF, its first QUARTER (latching: pressed again, the whole loop back at the next bar); FREEZE */
+    float pk[2][NTRK] = { { 0 } };
     for (int i = 0; i < 11; i++) {
         int kk = BK[i]; uint32_t b = 1u << kk;
         if (kk >= NKEYS || !(keys & b)) continue;
         int fresh = !(ui.keys & b);
-        if (i < 8) {                             /* each track's DOWN and UP (the owner's): a press, one step along the
-                                                    speeds, x2 x1 x1/2 x1/4 then reversed -x1/4 -x1/2 -x1 -x2; it stays
-                                                    there, saved with the patch (v0.9: v0.5-v0.8's drifting back undone,
-                                                    the owner's "should move to the new speed and lock it") */
-            if (!fresh) continue;
-            int t = ORD[i / 2], sp = (int)set.cur.spd[t] + (i & 1 ? -1 : 1);
-            if (sp >= 0 && sp < NUM_SPEEDS) { set.cur.spd[t] = (uint8_t)sp; changed(); }
-            sp = engine_speed_now(&eng, t);
-            { char v[20] = ""; text_cat(v, sp >= 4 ? "REVERSED " : "SPEED "); text_cat(v, SPEED_NAME[sp]);
-              pop(trk_name(t), v, TRK_C[t]); }     /* (v0.18.1, the owner's: the track's name on top) */
-            if (ann_on()) say_text(trk_name(t), SPEED_NAME[sp]);
-            ui.pop_until = plat_ms() + 900u; key_events++;
-            continue;
-        }
-        if (i == 10) {                           /* FREEZE (v0.6, the owner's, in SCATTER's place): a press holds the tape as a
-                                                    drone; pressed again, it plays on when the loop comes round */
-            if (fresh) {
-                engine_freeze(&eng);
-                pop("FREEZE", eng.frozen ? (eng.frz_rel ? "STAYS" : "AT THE LOOP") : "ON", C_TXT); ui.pop_until = plat_ms() + 900u; key_events++;
-            }
-            continue;
-        }
-        fx |= BLACK_FX[i - 8];
-        {   /* WOBBLE, WEAR: as hard as they're struck (the top row: no pressure there) */
-            static const uint8_t SLOT[3] = { 1, 3, 2 };
+        if (i < 3 || (i >= 5 && i < 8)) {        /* a send punched in */
+            int fxk = i >= 5, t = ORD[1 + (fxk ? i - 5 : i)];
             float v = (float)touch_vel((uint32_t)kk) / 127.0f, pr = (float)touch_pressure((uint32_t)kk) / 127.0f;
             if (v <= 0.0f) v = 1.0f;
-            eng.fx_amt[SLOT[i - 8]] = clampf(fm_maxf(v, pr), 0.15f, 1.0f);
+            pk[fxk][t] = clampf(fm_maxf(v, pr), 0.15f, 1.0f);
+            if (fresh) { pop(fxk ? "ECHO" : "REVERB", trk_name(t), TRK_C[t]); ui.pop_until = plat_ms() + 700u; key_events++; }
+            continue;
         }
-        if (fresh) {
-            static const char *const W[3] = { "WOBBLE", "WEAR", "FREEZE" };
-            pop("HOLD", W[i - 8], C_TXT); ui.pop_until = plat_ms() + 900u; key_events++;
+        if (!fresh) continue;
+        if (i == 3 || i == 4) { speed_step(i == 4 ? 1 : -1); key_events++; continue; }
+        if (i == 8 || i == 9) {                  /* the first half, the first quarter: latching */
+            int want = i == 8 ? 1 : 2;
+            eng.lfrac = (uint8_t)(eng.lfrac == want ? 0 : want);
+            pop("LOOP", eng.lfrac == 1 ? "FIRST HALF" : eng.lfrac == 2 ? "FIRST QUARTER" : "WHOLE, NEXT BAR", C_TXT); ui.pop_until = plat_ms() + 900u; key_events++;
+            continue;
+        }
+        if (i == 10) {                           /* FREEZE (v0.6, the owner's): a press holds the tape as a drone; pressed again,
+                                                    it plays on when the loop comes round */
+            engine_freeze(&eng);
+            pop("FREEZE", eng.frozen ? (eng.frz_rel ? "STAYS" : "AT THE LOOP") : "ON", C_TXT); ui.pop_until = plat_ms() + 900u; key_events++;
         }
     }
-    eng.fx = fx;
+    for (int k = 0; k < 2; k++) for (int t = 0; t < NTRK; t++) eng.pk_amt[k][t] = pk[k][t];
+    eng.fx = 0;
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1116,6 +1122,7 @@ static void input(void)
         uint32_t klit = keys, kmid = 0;
         {   static const uint8_t BK3[11] = PLAT_BLACK_KEYS;   /* FREEZE's key lit while frozen, at half while it waits to let go */
             if (BK3[10] < NKEYS && eng.frozen) { if (eng.frz_rel) kmid |= 1u << BK3[10]; else klit |= 1u << BK3[10]; }
+            if (eng.lfrac && BK3[7 + eng.lfrac] < NKEYS) klit |= 1u << BK3[7 + eng.lfrac];   /* (v0.21: HALF or QUARTER lit while on) */
         }
         if (btn >> B_HOME & 1u) {                /* HOME held: the bottom four white keys lit, the mutes (the owner's):
                                                     a track playing bright, a muted one at half */
@@ -1842,6 +1849,11 @@ int app_expect(const char *what, int *got)
     if (!strcmp(what, "tage")) { *got = (int)(eng.T.age * 100.0f + 0.5f); return 1; }
     if (!strcmp(what, "tmovement")) { *got = (int)(eng.T.movement * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "tlevel", 6)) { *got = (int)(eng.T.level[atoi(what + 6) & 3] * 100.0f + 0.5f); return 1; }
+    if (!strncmp(what, "pkrv", 4)) { *got = (int)(eng.pk_env[0][atoi(what + 4) & 3] * 100.0f + 0.5f); return 1; }
+    if (!strncmp(what, "pkec", 4)) { *got = (int)(eng.pk_env[1][atoi(what + 4) & 3] * 100.0f + 0.5f); return 1; }
+    if (!strcmp(what, "lfrac")) { *got = eng.lfrac; return 1; }
+    if (!strncmp(what, "lensteps", 8)) { *got = eng.T.len_steps[atoi(what + 8) & 3]; return 1; }
+    if (!strcmp(what, "L0")) { *got = eng.T.L0; return 1; }
     if (!strncmp(what, "hip", 3)) { *got = (int)eng.T.t[atoi(what + 3) & 3].h.ip; return 1; }
     if (!strcmp(what, "pstate")) { *got = eng.pstate; return 1; }
     if (!strncmp(what, "headspd", 7)) { *got = (int)(eng.T.t[atoi(what + 7) & 3].h.spd * 100.0f); return 1; }

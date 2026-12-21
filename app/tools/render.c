@@ -142,6 +142,11 @@ int main(int argc, char **argv)
             if (k >= nf) k = nf - 1;
             int notes = sc[0] == 'n';
             pat.ext[EXT_SPDQ] = (uint8_t)(notes ? 1 : 3); pat.ext[EXT_SPDPOS] = (uint8_t)((notes ? N[k] : F[k]) + 1);
+        } else if (!strcmp(sc, "punch")) {        /* (v0.21) the black keys: the pad's reverb thrown 12-14 s, the melody's echo
+                                                    20-22 s, the loop's first half 28-36 s, its first quarter 36-42 s, whole */
+            eng.pk_amt[0][1] = t >= 12 && t < 14 ? 1.0f : 0.0f;
+            eng.pk_amt[1][2] = t >= 20 && t < 22 ? 1.0f : 0.0f;
+            eng.lfrac = (uint8_t)(t >= 28 && t < 36 ? 1 : t >= 36 && t < 42 ? 2 : 0);
         } else if (!strcmp(sc, "stopstart")) {
             int want = !(t >= 14 && t < 17) && !(t >= 24 && t < 25.5);
             if (want != eng.playing) { eng.playing = want; if (want) eng.sync_req = 1; }

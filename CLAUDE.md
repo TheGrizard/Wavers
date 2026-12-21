@@ -447,4 +447,15 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   (the heads never move at an overdub's start or end at x1, x1/2, x1.5, after STOP/PLAY): likely the white line.
   Host `tape_ram` 261,700 for ~0.2 KB more.
   v0.20's device build: free 270,160 B, the tape 261,968 B (host `tape_ram` 261,700 under it).
+- v0.21 (the owner's: the black keys made over, left to right): the bass's, pad's, melody's REVERB thrown in (held;
+  `Engine.pk_amt[0][t]` from the strike, 0.15-1; `pk_env` up ~0.1 s, down over a bar; the send pushed that far to full
+  in the sends loop, so full wet at full: the dry faded by the v0.8 rule), SPEED down / up a step (`speed_step`: a place
+  in its STEPS, kept as the knob; FREE switched to OCTAVES first: its sweep can't land on x1/2), the same three's ECHO
+  (`pk_amt[1]`), HALF and QUARTER (latching, `Engine.lfrac` 1/2: every track's loop length / 2 or / 4 in the DRIFT block,
+  so tape_set_len splices a head past it to the same place in the first part, and letting go realigns at the next bar
+  as DRIFT back at 0; lit while on; REC lets go), FREEZE as before. Gone from the keys: each track's speed pairs (HOME
+  held + K still), WOBBLE, WEAR (`eng.fx` 0; the engine's FX code kept). Hooks `pkrv<t>`, `pkec<t>`, `lfrac`,
+  `lensteps<t>`, `L0`; tests/keys.txt and fx.txt rewritten for them. render scene `punch` (the pad's reverb 12-14 s,
+  the melody's echo 20-22 s, HALF 28-36 s, QUARTER 36-42 s): no clicks or steps (spike.py, step.py). Owner's choices:
+  the SPEED keys step and stay; the throws full wet.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

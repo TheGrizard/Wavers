@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # the keys (the owner's): the white keys the melody's sound in the scale (the default patch E minor pentatonic: E G A B
-# D); the black keys, left to right: each track DOWN and UP (a pair a track), a step along the speeds each press (on into
-# reverse), drifting back; then WOBBLE, WEAR held; FREEZE latching, every head back in time when let go
+# D); the black keys (v0.21), left to right: the bass's, pad's, melody's reverb punched in, back over a bar; SPEED down,
+# up a step; their echo punched in; the first HALF, QUARTER of the loop (latching); FREEZE, every head back in time
 wav keys.wav
 wait 10500
 key w0 down 100
@@ -15,50 +15,28 @@ key w1 up
 key w0 up
 wait 200
 expect keyson2 0
-key b7 down 100
-wait 100
-key b7 up
-wait 100
-expect pspd2 0
-key b6 down 100
-wait 100
+key b0 down 127
+wait 300
+expect pkrv3 >90
+expect pkrv1 0
+key b0 up
+wait 400
+expect pkrv3 >30
+wait 3000
+expect pkrv3 0
+key b6 down 60
+wait 400
+expect pkec1 >40
+expect pkec1 <55
 key b6 up
-wait 100
-key b6 down 100
-wait 100
-key b6 up
-wait 100
-key b6 down 100
-wait 100
-key b6 up
-wait 100
-key b6 down 100
-wait 100
-key b6 up
-wait 100
-expect pspd2 4
-key b6 down 100
-wait 100
-key b6 up
-wait 1500
-expect pspd2 5
-expect headspd2 <-45
-expect headspd2 >-55
-expect syncerr2 <15
-shot reverse_melody.png
+wait 3000
+expect pkec1 0
+expect moodspd 1000
 key b4 down 100
 wait 100
 key b4 up
-wait 1500
-expect pspd1 2
-expect headspd1 <55
-expect headspd1 >45
-expect syncerr1 <15
-key b5 down 100
 wait 100
-key b5 up
-wait 100
-expect pspd1 1
+expect moodspd 2000
 key b3 down 100
 wait 100
 key b3 up
@@ -67,7 +45,33 @@ key b3 down 100
 wait 100
 key b3 up
 wait 100
-expect pspd3 0
+expect moodspd 500
+expect ext44 2
+key b4 down 100
+wait 100
+key b4 up
+wait 100
+expect moodspd 1000
+key b8 down 100
+wait 100
+key b8 up
+wait 300
+expect lfrac 1
+expect lensteps2 16
+shot half.png
+key b9 down 100
+wait 100
+key b9 up
+wait 300
+expect lfrac 2
+expect lensteps2 8
+key b9 down 100
+wait 100
+key b9 up
+wait 3000
+expect lfrac 0
+expect lensteps2 32
+expect syncerr2 <15
 key b10 down 100
 wait 100
 key b10 up
@@ -89,22 +93,6 @@ expect tfrz2 0
 expect tmute0 100
 expect syncerr0 <15
 expect syncerr2 <15
-wait 2500
-expect pspd3 0
-expect spd3 0
-expect pspd2 5
-expect headspd3 >190
-expect headspd3 <210
-expect syncerr3 <15
-expect syncerr2 <15
-key b9 down 127
-wait 300
-expect tage >88
-key b9 up
-wait 100
-key b8 down 100
-wait 800
-key b8 up
 tap OCT+
 wait 200
 key w0 down 100
