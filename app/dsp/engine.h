@@ -68,6 +68,8 @@ struct Engine {
                                             hard (0 let go); pk_env the punch as heard, up in ~0.1 s, back down over a bar */
     float pk_env[2][NTRK];
     volatile uint8_t lfrac;              /* (v0.21) the loop played: 0 whole, 1 its first half, 2 its first quarter (latching) */
+    uint8_t lfrac_was;                   /* (v0.22) the last block's: a new HALF or QUARTER sends every head to its start */
+    volatile uint8_t lf_wait;            /* (v0.22) HALF or QUARTER let go, the whole loop back at the next bar: its key at half */
     float lp_v[NTRK][2], lp_t[NTRK][2], lp_left[NTRK];   /* DRIFT's level and pan wandering: where, where to, how long */
     Rng lp_rng;
     float base_spd[NTRK]; int resync[NTRK];   /* each track's speed without them; to be put back in time once let go */

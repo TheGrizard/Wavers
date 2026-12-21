@@ -460,4 +460,9 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   the SPEED keys step and stay; the throws full wet.
   Released as v2.0 (the owner's: "Can we call it v2.0?"; release.yml takes any vX.Y; the code's notes keep v0.21).
   v2.0's device build: free 270,092 B, the tape 261,900 B (host `tape_ram` 261,700 under it).
+- v2.1 (the owner's: "the play head jump back to the start instead of rotating as normal", the key lit while on):
+  HALF or QUARTER pressed (`lfrac` changed to non-zero, `lfrac_was`) sends every unfrozen head to its loop's start at
+  once (`tp` 0, `resync`: one splice; the DRIFT block's tape_set_len waits for it). Let go: `lf_wait` keeps its key at
+  half (`plat_lights_mid`) till the realign at the next bar clears it. The key was already lit while on in v2.0 (the
+  simulator's `leds` shows it); the owner may not have seen it. render punch: no clicks or steps.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
