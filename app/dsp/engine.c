@@ -601,12 +601,6 @@ void engine_block_begin(Engine *e, int n)
         if (!e->playing && T->ratio < 0.06f) for (int i = 0; i < NTRK; i++) T->t[i].fade_t = 0.0f;
         if (e->playing) for (int i = 0; i < NTRK; i++) if (!T->t[i].locked && T->t[i].fade_t < 1.0f && !(e->pstate >= 1 && (e->pmask >> i & 1u))) T->t[i].fade_t = 1.0f;
     }
-    /* (v0.22, the owner's: "the play head jump back to the start instead of rotating as normal") HALF or QUARTER pressed:
-     * every head spliced to its loop's start, at once, and the clock's place for it from there */
-    if (e->lfrac != e->lfrac_was) {
-        if (e->lfrac && e->playing) for (int i = 0; i < NTRK; i++) if (!T->t[i].locked && !T->t[i].frz) { e->tp[i] = 0.0f; e->resync[i] = 1; }
-        e->lfrac_was = e->lfrac;
-    }
     /* DRIFT: each track's loop stretched or shrunk towards its own length (whole steps); back at 0, realigned at the bar */
     int L0 = T->L0, any = 0;
     for (int i = 0; i < NTRK; i++) {
@@ -618,19 +612,34 @@ void engine_block_begin(Engine *e, int n)
                                                     let go, back in time at the next bar as DRIFT back at 0) */
         if (L < 4) L = 4;
         if (L != L0) any = 1;
-        if (L != T->len_steps[i] && !(e->lfrac && e->resync[i])) { tape_set_len(T, i, L); if (T->len_steps[i] == L) e->tp[i] = wrapf(e->tp[i], (float)L); }   /* (v0.22: after
-                                                    HALF's jump to the start: one splice, not two) */
+        if (L != T->len_steps[i]) { tape_set_len(T, i, L); if (T->len_steps[i] == L) e->tp[i] = wrapf(e->tp[i], (float)L); }
     }
     if (e->drifting && !any) e->realign = 1;
     e->drifting = any;
     if (e->realign && e->playing && (e->realign == 2 ? !any : (int32_t)(s1 / 16.0f) != (int32_t)(s0 / 16.0f))) {
         float at = wrapf(s1 - e->porigin, (float)L0);   /* (at the bar; SCATTER let go, at once) */
         for (int i = 0; i < NTRK; i++) if (!T->t[i].locked) { e->tp[i] = at; if (e->realign == 2) e->resync[i] = 1; }   /* (the heads steered there: a splice) */
-        e->realign = 0; e->lf_wait = 0;
+        e->realign = 0;
     }
     /* where the clock says each head is (its own speed); the heads steered there as they play */
     float mpos = wrapf(s0 - e->porigin, (float)L0);   /* (the shared loop's place: back past its start, a loop point) */
     int looped = mpos < e->mpos;
+    {   /* (v0.22, the owner's: HALF and QUARTER latch "so when it comes to the start it plays to half and then skips back
+         * to the start", and pressed again "carries on playing from wherever it is"). Asked for: taken up as the loop, or
+         * the part of it playing, comes round to its start (the heads there, so nothing jumps). Let go: at once, each head
+         * playing on from its place, the loop's start moved to agree (porigin) so nothing is pulled back to the clock */
+        int div = e->lfrac == 1 ? 2 : e->lfrac == 2 ? 4 : 1;
+        float seg = (float)L0 / (float)div;
+        int req = e->lf_req;
+        if (req != e->lfrac && e->playing && L0 > 0) {
+            if (!req) {
+                float p = wrapf(mpos, seg);
+                e->porigin += mpos - p; mpos = p;   /* (whole bars of the loop: the place each head is now is the loop's) */
+                e->lfrac = 0;
+            } else if (wrapf(mpos, seg) < wrapf(e->mpos, seg) || looped) e->lfrac = (uint8_t)req;
+        }
+        if (!e->playing && !req) e->lfrac = 0;
+    }
     e->mpos = mpos;
     for (int i = 0; i < NTRK; i++) {
         if (T->t[i].locked) e->tp[i] = s0 >= e->porigin ? wrapf(s0 - e->porigin, (float)L0) : 0.0f;

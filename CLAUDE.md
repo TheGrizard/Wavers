@@ -460,9 +460,12 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   the SPEED keys step and stay; the throws full wet.
   Released as v2.0 (the owner's: "Can we call it v2.0?"; release.yml takes any vX.Y; the code's notes keep v0.21).
   v2.0's device build: free 270,092 B, the tape 261,900 B (host `tape_ram` 261,700 under it).
-- v2.1 (the owner's: "the play head jump back to the start instead of rotating as normal", the key lit while on):
-  HALF or QUARTER pressed (`lfrac` changed to non-zero, `lfrac_was`) sends every unfrozen head to its loop's start at
-  once (`tp` 0, `resync`: one splice; the DRIFT block's tape_set_len waits for it). Let go: `lf_wait` keeps its key at
-  half (`plat_lights_mid`) till the realign at the next bar clears it. The key was already lit while on in v2.0 (the
-  simulator's `leds` shows it); the owner may not have seen it. render punch: no clicks or steps.
+- v2.1 (the owner's: HALF and QUARTER "latches the loop on so when it come to the start it plays to half and then skips
+  back to the start ... When I press the key again it carries on playing from wherever it is", "for timing sake don't
+  skip back the moment I press"): the keys set `Engine.lf_req`; the engine takes it up (`lfrac`) as the shared loop, or
+  the half or quarter playing, next comes round to its start (`wrapf(mpos, seg)` wrapping: the heads there, nothing
+  spliced); let go (`lf_req` 0), at once, `porigin` moved by whole parts of the loop so the shared loop's place is where
+  the heads are (they play on into the whole loop; the realign at the next bar finds them already there). Key lit while
+  it plays, at half while waiting (`plat_lights_mid`). (A first v2.1 jumped every head to the start at the press: the
+  owner's clarification replaced it before release.) Hooks `lfreq`. render punch: no clicks or steps.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

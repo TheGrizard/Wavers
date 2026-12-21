@@ -694,7 +694,7 @@ static void roll(int kind)
     int quiet = kind == ROLL_LENGTHS || kind == ROLL_FX || kind == ROLL_LFO || kind == ROLL_PANS;   /* (nothing printed) */
     if (kind == ROLL_TRACK || kind == ROLL_EDIT) np.spd[ui.sel] = SP_X1;
     else if (!quiet) { np.mood = 50; np.ext[EXT_SPDPOS] = 0; for (int t = 0; t < NTRK; t++) np.spd[t] = SP_X1;
-        np.move = 30; np.age = 20; np.drift = 0; eng.lfrac = 0; eng.lf_wait = 0;   /* (v0.21: HALF, QUARTER let go too) */
+        np.move = 30; np.age = 20; np.drift = 0; eng.lf_req = 0;   /* (v0.21: HALF, QUARTER let go too) */
         for (int t = 0; t < NTRK; t++) np.level[t] = 80; }   /* (and the four levels back to 80, the owner's: the balance underneath
                                                   * then matches them) */   /* (v0.15, the owner's: every macro back to its start with REC: MOVEMENT 30,
                                                   * AGE 20, DRIFT 0, as a new patch has them) */
@@ -1021,8 +1021,8 @@ static void keys_input(uint32_t keys)
         if (i == 3 || i == 4) { speed_step(i == 4 ? 1 : -1); key_events++; continue; }
         if (i == 8 || i == 9) {                  /* the first half, the first quarter: latching */
             int want = i == 8 ? 1 : 2;
-            if (eng.lfrac == want) { eng.lf_wait = (uint8_t)want; eng.lfrac = 0; } else { eng.lfrac = (uint8_t)want; eng.lf_wait = 0; }
-            pop("LOOP", eng.lfrac == 1 ? "FIRST HALF" : eng.lfrac == 2 ? "FIRST QUARTER" : "WHOLE, NEXT BAR", C_TXT); ui.pop_until = plat_ms() + 900u; key_events++;
+            eng.lf_req = (uint8_t)(eng.lf_req == want ? 0 : want);
+            pop(eng.lf_req == 1 ? "HALF" : eng.lf_req == 2 ? "QUARTER" : "WHOLE LOOP", eng.lf_req ? "AT THE LOOP'S START" : "PLAYS ON", C_TXT); ui.pop_until = plat_ms() + 900u; key_events++;
             continue;
         }
         if (i == 10) {                           /* FREEZE (v0.6, the owner's): a press holds the tape as a drone; pressed again,
@@ -1122,8 +1122,8 @@ static void input(void)
         uint32_t klit = keys, kmid = 0;
         {   static const uint8_t BK3[11] = PLAT_BLACK_KEYS;   /* FREEZE's key lit while frozen, at half while it waits to let go */
             if (BK3[10] < NKEYS && eng.frozen) { if (eng.frz_rel) kmid |= 1u << BK3[10]; else klit |= 1u << BK3[10]; }
-            if (eng.lfrac && BK3[7 + eng.lfrac] < NKEYS) klit |= 1u << BK3[7 + eng.lfrac];   /* (v0.21: HALF or QUARTER lit while on, as FREEZE) */
-            else if (eng.lf_wait && BK3[7 + eng.lf_wait] < NKEYS) kmid |= 1u << BK3[7 + eng.lf_wait];   /* (v0.22: at half till the whole loop's back) */
+            /* (v0.21/v0.22) HALF or QUARTER lit while it plays, as FREEZE; at half while it waits for the loop's start */
+            if (eng.lf_req && BK3[7 + eng.lf_req] < NKEYS) { if (eng.lfrac == eng.lf_req) klit |= 1u << BK3[7 + eng.lf_req]; else kmid |= 1u << BK3[7 + eng.lf_req]; }
         }
         if (btn >> B_HOME & 1u) {                /* HOME held: the bottom four white keys lit, the mutes (the owner's):
                                                     a track playing bright, a muted one at half */
@@ -1853,6 +1853,7 @@ int app_expect(const char *what, int *got)
     if (!strncmp(what, "pkrv", 4)) { *got = (int)(eng.pk_env[0][atoi(what + 4) & 3] * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "pkec", 4)) { *got = (int)(eng.pk_env[1][atoi(what + 4) & 3] * 100.0f + 0.5f); return 1; }
     if (!strcmp(what, "lfrac")) { *got = eng.lfrac; return 1; }
+    if (!strcmp(what, "lfreq")) { *got = eng.lf_req; return 1; }
     if (!strncmp(what, "lensteps", 8)) { *got = eng.T.len_steps[atoi(what + 8) & 3]; return 1; }
     if (!strcmp(what, "L0")) { *got = eng.T.L0; return 1; }
     if (!strncmp(what, "hip", 3)) { *got = (int)eng.T.t[atoi(what + 3) & 3].h.ip; return 1; }

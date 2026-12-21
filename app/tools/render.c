@@ -146,7 +146,7 @@ int main(int argc, char **argv)
                                                     20-22 s, the loop's first half 28-36 s, its first quarter 36-42 s, whole */
             eng.pk_amt[0][1] = t >= 12 && t < 14 ? 1.0f : 0.0f;
             eng.pk_amt[1][2] = t >= 20 && t < 22 ? 1.0f : 0.0f;
-            eng.lfrac = (uint8_t)(t >= 28 && t < 36 ? 1 : t >= 36 && t < 42 ? 2 : 0);
+            eng.lf_req = (uint8_t)(t >= 28 && t < 36 ? 1 : t >= 36 && t < 42 ? 2 : 0);
         } else if (!strcmp(sc, "stopstart")) {
             int want = !(t >= 14 && t < 17) && !(t >= 24 && t < 25.5);
             if (want != eng.playing) { eng.playing = want; if (want) eng.sync_req = 1; }

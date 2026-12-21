@@ -650,11 +650,12 @@ octave on **OCTAVES**, a semitone on **NOTES**, on through x1/4 and **into rever
 you'd turned the knob. On **FREE** the first press sets STEPS to OCTAVES, so a key always lands in tune. Each track's
 own speed is on HOME held + its knob.
 
-**HALF and QUARTER** latch: press HALF and every track **jumps straight back to the start** of its loop and plays just
-the **first half**, round and round, from the moment you press; QUARTER the first quarter (a two-bar loop: a two-beat
-stutter). Its key **stays lit** while it's on, as FREEZE's does. Press HALF while QUARTER is on to jump to the half
-(from the start again); press the lit one again and its key drops to half brightness: the **whole loop** comes back, in
-time with the clock, at the next bar line, and the key goes out.
+**HALF and QUARTER** latch: press HALF (and let go) and its key glows at half brightness, waiting; when the loop next
+comes round to its **start**, every track plays just its **first half** and skips back to the start at the halfway
+point, round and round, and the key lights fully, as FREEZE's does. QUARTER the same with the first quarter (a two-bar
+loop: a two-beat stutter). Press QUARTER while HALF plays and it takes over when the half next comes round to its
+start. Press the lit key again and the loop **plays on from wherever it is**, out into the whole loop, with no jump;
+the key goes out. Everything waits for a start, so it always lands in time.
 
 **FREEZE** latches: press it and each track keeps playing grains of about three quarters of a second from the tape
 around where it was, each fading in over half a second as the last fades out, from a different place each time, so

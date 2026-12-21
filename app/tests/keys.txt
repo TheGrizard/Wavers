@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # the keys (the owner's): the white keys the melody's sound in the scale (the default patch E minor pentatonic: E G A B
 # D); the black keys (v0.21), left to right: the bass's, pad's, melody's reverb punched in, back over a bar; SPEED down,
-# up a step; their echo punched in; the first HALF, QUARTER of the loop (latching); FREEZE, every head back in time
+# up a step; their echo punched in; the first HALF, QUARTER of the loop (latching: from the loop's start; let go, playing on); FREEZE, every head back in time
 wav keys.wav
 wait 10500
 key w0 down 100
@@ -55,21 +55,24 @@ expect moodspd 1000
 key b8 down 100
 wait 100
 key b8 up
-wait 300
+wait 100
+expect lfreq 1
+wait 6500
 expect lfrac 1
 expect lensteps2 16
 shot half.png
 key b9 down 100
 wait 100
 key b9 up
-wait 300
+wait 3500
 expect lfrac 2
 expect lensteps2 8
 key b9 down 100
 wait 100
 key b9 up
-wait 3000
+wait 200
 expect lfrac 0
+wait 3000
 expect lensteps2 32
 expect syncerr2 <15
 key b10 down 100
