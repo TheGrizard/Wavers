@@ -446,4 +446,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   dub_add). tests/overdub_sel.txt. Host test hooks `hip<t>`, `pstate`. The "jumps back" not reproduced in the simulator
   (the heads never move at an overdub's start or end at x1, x1/2, x1.5, after STOP/PLAY): likely the white line.
   Host `tape_ram` 261,700 for ~0.2 KB more.
+  v0.20's device build: free 270,160 B, the tape 261,968 B (host `tape_ram` 261,700 under it).
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
