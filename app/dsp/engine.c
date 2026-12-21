@@ -312,9 +312,10 @@ static void print_synth(Engine *e, int t, int n)
 /* ------------------------------------------------------------------ OVERDUB (v0.18, the owner's) */
 #define DUB_LEAD_S 0.09f                         /* (a note this close before the loop's start lands on its downbeat) */
 static float dub_spd(const Engine *e, int t) { return e->T.spd[t] * e->T.ratio; }   /* (the track's tape, as it plays) */
-static int dub_listens(const Engine *e, int t)   /* (at any speed, reversed, drifting: not frozen, the tape not crawling) */
+static int dub_listens(const Engine *e, int t)   /* (at any speed, reversed, drifting: not frozen, the tape not crawling.
+                                                  * v0.20, the owner's: with OVERDUB off, SEL held overdubs too, adding) */
 {
-    return e->overdub && e->playing && !e->frozen && e->T.L0 > 0 && e->T.t[t].len0 > 0 && fm_fabsf(dub_spd(e, t)) > 0.05f;
+    return (e->overdub || e->dub_add) && e->playing && !e->frozen && e->T.L0 > 0 && e->T.t[t].len0 > 0 && fm_fabsf(dub_spd(e, t)) > 0.05f;
 }
 /* a note caught where it was played on the tape (the place the track's head was reading, so it lands where it was heard
  * at any speed, in either direction, drifting), and at the pitch it was heard: the tape's speed taken off it (a track
@@ -698,7 +699,7 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
         e->psmp += n;
         int busy = 0;
         for (int i = 0; i < NTRK; i++) busy |= T->t[i].rec;
-        if (!busy) { print_end(T); e->pstate = 0; e->printed++; }
+        if (!busy && print_end_step(T)) { e->pstate = 0; e->printed++; }
     }
     tape_mix(T, L, R, n);
     for (int i = 0; i < NTRK; i++) {             /* the screen's */

@@ -236,6 +236,7 @@ void print_begin(Tape *T, uint32_t mask, float bleed, int relayout)
         for (int c = 0; c < NCACHE; c++) t->c[c].blk = -1;
     }
     T->printing = 1; T->xtrk = -1;              /* (v0.18: an overdub's crossfade, if any, asked after) */
+    T->bal_ph = 0;                               /* (v0.20: a balance being searched, started again) */
 }
 
 static inline int16_t tape_sat(float x)   /* the tape's own saturation on the way in: soft above -6 dB */
@@ -258,7 +259,7 @@ static void put_block(Tape *T, Track *t, int32_t b, int fold, float fd0, float f
     for (int k = 0; k < TB; k++) {
         float x = (float)t->rblk[k];
         if (fold) x = (float)old[k] + x * (fd0 + (fd1 - fd0) * ((float)k / TB));
-        else if (T->bleed > 0.0f) { t->old_lp += 0.25f * ((float)old[k] - t->old_lp); x += T->bleed * t->old_lp; }
+        else if (T->bleed > 0.0f) { t->old_lp += 0.25f * ((float)old[k] - t->old_lp); if (fm_fabsf(t->old_lp) < 1e-6f) t->old_lp = 0.0f; x += T->bleed * t->old_lp; }   /* (v0.20: never denormal) */
         x = x > 32767.f ? 32767.f : x < -32768.f ? -32768.f : x;
         if (xf && !fold) {                       /* (the old under it, out over the first blocks: a raised cosine) */
             pure[k] = (int16_t)x;
@@ -285,17 +286,20 @@ int print_track(Tape *T, int i, const float *in, int n)
     int32_t len0 = t->len0, total = len0 + T->fold;
     if (!t->rec || t->rn >= total) return 0;
     for (int j = 0; j < n; j++) {
-        float v = in[j] * t->pre;
+        /* (v0.20: a whisper in, as dsp.h's filters have: a quiet stretch (between a kick's hits, a string rung out) took the
+         * anti-alias and the bands' states into the denormals, 4-5 times the record head's work on a CPU that slows on them) */
+        float wsp = dn_w(&t->aa_w), v = in[j] * t->pre + wsp;
         for (int k = 0; k < T->aa_n; k++) v = bq(T->aa_c[k], t->aa[k], v);
         float ph0 = t->rph; t->rph += r;
         if (t->rph >= 1.0f) {                    /* a tape sample due between the last input and this one */
             t->rph -= 1.0f;
             float f = (1.0f - ph0) / r, s = t->rprev + (v - t->rprev) * f;
             if (t->rn < len0) {
-                t->ss += s * s; t->nss++;
+                if (fm_fabsf(s) > 1e-12f) t->ss += s * s;   /* (v0.20: no denormal squares in a silence) */
+                t->nss++;
                 /* while it prints, its level matched as it goes (the balance comes at the end): heard from the start */
                 if ((t->nss & 255) == 0 && t->ss > 1e-9f && !t->keepg) t->gain = fm_minf(0.085f / fm_sqrtf(t->ss / (float)t->nss), 8.0f);
-                for (int b = 0; b < NBAND; b++) { float y = bq(T->bc[b], t->bz[b], s); t->be[b] += y * y; }
+                for (int b = 0; b < NBAND; b++) { float y = bq(T->bc[b], t->bz[b], s + wsp); if (fm_fabsf(y) > 1e-12f) t->be[b] += y * y; }
             }
             t->rblk[t->rbn++] = tape_sat(s);
             int32_t at = ++t->rn;
@@ -344,35 +348,45 @@ static float mix_err(const float bd[NTRK][NBAND], const float *x, const float *s
     return err;
 }
 
-void print_end(Tape *T)
+/* (v0.20, the owner's "crackling when printing ... when overdubbing") the pink balance's search, ~500 tries of the mix
+ * at worst, all in the print's last block: that block took 2-3 times a normal one's work, a dropout at the end of every
+ * print and every overdub on the FM-1. Now it's searched a few tries a block (the same tries, in the same order, so the
+ * same balance), the print ending once it's found (~10-40 blocks later; the levels meanwhile as while printing) */
+#define BAL_PAIRS 4                              /* (a track's level and its top cut tried each way: 2 tries a pair) */
+int print_end_step(Tape *T)
 {
-    float bd[NTRK][NBAND], x[NTRK];
-    int mix_nb = T->nband > 2 ? T->nband : NBAND;
-    for (int i = 0; i < NTRK; i++) {
-        Track *t = &T->t[i];
-        if (t->nss) {                            /* (a track just printed: measured anew; the others as they were) */
-            t->rms = fm_sqrtf(t->ss / (float)t->nss);
-            for (int b = 0; b < NBAND; b++) t->band_db[b] = 3.0103f * fm_log2f(t->be[b] / (float)t->nss + 1e-12f);
-            t->nss = 0;
-        }
-        for (int b = 0; b < NBAND; b++) bd[i][b] = t->band_db[b];
-        x[i] = -3.0103f * fm_log2f(t->rms * t->rms + 1e-12f);
-        t->locked = 0;
-    }
-    float sh[NTRK] = { 0 };                     /* (each track's top cut, dB: 0 to -9, found with the levels) */
-    float best = mix_err(bd, x, sh, mix_nb);
-    for (float st = 3.0f; st > 0.2f; st *= 0.5f)
-        for (int it = 0; it < 12; it++) {
-            int moved = 0;
-            for (int i = 0; i < NTRK; i++) for (int s = -1; s <= 1; s += 2) {
-                x[i] += st * (float)s; float e = mix_err(bd, x, sh, mix_nb);
-                if (e < best) { best = e; moved = 1; } else x[i] -= st * (float)s;
-                float s0 = sh[i]; sh[i] = fm_minf(fm_maxf(sh[i] + st * (float)s, -9.0f), 0.0f);
-                e = mix_err(bd, x, sh, mix_nb);
-                if (e < best) { best = e; moved = 1; } else sh[i] = s0;
+    if (!T->bal_ph) {                            /* the first block: each printed track measured */
+        for (int i = 0; i < NTRK; i++) {
+            Track *t = &T->t[i];
+            if (t->nss) {                        /* (a track just printed: measured anew; the others as they were) */
+                t->rms = fm_sqrtf(t->ss / (float)t->nss);
+                for (int b = 0; b < NBAND; b++) t->band_db[b] = 3.0103f * fm_log2f(t->be[b] / (float)t->nss + 1e-12f);
+                t->nss = 0;
             }
-            if (!moved) break;
+            for (int b = 0; b < NBAND; b++) T->bal_bd[i][b] = t->band_db[b];
+            T->bal_x[i] = -3.0103f * fm_log2f(t->rms * t->rms + 1e-12f);
+            T->bal_sh[i] = 0.0f;                 /* (each track's top cut, dB: 0 to -9, found with the levels) */
+            t->locked = 0;
         }
+        T->bal_nb = T->nband > 2 ? T->nband : NBAND;
+        T->bal_best = mix_err(T->bal_bd, T->bal_x, T->bal_sh, T->bal_nb);
+        T->bal_st = 3.0f; T->bal_it = 0; T->bal_k = 0; T->bal_moved = 0; T->bal_ph = 1;
+        return 0;
+    }
+    float *x = T->bal_x, *sh = T->bal_sh;
+    for (int pairs = 0; pairs < BAL_PAIRS && T->bal_st > 0.2f; pairs++) {
+        int i = T->bal_k >> 1, s = T->bal_k & 1 ? 1 : -1; float st = T->bal_st;
+        x[i] += st * (float)s; float e = mix_err(T->bal_bd, x, sh, T->bal_nb);
+        if (e < T->bal_best) { T->bal_best = e; T->bal_moved = 1; } else x[i] -= st * (float)s;
+        float s0 = sh[i]; sh[i] = fm_minf(fm_maxf(sh[i] + st * (float)s, -9.0f), 0.0f);
+        e = mix_err(T->bal_bd, x, sh, T->bal_nb);
+        if (e < T->bal_best) { T->bal_best = e; T->bal_moved = 1; } else sh[i] = s0;
+        if (++T->bal_k < 2 * NTRK) continue;
+        T->bal_k = 0;                            /* (a round over every track: again at this step while it helps, up to 12) */
+        if (!T->bal_moved || ++T->bal_it >= 12) { T->bal_st *= 0.5f; T->bal_it = 0; }
+        T->bal_moved = 0;
+    }
+    if (T->bal_st > 0.2f) return 0;
     float tot = 0;
     for (int i = 0; i < NTRK; i++) tot += T->t[i].rms * T->t[i].rms * fm_exp2f(x[i] * 0.33219f);
     float norm = -3.0103f * fm_log2f(tot + 1e-12f) + 2.0f * 3.0103f * fm_log2f(0.17f);
@@ -382,7 +396,8 @@ void print_end(Tape *T)
         t->shelf_db = sh[i];
         t->gain = t->rms > 1e-5f ? fm_minf(fm_exp2f(t->bal_db * 0.5f * 0.33219f), 8.0f) : 0.0f;
     }
-    T->printing = 0;
+    T->printing = 0; T->bal_ph = 0;
+    return 1;
 }
 
 /* ------------------------------------------------------------------ DRIFT and the clock */

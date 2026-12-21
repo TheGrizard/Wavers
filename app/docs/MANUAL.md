@@ -63,7 +63,7 @@ stays on the beat.
 | SEL, or the SELECT knob | choose the track (for the EDIT pages and the keys) |
 | PRESET knob | the chosen track's sound, from any page |
 | white keys | play the chosen track's sound in the scale, through its effects; with OVERDUB on, printed onto it |
-| SEL held while you play | OVERDUB: added to the notes already there, not in place of them |
+| SEL held while you play | OVERDUB: added to the notes already there, not in place of them (with OVERDUB off too) |
 | black keys 1 to 8 | each track's speed down and up a step, a pair a track |
 | black keys 9, 10, 11 | WOBBLE and WEAR, held; FREEZE, latching |
 
@@ -671,6 +671,10 @@ Turn **OVERDUB** on (GLO three times, K4) and what you play on the white keys go
 4. **Hold SEL while you play** and the pass is **added** to the notes already there instead, so it keeps building, as
    long as you like. Let go of SEL and play to go back to a single simple pass.
 5. **HOME + REC** clears the chosen track's notes: it prints again at the next loop's start with its own phrase alone.
+
+With **OVERDUB off**, holding SEL while you play overdubs all the same (adding, as in 4): the keys stay free to play
+along without recording, and SEL is the record button when you want it. While a pass prints, the top line says
+**OVERDUB**; the ring isn't wiped round, since the tape plays on.
 
 A pass is a loop's length from its first note, so a phrase that runs over the loop's start is kept whole. A note
 played just before the loop's start lands on its downbeat. A track holds up to 48 of your notes; past that the oldest

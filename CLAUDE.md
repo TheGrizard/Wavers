@@ -428,4 +428,22 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   FIFTHS with no place saved takes the nearest to mood's (`patch_speed`). tests/fifths.txt; render scenes `fifths` and
   `notesjumps` (the same walk on NOTES with clashing semitones, to compare).
   v0.19's device build: free 270,348 B, the tape 262,156 B, as v0.18.1.
+- v0.20 (the owner's: "visuals a little bit laggy still when printing", "crackling when printing", "crackling when
+  overdubbing", on FIFTHS: "when I print notes it jumps the loop back", "a new white playhead ... different to the black
+  one"; "with overdub off ... hold select ... do an overdub"). Measured per block on the host (render BLKPROF=file: each
+  block's begin, tracks, mix and pstate; FTZ=1 flushes denormals, to see what they cost): the print's last block (the
+  pink balance's search, ~500 mix tries in one block) took 2.3-3x a normal block on core 0: a dropout at the end of every
+  print and every overdub. Now `print_end_step` searches 4 pairs a block (`bal_*` in Tape; the same tries in the same
+  order: the same balance, a few tens of blocks later; pstate 0 once it's found). Denormals in the record head (its
+  anti-alias and band states between a kick's hits or under a rung-out STRING; `old_lp`; squares of near-zero): 4-5x
+  print_track's work on the host. Now a whisper in (`Track.aa_w`, dn_w), `old_lp` flushed, no squares under 1e-12; STRING's
+  `ks_e` flushed. Kick track while printing 48 -> 11 us a block (host), a STRING pad 61 -> 22. The screen: each ring's
+  solid run skips the middle the next ring (and the black centre, drawn whole) covers (`hole[]` in draw_rings, less the
+  centres' distance, gin[k] for its ghost), the printing wedge's run cut where its two lines cross the row (not tested a
+  pixel): pixel-identical, a print's frames -14% (aa_disc_row -40%); ghost_row now the largest. An overdub's record head
+  (white line) isn't drawn (`eng.pnodip`: it writes at x1 from the loop's start while the play head runs at the tape's
+  speed, FIFTHS' +7 say); the header says OVERDUB. OVERDUB off, SEL held overdubs, adding (`dub_listens`: overdub ||
+  dub_add). tests/overdub_sel.txt. Host test hooks `hip<t>`, `pstate`. The "jumps back" not reproduced in the simulator
+  (the heads never move at an overdub's start or end at x1, x1/2, x1.5, after STOP/PLAY): likely the white line.
+  Host `tape_ram` 261,700 for ~0.2 KB more.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

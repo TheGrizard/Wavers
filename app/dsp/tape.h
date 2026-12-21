@@ -70,6 +70,7 @@ typedef struct {
     float bleed_lp, dc;                  /* AGE's crosstalk (the mix's); the DC blocker's */
     /* its record head */
     float aa[4][2], rph, rprev;          /* anti-alias (two sections; four on a slower tape, v0.16), resampler */
+    float aa_w;                          /* (v0.20: the record head's whisper, against denormals) */
     int16_t rblk[TB]; int rbn;           /* the block being filled */
     int32_t rn;                          /* tape samples written */
     int rstep, rpred, fstep, fpred;      /* the ADPCM's step and value carried block to block (the fold's its own) */
@@ -96,6 +97,7 @@ typedef struct {
     float pan[NTRK], level[NTRK];        /* -1..1; 0..1 */
     /* the print */
     int printing; float bleed; int32_t fold; float aa_c[4][5], bc[NBAND][5]; int aa_n, nband;
+    int bal_ph, bal_nb, bal_it, bal_k, bal_moved; float bal_bd[NTRK][NBAND], bal_x[NTRK], bal_sh[NTRK], bal_best, bal_st;   /* (v0.20: print_end_step's search) */
     /* (v0.18) an overdub's print: its first blocks crossfaded from the old recording into the new as they're written (the
      * synth starts cold: a gap of ~0.1 s under the head playing on through it), the new kept here pure for the fold to
      * put back with its tail; one track at a time (xtrk, -1 none) */
@@ -139,7 +141,7 @@ void tape_layout(Tape *T, int L0, float step_s);           /* the next print's l
  * print_end (one core, once every track is done: the pink balance) */
 void print_begin(Tape *T, uint32_t mask, float bleed, int relayout);   /* mask: the tracks printed */
 int print_track(Tape *T, int i, const float *in, int n);   /* 1 while it wants more */
-void print_end(Tape *T);
+int print_end_step(Tape *T);                /* (v0.20) the balance a few tries a block: 1 once it's done */
 
 /* a track's play head: m samples at HR into its out[] (either core) */
 void tape_track(Tape *T, int i, int m);

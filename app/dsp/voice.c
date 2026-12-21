@@ -547,6 +547,7 @@ void voice_render(Voice *v, float *L, float *R, int n)
             v->ks_e += (fm_fabsf(y) - v->ks_e) * 0.0005f;
             out[i] *= y * 1.6f;
         }
+        if (v->ks_e < 1e-12f) v->ks_e = 0.0f;   /* (v0.20: a string rung out took ks_e into the denormals, 4x the work) */
         break;
     }
     case E_EPIANO: {

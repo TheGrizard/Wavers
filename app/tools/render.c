@@ -8,6 +8,9 @@
 #include <string.h>
 #include <time.h>
 #include "engine.h"
+#if defined(__x86_64__)
+#include <xmmintrin.h>
+#endif
 
 static Engine eng;
 static float sine_mul = 1.0f;
@@ -27,17 +30,39 @@ static void w16(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f)
 static int envi(const char *k, int d) { return getenv(k) ? atoi(getenv(k)) : d; }
 static void silent(int t, float *buf, int n, int32_t at, int32_t loop_end) { (void)t; (void)at; (void)loop_end; for (int j = 0; j < n; j++) buf[j] = 0; }
 
+#ifdef DENSCAN
+#include "/tmp/perf/denscan.h"
+#endif
+static FILE *prof;                               /* (v0.19.1) BLKPROF=file: each block's time (ns) as the FM-1 splits it: begin, each
+                                                  * track, the mix, the print's state, 0 (core 0: begin, tracks 0 and 3, the mix; core 1: tracks 1, 2) */
+static double ns_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1e9 + ts.tv_nsec; }
 __attribute__((noinline)) void block(float *L, float *R)
 {
+    if (!prof) {
+        engine_block_begin(&eng, BLKN);
+        for (int i = 0; i < NTRK; i++) engine_block_track(&eng, i, BLKN);
+        engine_block_mix(&eng, L, R, BLKN);
+#ifdef DENSCAN
+        den_scan();
+#endif
+        return;
+    }
+    float r[8]; double t0 = ns_now();
     engine_block_begin(&eng, BLKN);
-    for (int i = 0; i < NTRK; i++) engine_block_track(&eng, i, BLKN);
-    engine_block_mix(&eng, L, R, BLKN);
+    double tb = ns_now(); r[0] = (float)(tb - t0);
+    for (int i = 0; i < NTRK; i++) { double ta = ns_now(); engine_block_track(&eng, i, BLKN); r[1 + i] = (float)(ns_now() - ta); }
+    double tm = ns_now(); engine_block_mix(&eng, L, R, BLKN); r[5] = (float)(ns_now() - tm); r[6] = (float)eng.pstate; r[7] = 0;
+    fwrite(r, sizeof r, 1, prof);
 }
 
 int main(int argc, char **argv)
 {
     if (argc < 4) { fprintf(stderr, "render SCENE SECONDS OUT.wav\n"); return 2; }
     const char *sc = argv[1];
+#if defined(__x86_64__)
+    if (getenv("FTZ")) _mm_setcsr(_mm_getcsr() | 0x8040u);   /* (FTZ=1: denormals flushed, to see what they cost here) */
+#endif
+    if (getenv("BLKPROF")) { prof = fopen(getenv("BLKPROF"), "wb"); if (prof) setvbuf(prof, 0, _IONBF, 0); }
     dsp_init();
     patch_default(&pat);
     if (getenv("TSPD")) pat.ext[EXT_TSPD] = (uint8_t)(envi("TSPD", 0) % 3);   /* (v0.16) PRINT: 0 NORMAL, 1 LONG, 2 LONGER */
@@ -159,6 +184,9 @@ int main(int argc, char **argv)
         }
     }
     fclose(f);
+#ifdef DENSCAN
+    den_report();
+#endif
     fprintf(stderr, "peak %.2f; %.2f s to render %d s\n", (double)peak, (double)(clock() - c0) / CLOCKS_PER_SEC, secs);
     return 0;
 }

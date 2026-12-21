@@ -36,7 +36,7 @@ static Engine eng PLAT_POOL;
  * 8 KiB kept spare: 320,804 bytes in v0.1's build, 9.2 s a track; v0.4 ~278 KB, 7.9 s, the space taking ~40 KB); the
  * simulator the same */
 #ifdef PLAT_HOST
-static uint8_t tape_ram[262000u];            /* (as the FM-1's: v0.18 262,716 B; v0.18.1's own whispers in the filters ~0.55 KB more) */
+static uint8_t tape_ram[261700u];            /* (as the FM-1's: v0.18 262,716 B; v0.18.1's own whispers in the filters ~0.55 KB more; v0.20's balance search ~0.2 KB) */
 static uint8_t *tape_mem(uint32_t *n) { *n = sizeof tape_ram; return tape_ram; }
 #else
 extern uint32_t _pool_end[], _sram_end[];
@@ -981,7 +981,7 @@ static void keys_input(uint32_t keys)
             int note = base + set.cur.key % 12 + 12 * (i / sc->n + ui.oct) + sc->st[i % sc->n];
             note = note < 12 ? 12 : note > 108 ? 108 : note;
             ui.key_note[kk] = (int8_t)note; ui.key_trk[kk] = (uint8_t)t; ui.key_on |= b;
-            if (set.overdub && eng.frozen && set.playing) pop("OVERDUB", "UNFREEZE TO OVERDUB", C_SUB);   /* (v0.18, the owner's:
+            if ((set.overdub || (ui.btn >> B_SEL & 1u)) && eng.frozen && set.playing) pop("OVERDUB", "UNFREEZE TO OVERDUB", C_SUB);   /* (v0.18, the owner's:
                                                     frozen, the notes heard but not caught) */
             if (ui.btn >> B_SEL & 1u) ui.sel_used = 1;   /* (v0.18: SEL held, OVERDUB adds: the chosen track kept when it's let go) */
             engine_key(&eng, 1, t, note, vel); key_events++;
@@ -1280,8 +1280,11 @@ static inline float ew_at(EdgeWalk *w, int x, int xend)
 
 /* a disc on row y (its centre y + 0.5), its edge soft over s px (1: just smooth), blended over what's under it: the
  * inside a solid run, only the pixels near the edge worked out one by one */
-static void aa_disc_row(const VRing *g, float r, int outer, int y, float s, uint16_t c)
+static void aa_disc_row(const VRing *g, float r, int outer, int y, float s, uint16_t c, float hole)
 {
+    /* (v0.20, the owner's "laggy when printing": hole, the radius round the disc's centre that what's drawn after it
+     * covers solidly (the next ring in, the black centre): its solid run not drawn there. Every ring had filled its whole
+     * disc, each painted over again by the next: four discs' worth of pixels a row for one) */
     float fy = (float)y + 0.5f, dy = fy - g->cy, hs = 0.5f * s + 0.5f, reach = r * (1.0f + g->wa) + hs;
     if (dy * dy >= reach * reach) return;
     float ady = fm_fabsf(dy), inv = 1.0f / s;
@@ -1297,17 +1300,30 @@ static void aa_disc_row(const VRing *g, float r, int outer, int y, float s, uint
         int s0, s1, b0, b1;                      /* the solid run, then the soft edge's pixels */
         if (!side) { s0 = C; s1 = xi > 0.0f ? (int)fm_floorf(g->cx + xi - 0.5f) : C - 1; b0 = s1 + 1; b1 = (int)fm_floorf(g->cx + xo); }
         else { s1 = C - 1; s0 = xi > 0.0f ? (int)-fm_floorf(xi + 0.5f - g->cx) : C; b1 = s0 - 1; b0 = (int)fm_floorf(g->cx - xo); }
+        if (hole > ady) {                        /* (the covered middle: out of the solid run) */
+            float xh = fm_sqrtf(hole * hole - dy * dy);
+            if (!side) { int h0 = (int)-fm_floorf(-(g->cx + xh - 0.5f)); if (h0 > s0) s0 = h0; }
+            else { int h1 = (int)-fm_floorf(-(g->cx - xh - 0.5f)) - 1; if (h1 < s1) s1 = h1; }
+        }
         int a0 = s0 < 0 ? 0 : s0, a1 = s1 > 239 ? 239 : s1, wd = outer && g->prt;
         /* (v0.15, the owner's "when printing ... the screen really glitches": the tape not yet written was a hard-edged,
          * unwavering disc laid over the rings afterwards. Now each of the ring's own pixels takes the dark shade when it
          * lies between 12 o'clock and the record head (V = 12 o'clock, U the head; cross > 0: clockwise of)) */
 #define WEDGE(dx) (g->prt == 2 ? (g->pux * dy - g->puy * (dx) >= 0.0f && (dx) <= 0.0f) : !((dx) >= 0.0f && (dx) * g->puy - dy * g->pux >= 0.0f))
         if (a1 >= a0 && !wd) cv_rect(a0, y, a1 - a0 + 1, 1, c);
-        else if (a1 >= a0) {
-            int run = a0, was = WEDGE((float)a0 + 0.5f - g->cx);
-            for (int x = a0 + 1; x <= a1 + 1; x++) {
-                int in = x <= a1 ? WEDGE((float)x + 0.5f - g->cx) : !was;
-                if (in != was) { cv_rect(run, y, x - run, 1, was ? g->blank : c); run = x; was = in; }
+        else if (a1 >= a0) {                     /* (v0.20: the wedge's two edges are lines through the centre, so along a row
+                                                    it changes at most where dx = 0 and where the record head's line crosses:
+                                                    the run cut there, each piece one colour, not every pixel tested) */
+            float cut[2]; int nc = 0;
+            cut[nc++] = g->cx - 0.5f;            /* (dx = 0: the pixel x whose centre is the disc's) */
+            if (fm_fabsf(g->puy) > 1e-6f) cut[nc++] = g->cx + g->pux * dy / g->puy - 0.5f;
+            if (nc == 2 && cut[1] < cut[0]) { float t = cut[0]; cut[0] = cut[1]; cut[1] = t; }
+            int x = a0;
+            for (int k = 0; k <= nc && x <= a1; k++) {
+                int xe = k < nc ? (int)fm_floorf(cut[k]) : a1;   /* (this piece: x .. xe, then the boundary pixel alone) */
+                if (xe > a1) xe = a1;
+                if (xe >= x) { float mx = 0.5f * (float)(x + xe) + 0.5f - g->cx; cv_rect(x, y, xe - x + 1, 1, WEDGE(mx) ? g->blank : c); x = xe + 1; }
+                if (k < nc && x <= a1) { cv_rect(x, y, 1, 1, WEDGE((float)x + 0.5f - g->cx) ? g->blank : c); x++; }
             }
         }
         if (b0 < 0) b0 = 0;
@@ -1383,21 +1399,37 @@ static void draw_rings(int top, int h, int vh)
         gh[i].cx += d * sine_c(a + 0.25f); gh[i].cy += d * sine_c(a); gh[i].wph -= 0.35f;   /* (drifted; its waver lagging) */
         gin[i] = vrings[i].ro * (1.0f - vrings[i].wa) - d - 2.0f;   /* (inside that, the ring itself covers its ghost) */
     }
+    /* (v0.20) each ring's middle left to what's drawn over it: the next ring's solid inside (and, under it, only that ring's
+     * ghost from gin out); the innermost's to the black centre, drawn whole. Each hole a pixel smaller, less the centres'
+     * distance apart, so no pixel is left as it was */
+    float hole[NTRK + 1], hs = 0.5f * s_age + 0.5f;
+    for (int q = 0; q <= NTRK; q++) {
+        const VRing *g = &vrings[ORD[q < NTRK ? q : NTRK - 1]];
+        if (q == NTRK) { hole[q] = 0.0f; continue; }   /* (the centre: drawn whole, black over whatever the rings left there) */
+        int k = q + 1 < NTRK ? ORD[q + 1] : -1;
+        const VRing *n = k >= 0 ? &vrings[k] : g;
+        float rr = k >= 0 ? n->ro : g->ri, ex = fm_minf(rr * n->wa * 0.6f, 4.0f), solid = rr * (1.0f - n->wa) - hs - ex;
+        if (k >= 0 && gal > 0.004f) solid = fm_minf(solid, gin[k]);
+        float dx = n->cx - g->cx, dy = n->cy - g->cy;
+        hole[q] = solid - fm_sqrtf(dx * dx + dy * dy) - 1.0f;
+    }
     for (int y = top; y < top + h && y < vh; y++) {
         for (int q = 0; q < NTRK; q++) {
             int i = ORD[q];
             if (q == 0 && gal > 0.004f) ghost_row(&gh[i], gh[i].ro + grow, gin[i], y, gsoft, gh[i].col, gal);   /* (onto the black) */
-            aa_disc_row(&vrings[i], vrings[i].ro, 1, y, s_age, vrings[i].col);
+            aa_disc_row(&vrings[i], vrings[i].ro, 1, y, s_age, vrings[i].col, hole[q]);
             if (q + 1 < NTRK && gal > 0.004f) { int k = ORD[q + 1]; ghost_row(&gh[k], gh[k].ro + grow, gin[k], y, gsoft, gh[k].col, gal); }
         }
-        aa_disc_row(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, y, s_age, C_BLACK);   /* the centre */
+        aa_disc_row(&vrings[ORD[NTRK - 1]], vrings[ORD[NTRK - 1]].ri, 0, y, s_age, C_BLACK, hole[NTRK]);   /* the centre */
     }
     /* REC printing: a ring being printed winds on round from 12 o'clock as its record head writes it (as the opening
      * does): the tape not yet written a dark shade of its colour (drawn with the ring itself, aa_disc_row's WEDGE, so it
      * wavers and softens with it), the record head a bright line */
     for (int i = 0; i < NTRK; i++) {
         float pr = eng.ui_rec[i];
-        if (pr < 0.0f || pr >= 1.0f) continue;
+        if (pr < 0.0f || pr >= 1.0f || eng.pnodip) continue;   /* (v0.20, the owner's "a new white playhead": an overdub's record
+                                                  * head isn't drawn: it writes at the tape's own pace from the loop's start while
+                                                  * the play head goes round at the tape's speed, two lines that didn't agree) */
         const VRing *g = &vrings[i];
         float aa = pr - 0.25f, c = sine_c(aa + 0.25f), sn = sine_c(aa);
         float ro = vring_edge(g, g->ro, aa, 1), ri = vring_edge(g, g->ri, aa, 0);
@@ -1514,7 +1546,7 @@ static void draw_view(void)
             char name[40], t[24]; patch_label(name);
             cv_text(4, 2, &FONT_B, name, C_TXT);
             int_text(shown_bpm(), t); text_cat(t, eng.ext_bpm > 20.0f ? " BPM IN" : " BPM");
-            if (eng.pstate) text_cat(t, "  PRINTING");
+            if (eng.pstate) text_cat(t, eng.pnodip ? "  OVERDUB" : "  PRINTING");
             cv_text(4, 17, &FONT_XS, t, eng.pstate ? C_RED : C_SUB);
         }
         if (diag_on) diag_draw();
@@ -1538,7 +1570,7 @@ static void draw_header(void)
         int x = 4 + text_w(&FONT_XS, t) + 10;
         for (int k = 0; k < NTRK; k++) { int s = ORD[k]; cv_rect(x, 19, 6, 6, dimc(TRK_C[s], 0.3f + 0.7f * meter_shown(s))); x += 10; }
     }
-    if (eng.pstate) cv_text(236 - text_w(&FONT_XS, "PRINTING"), 17, &FONT_XS, "PRINTING", C_RED);
+    if (eng.pstate) { const char *pw = eng.pnodip ? "OVERDUB" : "PRINTING"; cv_text(236 - text_w(&FONT_XS, pw), 17, &FONT_XS, pw, C_RED); }
     cv_rect(0, HEAD_H - 1, 240, 1, C_RULE);
     cv_blit(0, 0);
 }
@@ -1810,6 +1842,8 @@ int app_expect(const char *what, int *got)
     if (!strcmp(what, "tage")) { *got = (int)(eng.T.age * 100.0f + 0.5f); return 1; }
     if (!strcmp(what, "tmovement")) { *got = (int)(eng.T.movement * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "tlevel", 6)) { *got = (int)(eng.T.level[atoi(what + 6) & 3] * 100.0f + 0.5f); return 1; }
+    if (!strncmp(what, "hip", 3)) { *got = (int)eng.T.t[atoi(what + 3) & 3].h.ip; return 1; }
+    if (!strcmp(what, "pstate")) { *got = eng.pstate; return 1; }
     if (!strncmp(what, "headspd", 7)) { *got = (int)(eng.T.t[atoi(what + 7) & 3].h.spd * 100.0f); return 1; }
     if (!strncmp(what, "syncerr", 7)) {          /* (how far a head is from where the clock says, ms) */
         int i = atoi(what + 7) & 3; const Track *t = &eng.T.t[i];

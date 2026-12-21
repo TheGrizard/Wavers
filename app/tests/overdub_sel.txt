@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+# (v0.20, the owner's) OVERDUB off: the keys played with SEL held are overdubbed all the same (adding); without SEL nothing
+wait 12000
+expect overdub 0
+expect prints 1
+key w0 down 100
+wait 250
+key w0 up
+wait 300
+expect ncap 0
+press SEL
+wait 100
+key w2 down 100
+wait 250
+key w2 up
+wait 100
+release SEL
+wait 200
+expect ncap 1
+key w4 down 100
+wait 250
+key w4 up
+expect ncap 1
+wait 12000
+expect ndub 1
+expect prints 2
+press SEL
+wait 100
+key w3 down 100
+wait 250
+key w3 up
+wait 100
+release SEL
+wait 12000
+expect ndub 2
+expect prints 3
