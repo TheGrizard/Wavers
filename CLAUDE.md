@@ -459,4 +459,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   the melody's echo 20-22 s, HALF 28-36 s, QUARTER 36-42 s): no clicks or steps (spike.py, step.py). Owner's choices:
   the SPEED keys step and stay; the throws full wet.
   Released as v2.0 (the owner's: "Can we call it v2.0?"; release.yml takes any vX.Y; the code's notes keep v0.21).
+  v2.0's device build: free 270,092 B, the tape 261,900 B (host `tape_ram` 261,700 under it).
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
