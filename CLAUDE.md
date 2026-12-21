@@ -468,4 +468,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   the heads are (they play on into the whole loop; the realign at the next bar finds them already there). Key lit while
   it plays, at half while waiting (`plat_lights_mid`). (A first v2.1 jumped every head to the start at the press: the
   owner's clarification replaced it before release.) Hooks `lfreq`. render punch: no clicks or steps.
+  v2.1's device build: free 270,092 B, the tape 261,900 B, as v2.0.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
