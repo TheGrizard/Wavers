@@ -65,7 +65,8 @@ typedef struct {
 #define EXT_RVTYPE 45                    /* the reverb's type (v0.8, patch_char): ROOM, HALL (the default: v0.7's), SHIMMER, DARK */
 #define EXT_ECTYPE 46                    /* the echo's: TAPE (the default), PING-PONG, DUB, REVERSE */
 extern const char *const RVT_NAME[4], *const ECT_NAME[4];
-#define EXT_SPDQ 44                      /* SPEED's steps (v0.6): 0 FREE (v0.5's), 1 NOTES (semitones), 2 OCTAVES */
+#define EXT_SPDQ 44                      /* SPEED's steps (v0.6): 0 FREE (v0.5's), 1 NOTES (semitones), 2 OCTAVES, 3 FIFTHS (v0.19) */
+#define NUM_SPDQ 4
 #define EXT_RVHP 49                      /* (v0.13) the reverb's LOW CUT, + 1 (0: 50, 140 Hz as before) */
 #define EXT_RVLP 50                      /* (v0.13) the reverb's HIGH CUT, + 1 (0: 50, 4.5 kHz as before) */
 #define EXT_ECHP 51                      /* (v0.13) the echo's LOW CUT, + 1 (0: 50, 110 Hz as before) */

@@ -115,6 +115,14 @@ int main(int argc, char **argv)
             if (seg < ns) { for (int i = 0; i < 4; i++) pat.spd[i] = S[seg][i]; pat.mood = 50; }
             else { double v = (t - 8 - ns * 6.0) / 12.0; if (v > 1) v = 1; pat.mood = (uint8_t)(50 - 50 * (v < 0.5 ? v * 2 : 2 - v * 2)); }
             if (torture) pat.drift = (uint8_t)(t < 8 ? 0 : ((int)(t / 3.0) % 4) * 33);
+        } else if (!strcmp(sc, "fifths") || !strcmp(sc, "notesjumps")) {   /* (v0.19) SPEED stepped every 4 s from 12 s: on
+                                                  * FIFTHS (root, fourth, fifth), or NOTES with any semitone, to compare */
+            static const int8_t F[] = { 16, 17, 18, 19, 18, 16, 15, 13, 12, 10, 3, 6, 16 };    /* (FIFTHS' places: 0 +5 +7 +12 +7 0 -5 -12 -17 -24 rev 0 rev -12 0) */
+            static const int8_t N[] = { 61, 63, 64, 66, 62, 61, 60, 59, 55, 51, 12, 13, 61 };  /* (NOTES': 0 +2 +3 +5 +1 0 -1 -2 -6 -10 rev 0 rev -1 0) */
+            int k = t < 12 ? 0 : (int)((t - 12) / 4.0), nf = (int)sizeof F;
+            if (k >= nf) k = nf - 1;
+            int notes = sc[0] == 'n';
+            pat.ext[EXT_SPDQ] = (uint8_t)(notes ? 1 : 3); pat.ext[EXT_SPDPOS] = (uint8_t)((notes ? N[k] : F[k]) + 1);
         } else if (!strcmp(sc, "stopstart")) {
             int want = !(t >= 14 && t < 17) && !(t >= 24 && t < 25.5);
             if (want != eng.playing) { eng.playing = want; if (want) eng.sync_req = 1; }

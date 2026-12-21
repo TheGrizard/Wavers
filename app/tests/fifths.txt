@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MPL-2.0
+# (v0.19, the owner's) SPEED's STEPS on FIFTHS: only the root, fourth and fifth in any octave, -24 to +12, reversed too
+wait 12000
+tap GLO
+tap GLO
+tap GLO
+expect page 15
+turn K1 3
+wait 100
+expect ext44 3
+expect moodspd 1000
+turn K2 1
+wait 100
+expect moodspd 1335
+turn K2 1
+wait 100
+expect moodspd 1498
+shot fifths.png
+turn K2 1
+wait 100
+expect moodspd 2000
+turn K2 1
+wait 100
+expect moodspd 2000
+turn K2 -7
+wait 100
+expect moodspd 375
+turn K2 -3
+wait 100
+expect moodspd -250
+turn K1 -1
+wait 100
+expect ext44 2
+expect moodspd -250
+turn K1 1
+wait 100
+expect ext44 3
+expect moodspd -250
+turn K1 5
+wait 100
+expect ext44 3

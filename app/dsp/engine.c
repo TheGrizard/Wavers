@@ -50,9 +50,20 @@ float cut_hz(int which, float u)
     return h >= 0.0f ? mid * fm_powf(hi / mid, h) : mid * fm_powf(30.0f / mid, -h);
 }
 
-int spd_npos(int mode) { return mode == 1 ? 74 : mode == 2 ? 8 : 0; }
+/* (v0.19, the owner's: "musical like circle of fifths ... so the jumps are easy to sound good") FIFTHS: only the tape
+ * moved to the key's root, fourth or fifth, in any octave: down two octaves, then a fifth, a fourth, an octave, a fifth,
+ * a fourth below, as recorded, a fourth, a fifth, an octave above. Each place keeps every track in harmony with the
+ * others (the root is always one of the scale's steadiest notes), so any jump lands well. A true circle of fifths would
+ * walk the tape through all twelve keys away from the tracks not moved: not taken */
+static const int8_t FIFTHS[10] = { -24, -19, -17, -12, -7, -5, 0, 5, 7, 12 };
+int spd_npos(int mode) { return mode == 1 ? 74 : mode == 2 ? 8 : mode == 3 ? 20 : 0; }
 float spd_pos_speed(int mode, int pos)
 {
+    if (mode == 3) {                             /* (reversed: +12 at 0 down to -24 at 9; forwards -24 at 10 up to +12 at 19) */
+        pos = pos < 0 ? 0 : pos > 19 ? 19 : pos;
+        if (pos < 10) return -fm_exp2f((float)FIFTHS[9 - pos] * (1.0f / 12.0f));
+        return fm_exp2f((float)FIFTHS[pos - 10] * (1.0f / 12.0f));
+    }
     if (mode == 2) { static const float O[8] = { -2.0f, -1.0f, -0.5f, -0.25f, 0.25f, 0.5f, 1.0f, 2.0f }; return O[pos < 0 ? 0 : pos > 7 ? 7 : pos]; }
     pos = pos < 0 ? 0 : pos > 73 ? 73 : pos;
     if (pos < 37) return -fm_exp2f((float)(12 - pos) * (1.0f / 12.0f));   /* (reversed: +12 at 0, -24 at 36) */
@@ -78,8 +89,9 @@ int mood_of_speed(float s)
 }
 float patch_speed(const Patch *p, int quant)
 {
-    int mode = p->ext[EXT_SPDQ] % 3;
+    int mode = p->ext[EXT_SPDQ] % NUM_SPDQ;
     if (mode && p->ext[EXT_SPDPOS]) return spd_pos_speed(mode, p->ext[EXT_SPDPOS] - 1);
+    if (mode == 3) { float s = mood_speed(p->mood, 0, 0); return fm_fabsf(s) < 0.06f ? 0.0f : spd_pos_speed(3, spd_pos_of(3, s)); }
     return mood_speed(p->mood, quant, mode);
 }
 

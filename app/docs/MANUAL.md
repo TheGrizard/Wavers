@@ -471,7 +471,7 @@ Changing any of them prints the tape again once you let go of the knob. (Followi
 
 | Knob | Setting | Choices |
 |---|---|---|
-| K1 | **STEPS**: how the SPEED macro moves | FREE, NOTES, OCTAVES |
+| K1 | **STEPS**: how the SPEED macro moves | FREE, NOTES, OCTAVES, FIFTHS |
 | K2 | **SPEED**: the macro itself, here too | |
 | K3 | **PRINT**: how fast the tape runs while it's printed | NORMAL, LONG, LONGER |
 | K4 | **OVERDUB**: what you play on the keys printed onto the tape | OFF, ON |
@@ -482,6 +482,11 @@ Changing any of them prints the tape again once you let go of the knob. (Followi
   reverse from -24 back up to +12 at the far left. +7 is a fifth up. The screen shows it in semitones (ST); reversed it
   says REV.
 - **OCTAVES**: each click an octave: x2, x1, x1/2, x1/4, then the same reversed, so the loop stays in its key.
+- **FIFTHS**: only the jumps that always sound good. Each click moves the tape to the key's **root, fourth or fifth**
+  in some octave: +12, +7, +5, 0, -5, -7, -12, -17, -19, -24 (two octaves down), then the same reversed at the left.
+  Whichever you land on, the moved tape stays in harmony with the tracks you didn't move, so you can jump about freely
+  while playing. (A real circle of fifths would walk the tape through all twelve keys, away from the other tracks, so
+  it's the fourth and fifth either side instead.) The screen shows it in semitones, as NOTES does.
 
 **PRINT** is the old tape machine's trick: run the tape slower and the same reel holds more. The tape is printed at a
 slower speed and played back the same way, so nothing changes pitch, but each track holds more time and the sound gets
@@ -764,7 +769,7 @@ Notes in don't play the keys yet, and Wavers doesn't send notes out yet: both ar
 - **It says PRINTING and nothing changes**: a print starts at the next bar line, and if it's stopped it waits for PLAY.
   Following a clock, it waits for the leader's Start.
 - **A track is silent at first**: its first note may come later in the loop (a sparse melody, a bass that waits).
-- **The keys sound out of tune with the tape**: set SPEED's STEPS to NOTES or OCTAVES; on FREE, near the stop point the
+- **The keys sound out of tune with the tape**: set SPEED's STEPS to NOTES, OCTAVES or FIFTHS; on FREE, near the stop point the
   keys can't follow the tape.
 - **Too muddy or too harsh**: turn AGE down (or WEAR's DULL), or turn down the reverb sends; a piercing melody, REC it
   again or turn its TONE down.

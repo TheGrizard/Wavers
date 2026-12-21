@@ -242,7 +242,7 @@ static void midi_in(void)
             uint8_t *g[4] = { &set.cur.mood, &set.cur.move, &set.cur.age, &set.cur.drift };   /* (CC 20-23 in the knobs' order) */
             if (d1 >= 20u && d1 < 24u) {
                 cc_set(g[d1 - 20u], d2); cc_moved++;
-                int md = set.cur.ext[EXT_SPDQ] % 3;   /* (v0.13: on NOTES or OCTAVES CC 20 picks the place, end to end) */
+                int md = set.cur.ext[EXT_SPDQ] % NUM_SPDQ;   /* (v0.13: on NOTES or OCTAVES CC 20 picks the place, end to end) */
                 if (d1 == 20u && md) set.cur.ext[EXT_SPDPOS] = (uint8_t)(1 + ((int)d2 * (spd_npos(md) - 1) + 63) / 127);
             }
         }
@@ -524,12 +524,12 @@ static void knob_text(int pg, int k, char *s)
     case K_SCALE: text_cat(s, SCALES[v % NUM_SCALES].name); break;
     case K_BARS: int_text(v, s); text_cat(s, v == 1 ? " BAR" : " BARS"); break;
     case K_TEMPO: if (eng.ext_bpm > 20.0f) { int_text(shown_bpm(), s); text_cat(s, " IN"); } else int_text(40 + v, s); break;
-    case K_SPDQ: { static const char *const N[3] = { "FREE", "NOTES", "OCTAVES" }; text_cat(s, N[v % 3]); break; }
+    case K_SPDQ: { static const char *const N[NUM_SPDQ] = { "FREE", "NOTES", "OCTAVES", "FIFTHS" }; text_cat(s, N[v % NUM_SPDQ]); break; }
     case K_TSPD: { static const char *const N[3] = { "NORMAL", "LONG", "LONGER" }; text_cat(s, N[v % 3]); break; }
     case K_MOOD: {                               /* (the speed it gives: x1 at 12 o'clock) */
         float sp = patch_speed(&set.cur, eng.quant); (void)v;
         if (fm_fabsf(sp) < 0.02f) { text_cat(s, "STOP"); break; }
-        if (set.cur.ext[EXT_SPDQ] % 3 == 1) {    /* (NOTES: in semitones, reversed marked) */
+        if (set.cur.ext[EXT_SPDQ] % NUM_SPDQ == 1 || set.cur.ext[EXT_SPDQ] % NUM_SPDQ == 3) {   /* (NOTES and FIFTHS: in semitones, reversed marked) */
             int st = (int)fm_floorf(12.0f * fm_log2f(fm_fabsf(sp)) + 0.5f); char t[8];
             if (sp < 0) text_cat(s, "REV ");
             if (st > 0) text_cat(s, "+");
@@ -560,7 +560,7 @@ static float knob_frac(int pg, int k)
     case K_SOUND: return (float)sound_pos(ui.sel) / (float)(sound_n(ui.sel) - 1);
     case K_SPEED: return (float)v / (NUM_SPEEDS - 1);
     case K_STYLE: { int n = style_count(ui.sel, set.cur.drone); return (float)style_of(ui.sel, set.cur.drone, v) / (float)(n - 1); }
-    case K_SPDQ: return (float)(v % 3) * 0.5f;
+    case K_SPDQ: return (float)(v % NUM_SPDQ) * (1.0f / (NUM_SPDQ - 1));
     case K_TSPD: return (float)(v % 3) * 0.5f;
     case K_CHAR: return (float)(v ? v - 1 : ext_def((int)(knob_ptr(pg, k) - set.cur.ext))) / 100.0f;
     case K_HZ: return (float)(v ? v - 1 : 50) / 100.0f;
@@ -845,7 +845,7 @@ static void knob_turn(int k, int d)
     case K_ULVL: step = 5; break;
     case K_PAN: step = 2; break;
     case K_MOOD: {                               /* (on NOTES a click is a semitone, on OCTAVES an octave: v0.13) */
-        int mode = set.cur.ext[EXT_SPDQ] % 3;
+        int mode = set.cur.ext[EXT_SPDQ] % NUM_SPDQ;
         if (!mode) { step = 1; break; }
         int n = spd_npos(mode), pos = set.cur.ext[EXT_SPDPOS] ? set.cur.ext[EXT_SPDPOS] - 1 : spd_pos_of(mode, patch_speed(&set.cur, eng.quant));
         pos += d > 0 ? 1 : -1; pos = pos < 0 ? 0 : pos >= n ? n - 1 : pos;
@@ -867,7 +867,7 @@ static void knob_turn(int k, int d)
     case K_GLIDE: if (ui.sel < TR_MELODY) return; step = 2; break;   /* (the melody's and the bass's: one note at a time) */
     case K_SPDQ: {                               /* (a new mode takes up the speed nearest the one playing) */
         float now = patch_speed(&set.cur, eng.quant);
-        v = v % 3 + (d > 0 ? 1 : -1); v = v < 0 ? 0 : v > 2 ? 2 : v;
+        v = v % NUM_SPDQ + (d > 0 ? 1 : -1); v = v < 0 ? 0 : v > NUM_SPDQ - 1 ? NUM_SPDQ - 1 : v;
         *p = (uint8_t)v;
         if (v) set.cur.ext[EXT_SPDPOS] = (uint8_t)(spd_pos_of(v, now) + 1);
         else { set.cur.ext[EXT_SPDPOS] = 0; set.cur.mood = (uint8_t)mood_of_speed(now); }
