@@ -427,4 +427,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   through every key: not taken).
   FIFTHS with no place saved takes the nearest to mood's (`patch_speed`). tests/fifths.txt; render scenes `fifths` and
   `notesjumps` (the same walk on NOTES with clashing semitones, to compare).
+  v0.19's device build: free 270,348 B, the tape 262,156 B, as v0.18.1.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
