@@ -1853,6 +1853,7 @@ int app_expect(const char *what, int *got)
     if (!strncmp(what, "pkrv", 4)) { *got = (int)(eng.pk_env[0][atoi(what + 4) & 3] * 100.0f + 0.5f); return 1; }
     if (!strncmp(what, "pkec", 4)) { *got = (int)(eng.pk_env[1][atoi(what + 4) & 3] * 100.0f + 0.5f); return 1; }
     if (!strcmp(what, "lfrac")) { *got = eng.lfrac; return 1; }
+    if (!strncmp(what, "uiph", 4)) { *got = (int)(eng.ui_ph[atoi(what + 4) & 3] * 1000.0f); return 1; }
     if (!strcmp(what, "lfreq")) { *got = eng.lf_req; return 1; }
     if (!strncmp(what, "lensteps", 8)) { *got = eng.T.len_steps[atoi(what + 8) & 3]; return 1; }
     if (!strcmp(what, "L0")) { *got = eng.T.L0; return 1; }

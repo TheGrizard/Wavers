@@ -652,7 +652,8 @@ own speed is on HOME held + its knob.
 
 **HALF and QUARTER** latch: press HALF (and let go) and its key glows at half brightness, waiting; when the loop next
 comes round to its **start**, every track plays just its **first half** and skips back to the start at the halfway
-point, round and round, and the key lights fully, as FREEZE's does. QUARTER the same with the first quarter (a two-bar
+point, round and round, and the key lights fully, as FREEZE's does. On the screen each ring's black line goes from 12
+o'clock to 6 o'clock and skips back (on QUARTER, to 3 o'clock). QUARTER the same with the first quarter (a two-bar
 loop: a two-beat stutter). Press QUARTER while HALF plays and it takes over when the half next comes round to its
 start. Press the lit key again and the loop **plays on from wherever it is**, out into the whole loop, with no jump;
 the key goes out. Everything waits for a start, so it always lands in time.

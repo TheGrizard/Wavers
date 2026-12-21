@@ -613,6 +613,7 @@ void engine_block_begin(Engine *e, int n)
         if (L < 4) L = 4;
         if (L != L0) any = 1;
         if (L != T->len_steps[i]) { tape_set_len(T, i, L); if (T->len_steps[i] == L) e->tp[i] = wrapf(e->tp[i], (float)L); }
+        if (T->len_steps[i] == L) e->ldiv[i] = (uint8_t)(e->lfrac == 1 ? 2 : e->lfrac == 2 ? 4 : 1);   /* (v2.2: as applied) */
     }
     if (e->drifting && !any) e->realign = 1;
     e->drifting = any;
@@ -733,7 +734,11 @@ void engine_block_mix(Engine *e, float *L, float *R, int n)
         const Track *t = &T->t[i];
         /* how far its print has got round the loop (0..1), -1 not printing (waiting for its line: nothing yet) */
         e->ui_rec[i] = e->pstate >= 1 && (e->pmask >> i & 1u) ? (t->rec ? fm_minf((float)t->rn / (float)(t->len0 > 0 ? t->len0 : 1), 1.0f) : e->pstate == 1 ? 0.0f : 1.0f) : -1.0f;
-        e->ui_ph[i] = t->h.len > 0 ? ((float)t->h.ip + t->h.fp) / (float)t->h.len : 0.0f;
+        {   /* (v2.2, the owner's: on HALF the play head goes from 12 to 6 o'clock and skips back, on QUARTER to 3: round the
+             * whole loop's circle, not round and round the part playing) */
+            float k = e->ldiv[i] > 1 ? (float)e->ldiv[i] : 1.0f;
+            e->ui_ph[i] = t->h.len > 0 ? ((float)t->h.ip + t->h.fp) / ((float)t->h.len * k) : 0.0f;
+        }
         e->ui_len[i] = T->L0 > 0 ? (float)T->len_steps[i] / (float)T->L0 : 1.0f;
         e->ui_spd[i] = t->h.spd;
         float s = 0; for (int j = 0; j < HBLK; j += 4) s += t->out[j] * t->out[j];
