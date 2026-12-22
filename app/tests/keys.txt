@@ -52,6 +52,24 @@ wait 100
 key b4 up
 wait 100
 expect moodspd 1000
+key b4 down 100
+wait 100
+key b4 up
+wait 100
+key b4 down 100
+wait 100
+key b4 up
+wait 100
+press HOME
+wait 100
+key b3 down 100
+wait 100
+key b3 up
+wait 100
+release HOME
+wait 100
+expect moodspd 1000
+expect page 0
 key b8 down 100
 wait 100
 key b8 up

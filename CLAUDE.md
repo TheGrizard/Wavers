@@ -473,4 +473,6 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   quarter it should go to 3", not round faster): `Engine.ldiv[t]` (2 or 4, set in the DRIFT block once the length is
   applied) and `ui_ph` = the head's place over its loop x ldiv: round the whole loop's circle. Hook `uiph<t>`.
   v2.2's device build: free 270,088 B, the tape 261,896 B (host `tape_ram` 261,700 under it).
+- v2.3 (the owner's: "home and press to either of them to return to unity pitch"): HOME held + black key 4 or 5
+  (`speed_unity`: mood 50, the STEPS' place for x1, FREE's 0; `home_used` so HOME's info doesn't open). tests/keys.txt.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.

@@ -65,7 +65,7 @@ stays on the beat.
 | white keys | play the chosen track's sound in the scale, through its effects; with OVERDUB on, printed onto it |
 | SEL held while you play | OVERDUB: added to the notes already there, not in place of them (with OVERDUB off too) |
 | black keys 1, 2, 3 | the bass's, pad's and melody's reverb thrown in, held; back over a bar when let go |
-| black keys 4, 5 | SPEED down and up a step |
+| black keys 4, 5 | SPEED down and up a step; with HOME held, either one back to x1 |
 | black keys 6, 7, 8 | the bass's, pad's and melody's echo thrown in, held; back over a bar |
 | black keys 9, 10 | the loop's first HALF, first QUARTER, latching |
 | black key 11 | FREEZE, latching |
@@ -634,7 +634,7 @@ isn't on them, so they stay steady under your hands.
 | Black keys | What they do |
 |---|---|
 | 1, 2, 3 | **REVERB** thrown in, held: the **BASS**'s, the **PAD**'s, the **MELODY**'s |
-| 4 and 5 | **SPEED** down a step and up a step, each press: the whole tape |
+| 4 and 5 | **SPEED** down a step and up a step, each press: the whole tape. **HOME held + either**: back to x1, the tape's own pitch |
 | 6, 7, 8 | **ECHO** thrown in, held: the bass's, the pad's, the melody's |
 | 9 | **HALF**: the loop's first half, over and over (latching) |
 | 10 | **QUARTER**: the loop's first quarter (latching) |

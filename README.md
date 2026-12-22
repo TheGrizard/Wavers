@@ -24,7 +24,7 @@ and [Bubble Gardens](https://github.com/TheGrizard/Bubble-Gardens).
 | ENV | every track's pan, on one page |
 | LFO | MOTION: WOW, FLUTTER, CHORUS, DRIFT DOES (lengths, level and pan, or both); again, WEAR: BLEED, DULL, NOISE, GLUE |
 | PLAY | the tape winds down / spins up |
-| keys | white: the chosen track's sound in the scale, through its effects, in tune with the tape's SPEED; with OVERDUB on, what you play over a loop is printed onto that track with its phrase (each pass in place of the last, or added to it with SEL held; OVERDUB off, SEL held overdubs too); black: the bass's, pad's, melody's reverb thrown in (held, as hard as you strike, full wet at full, fading back over a bar); SPEED down / up a step (in its STEPS); their echo thrown in; the loop's first HALF, first QUARTER (latching: taken up at the loop's start, lit while on; let go, it plays on from where it is); FREEZE latching into a drone |
+| keys | white: the chosen track's sound in the scale, through its effects, in tune with the tape's SPEED; with OVERDUB on, what you play over a loop is printed onto that track with its phrase (each pass in place of the last, or added to it with SEL held; OVERDUB off, SEL held overdubs too); black: the bass's, pad's, melody's reverb thrown in (held, as hard as you strike, full wet at full, fading back over a bar); SPEED down / up a step (in its STEPS; HOME held + either, back to x1); their echo thrown in; the loop's first HALF, first QUARTER (latching: taken up at the loop's start, lit while on; let go, it plays on from where it is); FREEZE latching into a drone |
 | SAVE, ALGORITHM | sixteen patches, kept as recipes and printed again when loaded |
 
 ## How it works

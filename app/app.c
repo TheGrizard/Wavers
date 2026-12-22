@@ -964,6 +964,17 @@ static void speed_step(int dir)
     pop("SPEED", v, C_TXT); ui.pop_until = plat_ms() + 900u;
     if (ann_on()) say_text("SPEED", v);
 }
+/* SPEED back to x1, the tape at its own pitch (v2.3: HOME held + a SPEED key), in its STEPS' place for x1 (FREE: 50) */
+static void speed_unity(void)
+{
+    int m = set.cur.ext[EXT_SPDQ] % NUM_SPDQ;
+    if (m) set.cur.ext[EXT_SPDPOS] = (uint8_t)(spd_pos_of(m, 1.0f) + 1); else set.cur.ext[EXT_SPDPOS] = 0;
+    set.cur.mood = 50;
+    changed();
+    char v[24]; knob_text(PG_MACROS, 0, v);
+    pop("SPEED", v, C_TXT); ui.pop_until = plat_ms() + 900u;
+    if (ann_on()) say_text("SPEED", v);
+}
 static void keys_input(uint32_t keys)
 {
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
@@ -1018,7 +1029,10 @@ static void keys_input(uint32_t keys)
             continue;
         }
         if (!fresh) continue;
-        if (i == 3 || i == 4) { speed_step(i == 4 ? 1 : -1); key_events++; continue; }
+        if (i == 3 || i == 4) {                  /* (v2.3, the owner's) HOME held + either: back to the tape's own pitch */
+            if (home) { speed_unity(); ui.home_used = 1; } else speed_step(i == 4 ? 1 : -1);
+            key_events++; continue;
+        }
         if (i == 8 || i == 9) {                  /* the first half, the first quarter: latching */
             int want = i == 8 ? 1 : 2;
             eng.lf_req = (uint8_t)(eng.lf_req == want ? 0 : want);
