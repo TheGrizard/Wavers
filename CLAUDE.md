@@ -475,4 +475,5 @@ of TheGrizard's FM-1 firmwares, made to sync with [After Images](https://github.
   v2.2's device build: free 270,088 B, the tape 261,896 B (host `tape_ram` 261,700 under it).
 - v2.3 (the owner's: "home and press to either of them to return to unity pitch"): HOME held + black key 4 or 5
   (`speed_unity`: mood 50, the STEPS' place for x1, FREE's 0; `home_used` so HOME's info doesn't open). tests/keys.txt.
+  v2.3's device build: free 270,088 B, the tape 261,896 B, as v2.2.
 - Proposed, not yet built: notes out on MIDI channels, record pre-emphasis to quieten the 4-bit grain.
